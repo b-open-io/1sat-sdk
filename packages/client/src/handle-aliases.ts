@@ -67,7 +67,8 @@ function readClaim(
 	try {
 		const tx = Transaction.fromAtomicBEEF(output.beef)
 		const claimOutput = tx.outputs[output.outputIndex]
-		if (claimOutput?.satoshis !== 1) return
+		// BRC-169 §5.5 sets no amount: any positive-satoshi token is a claim, as the overlay admits it.
+		if (!claimOutput || !((claimOutput.satoshis ?? 0) > 0)) return
 		const { fields } = PushDrop.decode(claimOutput.lockingScript, 'after')
 		const [protocol, version, claimedAlias, rawDomain, key, signature] = fields
 		if (

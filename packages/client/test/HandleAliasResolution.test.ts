@@ -20,7 +20,12 @@ const wrongSigner = PrivateKey.fromHex('02'.repeat(32))
 const certifier = signer.toPublicKey().toString()
 const identityKey = wrongSigner.toPublicKey().toString()
 
-async function claim(domain: string, height: number, signedBy = signer) {
+async function claim(
+	domain: string,
+	height: number,
+	signedBy = signer,
+	satoshis = 1,
+) {
 	const fields = ['ecosystem-alias', '1', 'sigma', domain].map((field) =>
 		Utils.toArray(field, 'utf8'),
 	)
@@ -36,7 +41,7 @@ async function claim(domain: string, height: number, signedBy = signer) {
 		'after',
 	)
 	const tx = new Transaction()
-	tx.addOutput({ satoshis: 1, lockingScript: script })
+	tx.addOutput({ satoshis, lockingScript: script })
 	tx.merklePath = MerklePath.fromCoinbaseTxidAndHeight(tx.id('hex'), height)
 	return { beef: Utils.toBase64(tx.toAtomicBEEF(true)), outputIndex: 0 }
 }
@@ -200,4 +205,14 @@ test('an alias without any valid claim never produces a handle destination', asy
 	await expect(resolveHandle('@alice@sigma', options)).rejects.toThrow(
 		'no valid claim',
 	)
+})
+
+test('a claim on more than 1 satoshi is still a claim (BRC-169 sets no amount)', async () => {
+	const domain = 'sigmaidentity.com'
+	const { options } = fixture([await claim(domain, 100, signer, 1000)], {
+		[`https://${domain}/manifest.json`]: manifest(),
+		[resolverUrl(domain)]: resolved(domain),
+	})
+	const result = await resolveHandle('alice@sigma', options)
+	expect(result.identityKey).toBe(identityKey)
 })
