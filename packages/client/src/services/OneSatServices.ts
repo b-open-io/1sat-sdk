@@ -23,7 +23,6 @@ import {
 	ChaintracksClient,
 	EcosystemAliasClient,
 	MarketClient,
-	MneeClient,
 	OpnsClient,
 	OrdfsClient,
 	OverlayClient,
@@ -92,7 +91,6 @@ export class OneSatServices implements WalletServices {
 	readonly ordfs: OrdfsClient
 	readonly bsv21: Bsv21Client
 	readonly market: MarketClient
-	readonly mnee: MneeClient
 	readonly opns: OpnsClient
 	readonly overlay: OverlayClient
 	readonly ecosystemAlias: EcosystemAliasClient
@@ -141,7 +139,6 @@ export class OneSatServices implements WalletServices {
 		this.ordfs = new OrdfsClient(this.baseUrl, opts)
 		this.bsv21 = new Bsv21Client(this.baseUrl, opts)
 		this.market = new MarketClient(this.baseUrl, opts)
-		this.mnee = new MneeClient()
 		this.opns = new OpnsClient(this.baseUrl, opts)
 		this.overlay = new OverlayClient(this.baseUrl, opts)
 		this.ecosystemAlias = new EcosystemAliasClient(this.baseUrl, opts)
