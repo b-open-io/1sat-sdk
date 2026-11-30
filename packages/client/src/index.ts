@@ -3,6 +3,7 @@
  */
 
 export { HttpError } from './errors.js'
+export { EcosystemAliasConflictError } from './handle-aliases.js'
 export {
 	DEFAULT_HANDLE_RESOLVE_PATH,
 	domainOffersHandles,
@@ -20,6 +21,14 @@ export {
 	BeefClient,
 	Bsv21Client,
 	ChaintracksClient,
+	EcosystemAliasClient,
+	ECOSYSTEM_ALIAS_LOOKUP_SERVICE,
+	type EcosystemAliasByAliasQuery,
+	type EcosystemAliasByDomainQuery,
+	type EcosystemAliasAllQuery,
+	type EcosystemAliasLookupOutput,
+	type EcosystemAliasLookupResult,
+	type EcosystemAliasQuery,
 	MarketClient,
 	type ListingSearchOptions,
 	describePostBeefResult,

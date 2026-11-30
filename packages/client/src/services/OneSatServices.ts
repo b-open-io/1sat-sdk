@@ -21,6 +21,7 @@ import {
 	BeefClient,
 	Bsv21Client,
 	ChaintracksClient,
+	EcosystemAliasClient,
 	MarketClient,
 	OpnsClient,
 	OrdfsClient,
@@ -92,6 +93,7 @@ export class OneSatServices implements WalletServices {
 	readonly market: MarketClient
 	readonly opns: OpnsClient
 	readonly overlay: OverlayClient
+	readonly ecosystemAlias: EcosystemAliasClient
 
 	// Optional fallback to wallet-toolbox Services for methods we don't implement,
 	// and the broadcasters postBeef fails over to when 1sat-stack gives no verdict
@@ -139,6 +141,7 @@ export class OneSatServices implements WalletServices {
 		this.market = new MarketClient(this.baseUrl, opts)
 		this.opns = new OpnsClient(this.baseUrl, opts)
 		this.overlay = new OverlayClient(this.baseUrl, opts)
+		this.ecosystemAlias = new EcosystemAliasClient(this.baseUrl, opts)
 	}
 
 	// ===== Utility Methods =====
