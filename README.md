@@ -543,6 +543,23 @@ output-index order and include conflicting claims. Overlay peers still GASP.
 To continue, increase `skip` by the number of returned outputs; an empty page
 ends enumeration. The client does not accept `cursor` or `findAll`.
 
+For a short ecosystem alias, pass that same client to `resolveHandle`:
+
+```ts
+const recipient = await resolveHandle('@alice@sigma', {
+  aliasLookup: services.ecosystemAlias,
+})
+```
+
+The resolver verifies each claim signature and requires the domain's manifest
+to list the alias and publish the matching certifier key. When several domains
+qualify, `EcosystemAliasConflictError.domains` lists them in claim order, oldest
+first. Present those domains for the user to choose, then pass their selection
+as `pinnedAliasDomain`. Apps that surface conflicts through `onAliasConflict`
+can continue with the oldest valid claim. Server callers should supply a
+`fetch` with network egress controls for candidate domains and their
+resolution endpoints.
+
 ## Related
 
 - [1sat.market](https://1sat.market) — Ordinals marketplace and wallet

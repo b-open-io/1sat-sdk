@@ -3,6 +3,7 @@
  */
 
 export { HttpError } from './errors.js'
+export { EcosystemAliasConflictError } from './handle-aliases.js'
 export {
 	DEFAULT_HANDLE_RESOLVE_PATH,
 	domainOffersHandles,

@@ -8,11 +8,18 @@
  * Out of scope here (§5.7 steps 5–6): verifying the BRC-52 certificate
  * signature against the domain's certifier key, the revocation-outpoint check
  * of §4.2, and the key-change check of §4.4. The only certificate check made
- * is that `certificate.subject` equals `identityKey` (§5.2). Aliases (§5.5)
- * and same-ecosystem shorthand (§2.2) are not resolved.
+ * is that `certificate.subject` equals `identityKey` (§5.2). Callers can
+ * provide an overlay client for aliases (§5.5).
  */
 
 import { HttpError } from './errors.js'
+import {
+	type EcosystemAliasConflictError,
+	type HandleManifest,
+	fetchAliasResource,
+	resolveHandleAlias,
+} from './handle-aliases.js'
+import type { EcosystemAliasClient } from './services/EcosystemAliasClient.js'
 
 /** The BRC-52 handle certificate, as returned by the resolution endpoint. */
 export interface HandleCertificate {
@@ -40,6 +47,12 @@ export interface HandleResolution {
 export interface ResolveHandleOptions {
 	/** fetch implementation (defaults to the global fetch) */
 	fetch?: typeof fetch
+	/** Enable alias resolution using the given Stack's live claims. */
+	aliasLookup?: Pick<EcosystemAliasClient, 'lookup'>
+	/** Domain selected by the user for the alias in this recipient. */
+	pinnedAliasDomain?: string
+	/** Surface a conflict before using its oldest valid claim. */
+	onAliasConflict?: (error: EcosystemAliasConflictError) => void
 }
 
 /** Default resolution path when `metanet.handles.resolve` is absent (§5.1) */
@@ -50,7 +63,7 @@ export const DEFAULT_HANDLE_RESOLVE_PATH =
  * Split a recipient into normalized handle, tag and domain: lowercase,
  * paymail-style input accepted, leading `@` optional, `+tag` stripped.
  */
-export function parseHandle(recipient: string): {
+function splitRecipient(recipient: string): {
 	handle: string
 	tag?: string
 	domain: string
@@ -62,10 +75,6 @@ export function parseHandle(recipient: string): {
 	}
 	const local = normalized.slice(0, at)
 	const domain = normalized.slice(at + 1)
-	if (!domain.includes('.')) {
-		// §2.1 rule 5: a dotless ecosystem is an alias, never a hostname.
-		throw new Error(`ecosystem aliases are not supported: ${domain}`)
-	}
 	const plus = local.indexOf('+')
 	if (plus < 0) return { handle: local, domain }
 	return {
@@ -73,6 +82,17 @@ export function parseHandle(recipient: string): {
 		tag: local.slice(plus + 1),
 		domain,
 	}
+}
+
+/** Parse a fully qualified handle without resolving an ecosystem alias. */
+export function parseHandle(
+	recipient: string,
+): ReturnType<typeof splitRecipient> {
+	const parsed = splitRecipient(recipient)
+	if (!parsed.domain.includes('.')) {
+		throw new Error(`ecosystem aliases are not supported: ${parsed.domain}`)
+	}
+	return parsed
 }
 
 /**
@@ -105,6 +125,12 @@ export async function domainOffersHandles(
 	return !!manifest?.metanet?.handles
 }
 
+function aliasHandleUrl(endpoint: string, handle: string): URL {
+	const url = new URL(endpoint)
+	url.searchParams.set('handle', handle)
+	return url
+}
+
 /**
  * Resolve a BRC-169 handle to its identity key, certificate and messagebox.
  *
@@ -116,17 +142,32 @@ export async function resolveHandle(
 	options: ResolveHandleOptions = {},
 ): Promise<HandleResolution> {
 	const doFetch = options.fetch ?? fetch
-	const { handle, tag, domain } = parseHandle(recipient)
-
-	const manifestRes = await doFetch(`https://${domain}/manifest.json`)
-	if (!manifestRes.ok) {
-		throw new HttpError(
-			manifestRes.status,
-			`manifest fetch failed for ${domain}: ${manifestRes.status}`,
+	const { handle, tag, domain: ecosystem } = splitRecipient(recipient)
+	let domain = ecosystem
+	let manifest: HandleManifest
+	const isAlias = !ecosystem.includes('.')
+	if (isAlias) {
+		if (!options.aliasLookup) {
+			throw new Error(`ecosystem alias lookup is not configured: ${ecosystem}`)
+		}
+		const aliasResolution = await resolveHandleAlias(
+			ecosystem,
+			options.aliasLookup,
+			doFetch,
+			options.pinnedAliasDomain,
+			options.onAliasConflict,
 		)
-	}
-	const manifest = (await manifestRes.json()) as {
-		metanet?: { handles?: { version?: string; resolve?: string } }
+		domain = aliasResolution.domain
+		manifest = aliasResolution.manifest
+	} else {
+		const manifestRes = await doFetch(`https://${domain}/manifest.json`)
+		if (!manifestRes.ok) {
+			throw new HttpError(
+				manifestRes.status,
+				`manifest fetch failed for ${domain}: ${manifestRes.status}`,
+			)
+		}
+		manifest = (await manifestRes.json()) as HandleManifest
 	}
 	const handles = manifest.metanet?.handles
 	if (!handles) {
@@ -142,9 +183,9 @@ export async function resolveHandle(
 
 	const resolveUrl =
 		handles.resolve ?? `https://${domain}${DEFAULT_HANDLE_RESOLVE_PATH}`
-	const res = await doFetch(
-		`${resolveUrl}?handle=${encodeURIComponent(handle)}`,
-	)
+	const res = isAlias
+		? await fetchAliasResource(aliasHandleUrl(resolveUrl, handle), doFetch)
+		: await doFetch(`${resolveUrl}?handle=${encodeURIComponent(handle)}`)
 	if (!res.ok) {
 		let code = ''
 		try {
@@ -159,6 +200,12 @@ export async function resolveHandle(
 		)
 	}
 	const resolution = (await res.json()) as HandleResolution
+	if (
+		isAlias &&
+		(resolution.domain !== domain || resolution.handle !== handle)
+	) {
+		throw new Error(`handle resolution does not match ${handle}@${domain}`)
+	}
 	if (resolution.certificate?.subject !== resolution.identityKey) {
 		throw new Error(
 			`certificate subject does not match identity key for ${handle}@${domain}`,

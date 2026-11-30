@@ -112,7 +112,7 @@ function normalizeAlias(value: unknown): string {
 	return alias
 }
 
-function normalizeDomain(value: unknown): string {
+export function normalizeEcosystemAliasDomain(value: unknown): string {
 	const domain = rejectInvalidQueryText(value, 'domain')
 	const labels = domain.split('.')
 	if (
@@ -179,7 +179,7 @@ function normalizeQuery(query: EcosystemAliasQuery): NormalizedQuery {
 		return { alias: normalizeAlias(query.alias), ...options }
 	}
 	if (hasDomain) {
-		return { domain: normalizeDomain(query.domain), ...options }
+		return { domain: normalizeEcosystemAliasDomain(query.domain), ...options }
 	}
 	return options
 }
