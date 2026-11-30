@@ -9,6 +9,7 @@
  */
 
 import type { OneSatServices } from '@1sat/client'
+import { Inscription } from '@1sat/templates'
 import type { Indexer, ParseContext, Txo } from '@1sat/types'
 import {
 	DEPOSIT_BASKET,
@@ -280,7 +281,13 @@ async function parseTransaction(
 					content: result.content,
 				}
 				if (result.owner && !txo.owner) txo.owner = result.owner
-				if (result.basket && !txo.basket) txo.basket = result.basket
+				// A BSV-21 token is a token however many sats it sits on. FundIndexer
+				// files every 2+ sat output as funds first, and in the deposit basket
+				// the sweep would spend the token as fee, burning it.
+				const tokenBeatsFund = txo.basket === 'fund' && indexer.tag === 'bsv21'
+				if (result.basket && (!txo.basket || tokenBeatsFund)) {
+					txo.basket = result.basket
+				}
 				if (result.protocol && !txo.protocol) txo.protocol = result.protocol
 			}
 		}
@@ -403,6 +410,16 @@ export function buildInternalizeOutput(
 				customInstructions,
 			},
 		}
+	}
+
+	// A BSV-20 inscription that isn't a BSV-21 token here (tick-based BSV-20, or
+	// malformed) is still a token. Leave it on chain rather than let the sweep
+	// spend it as fee.
+	if (
+		Inscription.decode(txo.output.lockingScript)?.file.type ===
+		'application/bsv-20'
+	) {
+		return null
 	}
 
 	// Plain BSV at the user's deposit address — park in the deposit basket
