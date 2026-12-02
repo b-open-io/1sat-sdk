@@ -7,12 +7,13 @@ import { existsSync, mkdirSync, renameSync, unlinkSync } from 'node:fs'
  * The root key is only in memory during create/unlock — once
  * `createNodeWallet` is called, the local reference is cleared.
  */
+import type { OneSatServices } from '@1sat/client'
 import type { Vault } from '@1sat/vault'
 import type { NodeWalletResult } from '@1sat/wallet-node'
 import { createNodeWallet } from '@1sat/wallet-node'
 import { HD, Hash, Mnemonic, PrivateKey } from '@bsv/sdk'
 import { BAP } from 'bsv-bap'
-import { Utils } from 'electrobun/bun'
+import { Utils } from 'electrobun/main'
 import type { BalanceInfo, SyncEvent, WalletStatus } from '../shared/types'
 import {
 	createDesktopVault,

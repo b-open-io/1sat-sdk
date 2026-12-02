@@ -11,7 +11,7 @@ import Electrobun, {
 	BrowserWindow,
 	Utils,
 	Updater,
-} from 'electrobun/bun'
+} from 'electrobun/main'
 import { createLogger } from 'evlog'
 import type { WalletDesktopRPC } from '../shared/types'
 import {
@@ -49,7 +49,11 @@ import {
 	setStatusChangedCallback,
 	setSyncEventCallback,
 } from './wallet-manager'
-import { setMainWindow } from './window-manager'
+import {
+	newWindowOpenUrl,
+	type NewWindowOpenEvent,
+	setMainWindow,
+} from './window-manager'
 
 // ============================================================================
 // Build channel — drives vault label + HMR detection
@@ -241,7 +245,7 @@ try {
 	throw err
 }
 
-let mainWindow: BrowserWindow
+let mainWindow: BrowserWindow<typeof rpc>
 try {
 	mainWindow = new BrowserWindow({
 		title: '1Sat',
@@ -269,21 +273,23 @@ try {
 // Popup / new window handling
 // ============================================================================
 
-mainWindow.webview.on('new-window-open', (e) => {
-	const data = typeof e.data === 'string' ? { url: e.data } : e.data
-	const popupUrl = data?.url
-	if (!popupUrl) return
+Electrobun.events.on(
+	`new-window-open-${mainWindow.webview.id}`,
+	(e: NewWindowOpenEvent) => {
+		const popupUrl = newWindowOpenUrl(e)
+		if (!popupUrl) return
 
-	const log = createLogger({ context: 'popup' })
-	log.set({ event: 'new_window_open', url: popupUrl })
-	log.emit()
+		const log = createLogger({ context: 'popup' })
+		log.set({ event: 'new_window_open', url: popupUrl })
+		log.emit()
 
-	new BrowserWindow({
-		title: new URL(popupUrl).hostname,
-		url: popupUrl,
-		frame: { width: 900, height: 700, x: 150, y: 150 },
-	})
-})
+		new BrowserWindow({
+			title: new URL(popupUrl).hostname,
+			url: popupUrl,
+			frame: { width: 900, height: 700, x: 150, y: 150 },
+		})
+	},
+)
 
 // ============================================================================
 // Application menu
@@ -366,22 +372,22 @@ Electrobun.events.on('application-menu-clicked', (e) => {
 		mainWindow.webview.toggleDevTools()
 	}
 	if (e.data.action === 'toggle-sync-log') {
-		mainWindow.webview.rpc.send.toggleSyncLog({})
+		rpc.send.toggleSyncLog({})
 	}
 	if (e.data.action === 'check-updates') {
 		checkForUpdatesManual()
 	}
 	if (e.data.action === 'new-tab') {
-		mainWindow.webview.rpc.send.menuAction({ action: 'new-tab' })
+		rpc.send.menuAction({ action: 'new-tab' })
 	}
 	if (e.data.action === 'close-tab') {
-		mainWindow.webview.rpc.send.menuAction({ action: 'close-tab' })
+		rpc.send.menuAction({ action: 'close-tab' })
 	}
 	if (e.data.action === 'next-tab') {
-		mainWindow.webview.rpc.send.menuAction({ action: 'next-tab' })
+		rpc.send.menuAction({ action: 'next-tab' })
 	}
 	if (e.data.action === 'prev-tab') {
-		mainWindow.webview.rpc.send.menuAction({ action: 'prev-tab' })
+		rpc.send.menuAction({ action: 'prev-tab' })
 	}
 })
 
@@ -405,34 +411,34 @@ process.on('SIGTERM', () => {
 
 // Push wallet status changes to the WebView
 setStatusChangedCallback((status) => {
-	mainWindow.webview.rpc.send.walletStateChanged({ status })
+	rpc.send.walletStateChanged({ status })
 })
 
 // Push balance updates to the WebView
 setBalanceUpdatedCallback((balance) => {
-	mainWindow.webview.rpc.send.balanceUpdated(balance)
+	rpc.send.balanceUpdated(balance)
 })
 
 // Push sync events to the WebView
 setSyncEventCallback((event) => {
-	mainWindow.webview.rpc.send.syncEvent(event)
+	rpc.send.syncEvent(event)
 })
 
 // Pipe evlog events to the sync terminal too
 setSyncDrainCallback((event) => {
 	try {
-		mainWindow.webview.rpc.send.syncEvent(event)
+		rpc.send.syncEvent(event)
 	} catch {}
 })
 
 // Push incoming chat messages to the WebView
 setChatMessageCallback((msg) => {
-	mainWindow.webview.rpc.send.chatMessageReceived(msg)
+	rpc.send.chatMessageReceived(msg)
 })
 
 // Push update status changes to the WebView
 setUpdateStatusPusher((status, version, error) => {
-	mainWindow.webview.rpc.send.updateStatus({ status, version, error })
+	rpc.send.updateStatus({ status, version, error })
 })
 
 // Determine initial state based on account registry (read fresh on dom-ready)
@@ -445,17 +451,17 @@ mainWindow.webview.on('dom-ready', () => {
 	if (currentAccounts.length === 0) {
 		// Fresh install or failed migration
 		setInitialStatus('no-wallet')
-		mainWindow.webview.rpc.send.walletStateChanged({ status: 'no-wallet' })
+		rpc.send.walletStateChanged({ status: 'no-wallet' })
 	} else if (currentAccounts.length === 1 && !getShowPickerOnStartup()) {
 		// Single account with picker disabled — auto-unlock
 		setInitialStatus('locked')
-		mainWindow.webview.rpc.send.accountsLoaded({ accounts: currentAccounts })
-		mainWindow.webview.rpc.send.walletStateChanged({ status: 'locked' })
+		rpc.send.accountsLoaded({ accounts: currentAccounts })
+		rpc.send.walletStateChanged({ status: 'locked' })
 	} else {
 		// Show profile picker
 		setInitialStatus('account-selection')
-		mainWindow.webview.rpc.send.accountsLoaded({ accounts: currentAccounts })
-		mainWindow.webview.rpc.send.walletStateChanged({
+		rpc.send.accountsLoaded({ accounts: currentAccounts })
+		rpc.send.walletStateChanged({
 			status: 'account-selection',
 		})
 	}
@@ -478,7 +484,7 @@ setPermissionPusher((request) => {
 	mainWindow.focus()
 	// Release always-on-top after a brief moment so it doesn't stay pinned
 	setTimeout(() => mainWindow.setAlwaysOnTop(false), 500)
-	mainWindow.webview.rpc.send.permissionRequest(request)
+	rpc.send.permissionRequest(request)
 })
 
 startWalletServer()
@@ -493,21 +499,8 @@ startStack().catch((err) => {
 })
 
 // ============================================================================
-// 1sat:// deep link handler + ORDFS content viewer
+// 1sat:// deep link handler
 // ============================================================================
-
-function openOrdfsWindow(path: string): void {
-	const contentUrl = `https://ordfs.network/${path}`
-	const log = createLogger({ context: 'ordfs' })
-	log.set({ event: 'open_window', path, contentUrl })
-	log.emit()
-
-	new BrowserWindow({
-		title: `1Sat: ${path.substring(0, 16)}...`,
-		url: contentUrl,
-		frame: { width: 900, height: 700, x: 150, y: 150 },
-	})
-}
 
 // Handle 1sat:// and bap:// deep links from the OS
 Electrobun.events.on('open-url', (e) => {
@@ -521,7 +514,7 @@ Electrobun.events.on('open-url', (e) => {
 	mainWindow.focus()
 
 	if (url.startsWith('1sat://')) {
-		mainWindow.webview.rpc.send.navigateToUrl({ url })
+		rpc.send.navigateToUrl({ url })
 	} else if (url.startsWith('bap://')) {
 		// bap://bapId[/action] — identity deep links
 		const path = url.slice('bap://'.length)
@@ -532,12 +525,12 @@ Electrobun.events.on('open-url', (e) => {
 		if (!bapId || !/^[1-9A-HJ-NP-Za-km-z]{10,50}$/.test(bapId)) return
 
 		if (action === 'message') {
-			mainWindow.webview.rpc.send.navigateToUrl({
+			rpc.send.navigateToUrl({
 				url: `1sat://dm?bapId=${bapId}`,
 			})
 		} else {
 			// Default: open profile (follow action initiated from profile UI)
-			mainWindow.webview.rpc.send.navigateToUrl({
+			rpc.send.navigateToUrl({
 				url: `1sat://identity/profile?bapId=${bapId}`,
 			})
 		}

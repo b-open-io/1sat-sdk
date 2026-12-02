@@ -506,7 +506,10 @@ export function TokenDetailView({ params, onNavigate }: TokenDetailViewProps) {
 			return rpc.request.sendBsv21({
 				tokenId: sendParams.tokenId,
 				recipients: [
-					{ amount: sendParams.amount, address: sendParams.address },
+					{
+						amount: sendParams.amount,
+						destination: { address: sendParams.address },
+					},
 				],
 			})
 		},

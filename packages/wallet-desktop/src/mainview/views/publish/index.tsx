@@ -1567,9 +1567,6 @@ export interface PublishViewProps {
 
 export function PublishView({ onNavigate }: PublishViewProps) {
 	const [step, setStep] = useState<WizardStep>('type-picker')
-	const [pickedFile, setPickedFile] = useState<File | null>(null)
-	const [pickedContentType, setPickedContentType] =
-		useState<ContentType | null>(null)
 	const [selectedProject, setSelectedProject] = useState<RecentProject | null>(
 		null,
 	)
@@ -1638,7 +1635,6 @@ export function PublishView({ onNavigate }: PublishViewProps) {
 	}, [onNavigate])
 
 	const handlePickType = useCallback((type: ContentType, file?: File) => {
-		setPickedContentType(type)
 		if (type === 'html-app') {
 			// Enter the project folder wizard
 			setStep('select')
@@ -1646,7 +1642,6 @@ export function PublishView({ onNavigate }: PublishViewProps) {
 		}
 		// Single-file types: file was picked via native dialog
 		if (file) {
-			setPickedFile(file)
 			// Seed a synthetic "project" from the file and jump to configure
 			const syntheticProject: RecentProject = {
 				name: file.name.replace(/\.[^.]+$/, ''),
@@ -1776,7 +1771,7 @@ export function PublishView({ onNavigate }: PublishViewProps) {
 
 				{!hideStepIndicator && (
 					<PublishStepIndicator
-						current={step === 'type-picker' ? 'select' : step}
+						current={step}
 						buildFailed={buildFailed}
 						publishSubState={publishSubState}
 					/>

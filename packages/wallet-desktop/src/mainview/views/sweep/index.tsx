@@ -306,8 +306,8 @@ function StepResults({
 									</p>
 									<p className="text-xs text-muted-foreground">
 										{listings.length} listing
-										{listings.length !== 1 ? 's' : ''} left listed — cancel
-										them to import
+										{listings.length !== 1 ? 's' : ''} left listed — cancel them
+										to import
 									</p>
 								</div>
 							</div>
@@ -388,7 +388,9 @@ function StepSuccess({
 	onSweepAnother: () => void
 }) {
 	const [copied, setCopied] = useState(false)
-	const copiedTimerRef = useRef<ReturnType<typeof setTimeout>>()
+	const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+		undefined,
+	)
 
 	// Clear copied timer on unmount
 	useEffect(() => () => clearTimeout(copiedTimerRef.current), [])

@@ -12,6 +12,7 @@ import {
 	Trash2,
 	Upload,
 } from 'lucide-react'
+import { type Royalty, RoytaltyType } from '@1sat/types'
 import { useCallback, useState } from 'react'
 import { rpc } from '../../rpc'
 
@@ -38,6 +39,12 @@ interface RoyaltyRow {
 	type: string
 	destination: string
 	percentage: string
+}
+
+const ROYALTY_TYPES: readonly string[] = Object.values(RoytaltyType)
+
+function isRoyaltyType(value: string): value is RoytaltyType {
+	return ROYALTY_TYPES.includes(value)
 }
 
 // ---------------------------------------------------------------------------
@@ -202,10 +209,19 @@ function CreateCollectionTab() {
 		setResult(null)
 
 		try {
-			const validRoyalties = royalties.filter(
-				(r) =>
-					r.destination.trim().length > 0 && r.percentage.trim().length > 0,
-			)
+			const validRoyalties: Royalty[] = []
+			for (const r of royalties) {
+				if (!r.destination.trim() || !r.percentage.trim()) continue
+				if (!isRoyaltyType(r.type)) {
+					setError(`Royalty type must be one of: ${ROYALTY_TYPES.join(', ')}`)
+					return
+				}
+				validRoyalties.push({
+					type: r.type,
+					destination: r.destination,
+					percentage: r.percentage,
+				})
+			}
 			const res = await rpc.request.mintCollection({
 				base64Content: artwork.base64Content,
 				contentType: artwork.contentType,

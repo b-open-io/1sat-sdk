@@ -1,3 +1,9 @@
+import type {
+	CollectionTraits,
+	Destination,
+	RarityLabels,
+	Royalty,
+} from '@1sat/types'
 import type { ElectrobunRPCSchema, RPCSchema } from 'electrobun/view'
 
 // Wallet status lifecycle
@@ -123,8 +129,7 @@ export interface LockResult {
 // Send BSV21 params
 export interface SendBsv21Recipient {
 	amount: string
-	counterparty?: string
-	address?: string
+	destination: Destination
 }
 
 export interface SendBsv21Params {
@@ -243,9 +248,9 @@ export interface MintCollectionParams {
 	name: string
 	description: string
 	quantity: number
-	traits?: Record<string, { values: string[]; occurancePercentages: string[] }>
-	rarityLabels?: Array<Record<string, string>>
-	royalties?: Array<{ type: string; destination: string; percentage: string }>
+	traits?: CollectionTraits
+	rarityLabels?: RarityLabels
+	royalties?: Royalty[]
 	app?: string
 }
 

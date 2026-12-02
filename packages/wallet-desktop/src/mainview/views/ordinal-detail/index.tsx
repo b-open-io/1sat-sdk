@@ -278,7 +278,9 @@ function MetadataPanel({
 	const [loading, setLoading] = useState(true)
 	const [fetchError, setFetchError] = useState<string | null>(null)
 	const [copied, setCopied] = useState(false)
-	const copyTimeoutRef = useRef<ReturnType<typeof setTimeout>>()
+	const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+		undefined,
+	)
 
 	// Marketplace action states
 	const [actionLoading, setActionLoading] = useState(false)

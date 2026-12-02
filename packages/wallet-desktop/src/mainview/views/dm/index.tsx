@@ -183,7 +183,9 @@ export function DmView({
 	const [sendNotice, setSendNotice] = useState<string | null>(null)
 
 	const messagesEndRef = useRef<HTMLDivElement>(null)
-	const sendNoticeTimerRef = useRef<ReturnType<typeof setTimeout>>()
+	const sendNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+		undefined,
+	)
 	const messageCount = messages.length
 
 	// Clear the send-notice timer on unmount to prevent memory leaks

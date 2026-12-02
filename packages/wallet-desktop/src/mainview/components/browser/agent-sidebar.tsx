@@ -292,11 +292,15 @@ export function AgentSidebar({
 									if (isToolUIPart(part)) {
 										return (
 											<Tool key={`${message.id}-${i}`}>
-												<ToolHeader
-													type={part.type}
-													state={part.state}
-													title={part.toolName}
-												/>
+												{part.type === 'dynamic-tool' ? (
+													<ToolHeader
+														type={part.type}
+														state={part.state}
+														toolName={part.toolName}
+													/>
+												) : (
+													<ToolHeader type={part.type} state={part.state} />
+												)}
 											</Tool>
 										)
 									}

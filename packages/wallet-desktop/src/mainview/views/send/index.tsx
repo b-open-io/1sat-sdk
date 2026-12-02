@@ -11,7 +11,6 @@ import { useEffect, useRef, useState } from 'react'
 import type { BalanceInfo } from '../../../shared/types'
 import { onBalanceUpdated, rpc } from '../../rpc'
 const MONO = 'font-[family-name:var(--font-mono)]'
-const SANS = 'font-[family-name:var(--font-sans)]'
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -51,17 +50,10 @@ interface SendViewProps {
 interface ReviewRowProps {
 	label: string
 	value: string
-	valueMono?: boolean
 	valueClass?: string
 	breakAll?: boolean
 }
-function ReviewRow({
-	label,
-	value,
-	valueMono,
-	valueClass,
-	breakAll,
-}: ReviewRowProps) {
+function ReviewRow({ label, value, valueClass, breakAll }: ReviewRowProps) {
 	return (
 		<div className="flex items-start justify-between gap-4">
 			<span className="text-[11px] uppercase tracking-wider text-muted-foreground shrink-0 pt-0.5">
@@ -85,7 +77,9 @@ export function SendView({ params, onNavigate }: SendViewProps) {
 	const [txid, setTxid] = useState('')
 	const [errorMsg, setErrorMsg] = useState('')
 	const [copied, setCopied] = useState(false)
-	const copiedTimerRef = useRef<ReturnType<typeof setTimeout>>()
+	const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+		undefined,
+	)
 	// Clear copied timer on unmount
 	useEffect(() => () => clearTimeout(copiedTimerRef.current), [])
 	// Balance — fetch once on mount, then stay live via push events
@@ -307,12 +301,10 @@ export function SendView({ params, onNavigate }: SendViewProps) {
 							<ReviewRow
 								label="Amount"
 								value={`${satoshis.toLocaleString()} sats`}
-								valueMono
 							/>
 							<ReviewRow
 								label=""
 								value={`${satsToBsv(satoshis)} BSV`}
-								valueMono
 								valueClass="text-muted-foreground text-[12px]"
 							/>
 							<ReviewRow
@@ -326,7 +318,6 @@ export function SendView({ params, onNavigate }: SendViewProps) {
 							<ReviewRow
 								label="Network fee"
 								value={`~${ESTIMATED_FEE_SATS} sats`}
-								valueMono
 								valueClass="text-muted-foreground"
 							/>
 						</div>
