@@ -18,7 +18,8 @@
     "build": "tsc",
     "dev": "tsc --watch",
     "clean": "rm -rf dist",
-    "test": "bun test"
+    "test": "bun test",
+    "test:e2e": "bun test ./test/e2e/actions.e2e.ts"
   },
   "keywords": [
     "1sat",

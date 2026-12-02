@@ -267,7 +267,7 @@ describe('buildTransferOrdinals — reinscription', () => {
 			`origin:${SOURCE_OUTPOINT}`,
 		])
 		const oversized = new Uint8Array(MAX_INSCRIPTION_BYTES + 1)
-		const oversizedBase64 = Utils.toBase64(Array.from(oversized))
+		const oversizedBase64 = Buffer.from(oversized).toString('base64')
 		const result = await buildTransferOrdinals(makeCtx(ordinal), {
 			transfers: [
 				{
@@ -330,9 +330,7 @@ describe('buildTransferOrdinals — reinscription', () => {
 			`origin:${SOURCE_OUTPOINT}`,
 		])
 		const result = await buildTransferOrdinals(makeCtx(ordinal), {
-			transfers: [
-				{ id: 'abc', address: recipientAddress, signWithBAP: true },
-			],
+			transfers: [{ id: 'abc', address: recipientAddress, signWithBAP: true }],
 		})
 		expect('error' in result && result.error).toBe(
 			'sign-with-bap-requires-inscription',

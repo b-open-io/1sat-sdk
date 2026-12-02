@@ -97,6 +97,8 @@ describe('createBRC100Router adminOriginator', () => {
 			'https://1SAT-CLI.internal',
 			'http://1sat-cli.internal:80',
 			'https://1sat-cli.internal:443',
+			// Grants are keyed by host alone, so any port is the admin too.
+			'http://1sat-cli.internal:8080',
 			'1sat-cli.internal',
 		]) {
 			const res = await handler(req({ Origin: origin }))
@@ -110,9 +112,9 @@ describe('createBRC100Router adminOriginator', () => {
 	})
 
 	test('lets other origins through', async () => {
-		const res = await handler(req({ Origin: 'http://1sat-cli.internal:8080' }))
+		const res = await handler(req({ Origin: 'http://app.internal:8080' }))
 		expect(res.status).toBe(200)
-		expect(calls).toEqual(['1sat-cli.internal:8080'])
+		expect(calls).toEqual(['app.internal:8080'])
 	})
 })
 
