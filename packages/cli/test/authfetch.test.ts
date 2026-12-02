@@ -380,6 +380,67 @@ describe('installed SDK stale-session mutation recovery', () => {
 		])
 		expect(send).toHaveBeenCalledTimes(1)
 	})
+
+	test('a paid read is sent once, whatever retry budget the SDK gave it', async () => {
+		let preparedTxid = ''
+		const createAction = mock(async (args: CreateActionArgs) => {
+			if (args.options?.sendWith)
+				return {
+					sendWithResults: [{ txid: preparedTxid, status: 'unproven' }],
+				}
+			const prepared = preparedPayment(args)
+			preparedTxid = prepared.txid
+			return prepared
+		})
+		const key =
+			'0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798'
+		const guard = createApprovalAuth({
+			getPublicKey: async () => ({ publicKey: key }),
+			createHmac: async () => ({ hmac: Array(32).fill(7) }),
+			createAction,
+			abortAction: async () => ({ aborted: true }),
+		} as unknown as WalletInterface)
+		// A GET carries the SDK's own stale-session budget of 3, not 0.
+		const config = { method: 'GET', paymentRetryAttempts: 1, retryCounter: 3 }
+		const processor = Reflect.get(guard.auth, 'handlePaymentAndRetry') as (
+			url: string,
+			config: object,
+			response: Response,
+		) => Promise<Response>
+		const response = new Response(null, {
+			status: 402,
+			headers: {
+				'x-bsv-payment-version': '1.0',
+				'x-bsv-payment-satoshis-required': '25',
+				'x-bsv-auth-identity-key': key,
+				'x-bsv-payment-derivation-prefix': 'test-prefix',
+			},
+		})
+		guard.authorizePayment(25)
+		const send = mock(async () => {
+			throw new Error('Session not found for nonce: stale')
+		})
+		guard.auth.peers = new Proxy(
+			{},
+			{
+				get: () => ({
+					pendingCertificateRequests: [],
+					peer: {
+						listenForGeneralMessages: () => 1,
+						stopListeningForGeneralMessages: () => {},
+						toPeer: send,
+					},
+				}),
+				deleteProperty: () => true,
+			},
+		) as typeof guard.auth.peers
+		await expect(
+			processor.call(guard.auth, url, config, response),
+		).rejects.toThrow()
+		// One payment, and the request that carries it goes out once.
+		expect(createAction).toHaveBeenCalledTimes(2)
+		expect(send).toHaveBeenCalledTimes(1)
+	})
 })
 
 test('real SDK sends approved payment after the challenge, preserving the config budget', async () => {

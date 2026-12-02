@@ -83,21 +83,19 @@ export function createApprovalAuth(wallet: WalletInterface) {
 		},
 	})
 	/**
-	 * Mutations reach the SDK with a send budget of one, so a stale-session
-	 * retry is refused. The SDK carries that spent budget into the paid send it
-	 * makes (via `this.fetch`, tagged with `paymentContext`) after a 402, so the
-	 * payment we just broadcast restores exactly one send. A stale-session retry
-	 * of the paid send reuses the context and gets no budget.
+	 * The SDK carries the request's send budget into the paid send it makes
+	 * (via `this.fetch`, tagged with `paymentContext`) after a 402: a mutation's
+	 * spent budget of one, or a read's stale-session budget of three. The
+	 * payment we just broadcast pays for exactly one send, so the paid send gets
+	 * a budget of one whatever it carried. A stale-session retry of the paid
+	 * send reuses the context and gets no budget.
 	 */
 	class ApprovalAuthFetch extends AuthFetch {
 		override fetch(url: string, config?: Parameters<AuthFetch['fetch']>[1]) {
 			if (!config?.paymentContext || !paidSendPermitted)
 				return super.fetch(url, config)
 			paidSendPermitted = false
-			return super.fetch(
-				url,
-				config.retryCounter === 0 ? { ...config, retryCounter: 1 } : config,
-			)
+			return super.fetch(url, { ...config, retryCounter: 1 })
 		}
 	}
 	return {
