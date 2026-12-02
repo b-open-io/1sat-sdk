@@ -95,16 +95,8 @@ export class OneSatServices implements WalletServices {
 	readonly overlay: OverlayClient
 	readonly ecosystemAlias: EcosystemAliasClient
 
-	// Optional fallback to wallet-toolbox Services for methods we don't implement,
-	// and the broadcasters postBeef fails over to when 1sat-stack gives no verdict
+	// Optional fallback to wallet-toolbox Services for methods we don't implement
 	private fallbackServices?: WalletServices
-
-	/**
-	 * When true (the default), postBeef sends a transaction 1sat-stack gave no
-	 * verdict on to the `fallbackServices` broadcasters. Off keeps 1sat-stack
-	 * as the only broadcaster.
-	 */
-	broadcastFailover = true
 
 	private readonly sdk: OneSatServicesSdk
 
@@ -297,75 +289,22 @@ export class OneSatServices implements WalletServices {
 	}
 
 	/**
-	 * Broadcast through 1sat-stack's /1sat/tx endpoint (arcade behind it). When
-	 * the stack gives no verdict for a txid — unreachable, or no accepted /
-	 * rejected status inside its wait window — the same BEEF goes to the
-	 * wallet-toolbox `Services` broadcasters (`fallbackServices`: ARC
-	 * GorillaPool, ARC TAAL, Bitails, WhatsOnChain unless configured otherwise),
-	 * which try each provider until one accepts. A definitive verdict from the
-	 * stack (accepted, rejected, double spend) is final and is not re-sent.
-	 *
-	 * Every provider's result is returned, so the toolbox aggregates them per
-	 * txid exactly as it does for its own `Services.postBeef`: any success
-	 * without a double spend counts as broadcast.
+	 * Broadcast each txid through 1sat-stack's /1sat/tx endpoint. When the
+	 * stack gives no verdict (unreachable, or no accepted / rejected status)
+	 * the result is a serviceError, so wallet-toolbox keeps the tx in
+	 * 'sending' and its Monitor re-sends it.
 	 */
 	async postBeef(
 		beef: Beef,
 		txids: string[],
-		logger?: WalletLoggerInterface,
+		_logger?: WalletLoggerInterface,
 	): Promise<PostBeefResult[]> {
 		console.log('[OneSatServices] postBeef called with txids:', txids)
 		console.log(`[OneSatServices] BEEF structure:\n${beef.toLogString()}`)
 		const results: PostBeefResult[] = []
-
 		for (const txid of txids) {
-			const stack = await this.postBeefToStack(beef, txid)
-			results.push(stack)
-			const noVerdict = stack.txidResults.every((r) => r.serviceError === true)
-			if (!noVerdict) continue
-
-			if (!this.broadcastFailover || !this.fallbackServices) {
-				console.warn(
-					`[OneSatServices] postBeef ${txid}: 1sat-stack gave no verdict (${describePostBeefResult(stack)}) and broadcast failover is off; the monitor retries it`,
-				)
-				continue
-			}
-
-			console.warn(
-				`[OneSatServices] postBeef ${txid}: 1sat-stack gave no verdict (${describePostBeefResult(stack)}); failing over to the wallet-toolbox broadcasters`,
-			)
-			let fallback: PostBeefResult[]
-			try {
-				fallback = await this.fallbackServices.postBeef(beef, [txid], logger)
-			} catch (error) {
-				// Services.postBeef reports provider failures as results; a throw
-				// here is a programming or configuration error. Log it in full and
-				// keep the stack's no-verdict result, so the monitor retries.
-				console.error(
-					`[OneSatServices] postBeef ${txid}: failover broadcasters threw`,
-					error,
-				)
-				continue
-			}
-			for (const r of fallback) {
-				const line = `[OneSatServices] postBeef ${txid}: ${describePostBeefResult(r)}`
-				if (r.status === 'success') console.log(line)
-				else console.warn(line)
-			}
-			// Failover may only add an acceptance. Its refusals are logged above
-			// and returned as no-verdict results, so they can't fail the tx:
-			// explorers flag double spends loosely ("Missing inputs", orphan
-			// mempool), and 1sat-stack, which the toolbox would ask to confirm
-			// one, is the service that just gave no verdict. The monitor retries.
-			fallback = fallback.map(asNoVerdict)
-			if (!fallback.some((r) => r.status === 'success')) {
-				console.warn(
-					`[OneSatServices] postBeef ${txid}: no broadcaster accepted it; ${fallback.length} failover provider(s) tried`,
-				)
-			}
-			results.push(...fallback)
+			results.push(await this.postBeefToStack(beef, txid))
 		}
-
 		return results
 	}
 
@@ -741,35 +680,4 @@ export class OneSatServices implements WalletServices {
 		const height = await this.getHeight()
 		return nLockTime < height
 	}
-}
-
-/**
- * One line naming a provider's verdict, for logs: provider, status, and the
- * error code and message or per-txid flags when it was not a success.
- */
-/** A failover provider's refusal, kept as a retryable no-verdict result. */
-function asNoVerdict(r: PostBeefResult): PostBeefResult {
-	if (r.status === 'success') return r
-	return {
-		...r,
-		txidResults: r.txidResults.map((t) =>
-			t.status === 'success'
-				? t
-				: { ...t, doubleSpend: false, serviceError: true },
-		),
-	}
-}
-
-export function describePostBeefResult(r: PostBeefResult): string {
-	if (r.status === 'success') return `${r.name} accepted`
-	const flags = r.txidResults
-		.flatMap((t) => [
-			t.doubleSpend ? 'double spend' : undefined,
-			t.serviceError ? 'no verdict' : undefined,
-		])
-		.filter((f): f is string => f !== undefined)
-	const error = r.error
-		? `${(r.error as { code?: string }).code ?? r.error.name}: ${r.error.message}`
-		: 'no error detail'
-	return `${r.name} refused (${error}${flags.length > 0 ? `; ${[...new Set(flags)].join(', ')}` : ''})`
 }
