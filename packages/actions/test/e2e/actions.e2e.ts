@@ -1,3 +1,8 @@
+// Live end-to-end run on mainnet with funded wallets and a storage server.
+// Not part of `bun test`; run with `bun run test:e2e` after setting
+// TEST_WALLET_WIF_PRIMARY, _BUYER and _SELLER (or TEST_WALLET_WIF) and,
+// if not on localhost:8080, TEST_REMOTE_STORAGE_URL.
+
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import {
 	buyOrdinal,
@@ -23,7 +28,7 @@ import {
 	createTestContext,
 	deriveDepositAddress,
 	destroyTestContext,
-} from './setup'
+} from '../setup'
 
 let primary: TestContext
 let buyer: TestContext

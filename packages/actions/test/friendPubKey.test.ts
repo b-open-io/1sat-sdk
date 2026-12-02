@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import { getFriendPublicKey } from '../src/signing/friendPubKey'
-import { createTestContext } from './setup'
+import { createLocalContext } from './localContext'
 
 describe('getFriendPublicKey', () => {
 	test('derives public key for counterparty', async () => {
-		const { ctx } = await createTestContext('primary')
+		const ctx = createLocalContext()
 		const result = await getFriendPublicKey.execute(ctx, {
 			friendIdentityKey: `02${'ab'.repeat(32)}`,
 			protocolID: [2, 'messaging'],
@@ -16,7 +16,7 @@ describe('getFriendPublicKey', () => {
 	})
 
 	test('returns different keys for different counterparties', async () => {
-		const { ctx } = await createTestContext('primary')
+		const ctx = createLocalContext()
 		const r1 = await getFriendPublicKey.execute(ctx, {
 			friendIdentityKey: `02${'ab'.repeat(32)}`,
 			protocolID: [2, 'messaging'],

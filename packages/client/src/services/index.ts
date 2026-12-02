@@ -30,8 +30,4 @@ export {
 	type OpnsMineResult,
 } from './OpnsClient.js'
 export { OverlayClient } from './OverlayClient.js'
-export {
-	describePostBeefResult,
-	OneSatServices,
-	type OneSatServicesSdk,
-} from './OneSatServices.js'
+export { OneSatServices, type OneSatServicesSdk } from './OneSatServices.js'

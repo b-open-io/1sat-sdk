@@ -2,17 +2,20 @@ import { describe, expect, test } from 'bun:test'
 import { isSecretConfigKey, maskSecrets } from '../src/commands/config.js'
 
 describe('config secret masking', () => {
-	test('recognizes key, token, password and database URL paths', () => {
+	test('recognizes database and Redis URL paths', () => {
 		for (const path of [
-			'broadcast.arcApiKey',
-			'broadcast.whatsOnChainApiKey',
-			'server.callbackToken',
 			'server.storage.dbUrl',
-			'x.password',
+			'server.messagebox.dbUrl',
+			'server.sessionStore.redisUrl',
 		]) {
 			expect(isSecretConfigKey(path)).toBe(true)
 		}
-		for (const path of ['broadcast.arcUrl', 'broadcast.failover', 'chain']) {
+		for (const path of [
+			'server.storage.provider',
+			'server.messagebox.walletStorageUrl',
+			'stackUrl',
+			'chain',
+		]) {
 			expect(isSecretConfigKey(path)).toBe(false)
 		}
 	})
@@ -21,15 +24,21 @@ describe('config secret masking', () => {
 		const masked = maskSecrets(
 			{
 				chain: 'main',
-				broadcast: { failover: true, arcUrl: '', arcApiKey: 'secret-1' },
-				server: { storage: { provider: 'pg', dbUrl: 'postgres://u:p@h/db' } },
+				stackUrl: 'https://api.1sat.app',
+				server: {
+					storage: { provider: 'pg', dbUrl: 'postgres://u:p@h/db' },
+					sessionStore: { redisUrl: 'redis://:p@h:6379', ttlSeconds: 60 },
+				},
 			},
 			'',
 		)
 		expect(masked).toEqual({
 			chain: 'main',
-			broadcast: { failover: true, arcUrl: '', arcApiKey: '(set, hidden)' },
-			server: { storage: { provider: 'pg', dbUrl: '(set, hidden)' } },
+			stackUrl: 'https://api.1sat.app',
+			server: {
+				storage: { provider: 'pg', dbUrl: '(set, hidden)' },
+				sessionStore: { redisUrl: '(set, hidden)', ttlSeconds: 60 },
+			},
 		})
 	})
 })

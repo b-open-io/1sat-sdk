@@ -204,18 +204,13 @@ describe('active storage moves are followed, not reclaimed', () => {
 		await expect(stale.setActiveStorage(a.url)).rejects.toThrow(
 			/moved to storage/,
 		)
-		// Refused, and no longer taking writes on C either.
-		expect(stale.getStorageStatus()).toMatchObject({
-			movedTo: d.key,
-			writable: false,
-		})
+		expect(stale.getStorageStatus().movedTo).toBe(d.key)
 		expect(await activeStorageIn(c)).toBe(d.key)
 		expect(await activeStorageIn(d)).toBe(d.key)
 
-		// The wrong address is refused and not kept as a backup.
+		// The wrong address is refused.
 		await expect(stale.addRemote(e.url)).rejects.toThrow(/not the one/)
 		expect(stale.getStorageStatus().movedTo).toBe(d.key)
-		expect(stale.storage.getAllStores()).not.toContain(e.key)
 
 		// Once it knows D it follows, and can switch from there.
 		await stale.addRemote(d.url)
@@ -226,45 +221,9 @@ describe('active storage moves are followed, not reclaimed', () => {
 		})
 	})
 
-	test('a new provider that cannot take the copy is dropped', async () => {
-		const onD = await userWallet(d.url)
-		const manager = onD.storage as unknown as {
-			syncToWriter: (...args: unknown[]) => Promise<unknown>
-		}
-		const real = manager.syncToWriter.bind(manager)
-		let failures = 0
-		manager.syncToWriter = async (...args: unknown[]) => {
-			const writer = args[1] as {
-				getSettings?: () => { storageIdentityKey: string }
-			}
-			if (writer?.getSettings?.().storageIdentityKey === e.key) {
-				failures++
-				throw new Error('provider E refused the copy')
-			}
-			return real(...args)
-		}
-		await expect(onD.setActiveStorage(e.url)).rejects.toThrow(
-			/refused the copy/,
-		)
-		expect(failures).toBeGreaterThan(0)
-		expect(onD.storage.getAllStores()).not.toContain(e.key)
-		expect(await activeStorageIn(d)).toBe(d.key)
-		expect(onD.getStorageStatus()).toMatchObject({
-			activeStorageKey: d.key,
-			writable: true,
-			movedTo: undefined,
-		})
-
-		manager.syncToWriter = real
-		await onD.setActiveStorage(e.url)
-		expect(onD.getStorageStatus()).toMatchObject({
-			activeStorageKey: e.key,
-			writable: true,
-		})
-		expect(await activeStorageIn(d)).toBe(e.key)
-	})
-
 	test('a switch to a known backup whose copy fails is rolled back', async () => {
+		// The wallet is on D (from the test above); move it to E first.
+		await (await userWallet(d.url)).setActiveStorage(e.url)
 		const onE = await userWallet(e.url)
 		await onE.addRemote(f.url)
 		expect(await activeStorageIn(f)).toBe(e.key)
@@ -289,12 +248,6 @@ describe('active storage moves are followed, not reclaimed', () => {
 			manager.syncToWriter = real
 		}
 		expect(await activeStorageIn(e)).toBe(e.key)
-		expect(await activeStorageIn(f)).toBe(e.key)
-		expect(onE.getStorageStatus()).toMatchObject({
-			activeStorageKey: e.key,
-			writable: true,
-			movedTo: undefined,
-		})
 		// A known backup stays registered.
 		expect(onE.storage.getAllStores()).toContain(f.key)
 	})

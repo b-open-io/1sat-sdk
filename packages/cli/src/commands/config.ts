@@ -174,22 +174,6 @@ function validateKnownPath(key: string, value: unknown): void {
 				fatal('server.accounts.enabled must be true or false')
 			}
 			break
-		case 'broadcast.failover':
-			if (typeof value !== 'boolean') {
-				fatal('broadcast.failover must be true or false')
-			}
-			break
-		case 'broadcast.arcadeUrl':
-		case 'broadcast.arcGorillaPoolUrl':
-		case 'broadcast.arcUrl':
-			// An empty string removes that broadcaster.
-			if (
-				typeof value !== 'string' ||
-				(value !== '' && !/^https?:\/\//.test(value))
-			) {
-				fatal(`${key} must be an http(s) URL, or "" to remove it`)
-			}
-			break
 	}
 }
 
