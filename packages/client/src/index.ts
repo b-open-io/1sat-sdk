@@ -31,7 +31,6 @@ export {
 	type EcosystemAliasQuery,
 	MarketClient,
 	type ListingSearchOptions,
-	describePostBeefResult,
 	OneSatServices,
 	type OneSatServicesSdk,
 	OpnsClient,
