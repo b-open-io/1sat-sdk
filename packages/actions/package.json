@@ -36,16 +36,17 @@
     "@1sat/utils": "workspace:*",
     "@1sat/wallet": "workspace:*",
     "@bsv/color-permission-module": "npm:@bopen-io/color-permission-module@0.2.3",
-    "@bsv/message-box-client": "^2.5.0",
-    "@ipld/dag-cbor": "^10.0.2",
+    "@bsv/message-box-client": "^2.8.0",
+    "@ipld/dag-cbor": "^11.0.0",
     "xdelta3-wasm": "^1.0.0"
   },
   "peerDependencies": {
-    "@bsv/sdk": "^4.0.0"
+    "@bsv/sdk": "^4.2.1"
   },
   "devDependencies": {
     "@1sat/wallet-remote": "workspace:*",
-    "@bsv/sdk": "^4.0.0",
-    "typescript": "^5.9.3"
+    "@bsv/sdk": "^4.2.1",
+    "typescript": "^7.0.2",
+    "@types/node": "^26.6.11"
   }
 }

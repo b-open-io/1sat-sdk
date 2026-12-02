@@ -29,12 +29,12 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@bsv/sdk": "^4.0.0"
+    "@bsv/sdk": "^4.2.1"
   },
   "devDependencies": {
-    "@bsv/sdk": "^4.0.0",
-    "@types/node": "^22.0.0",
-    "protobufjs-cli": "^2.0.0",
-    "typescript": "^5.9.3"
+    "@bsv/sdk": "^4.2.1",
+    "@types/node": "^26.6.11",
+    "protobufjs-cli": "^2.7.1",
+    "typescript": "^7.0.2"
   }
 }

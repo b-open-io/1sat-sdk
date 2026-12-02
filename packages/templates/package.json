@@ -33,14 +33,14 @@
   "license": "MIT",
   "dependencies": {
     "@1sat/types": "workspace:*",
-    "@ipld/dag-cbor": "^10.0.2",
-    "cborg": "^6.1.1"
+    "@ipld/dag-cbor": "^11.0.0",
+    "cborg": "^7.0.0"
   },
   "peerDependencies": {
-    "@bsv/sdk": "^4.0.0"
+    "@bsv/sdk": "^4.2.1"
   },
   "devDependencies": {
-    "@bsv/sdk": "^4.0.0",
-    "typescript": "^5.9.3"
+    "@bsv/sdk": "^4.2.1",
+    "typescript": "^7.0.2"
   }
 }

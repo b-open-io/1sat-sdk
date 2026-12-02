@@ -19,17 +19,17 @@
     "@1sat/types": "workspace:*",
     "@1sat/wallet": "workspace:*",
     "@1sat/wallet-browser": "workspace:*",
-    "@bsv/sdk": "^4.0.0",
-    "@bsv/wallet-toolbox-client": "^2.15.0",
-    "react": "^19.2.5",
-    "react-dom": "^19.2.5"
+    "@bsv/sdk": "^4.2.1",
+    "@bsv/wallet-toolbox-client": "^2.18.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
-    "@types/react": "^19.2.14",
-    "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^6.0.1",
-    "typescript": "~5.9.3",
-    "vite": "^8.0.8"
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.1"
   }
 }

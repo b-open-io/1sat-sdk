@@ -29,15 +29,15 @@
   "license": "MIT",
   "dependencies": {
     "@1sat/wallet": "workspace:*",
-    "@sigma-auth/better-auth-plugin": "^0.0.92",
-    "better-auth": "^1.6.18",
-    "eventemitter3": "^5.0.1"
+    "@sigma-auth/better-auth-plugin": "^0.0.102",
+    "better-auth": "^1.7.29",
+    "eventemitter3": "^5.0.4"
   },
   "peerDependencies": {
-    "@bsv/sdk": "^4.0.0"
+    "@bsv/sdk": "^4.2.1"
   },
   "devDependencies": {
-    "@bsv/sdk": "^4.0.0",
-    "typescript": "^5.9.3"
+    "@bsv/sdk": "^4.2.1",
+    "typescript": "^7.0.2"
   }
 }

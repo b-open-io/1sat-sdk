@@ -34,9 +34,9 @@
     "knex": "^3.3.0"
   },
   "peerDependencies": {
-    "@bsv/sdk": "^4.0.0",
-    "@bsv/wallet-toolbox": "^2.15.0",
-    "pg": "^8.11.0"
+    "@bsv/sdk": "^4.2.1",
+    "@bsv/wallet-toolbox": "^2.18.2",
+    "pg": "^8.23.1"
   },
   "peerDependenciesMeta": {
     "better-sqlite3": {
@@ -48,10 +48,10 @@
   },
   "devDependencies": {
     "@1sat/client": "workspace:*",
-    "@bsv/sdk": "^4.0.0",
-    "@bsv/wallet-toolbox": "^2.15.0",
-    "@types/pg": "^8.11.0",
-    "pg": "^8.11.0",
-    "typescript": "^5.9.3"
+    "@bsv/sdk": "^4.2.1",
+    "@bsv/wallet-toolbox": "^2.18.2",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
+    "typescript": "^7.0.2"
   }
 }
