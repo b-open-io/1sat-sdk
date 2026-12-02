@@ -256,16 +256,16 @@ async function remoteSetActive(
 		})
 
 		try {
-			// Find the local storage's storageIdentityKey
-			const localKey = config.storageIdentityKey ?? '1sat-cli-default'
-
 			if (opts.json) {
 				output({ target: 'local', status: 'migrating' }, opts)
 			} else {
 				console.log('  Switching active storage to local...')
 			}
 
-			await walletResult.storage.setActive(localKey)
+			// The wallet's own switch: it reads the local store's key, refuses when
+			// another device moved the wallet, and rolls back a failed switch.
+			await walletResult.setActiveStorage('local')
+			const localKey = walletResult.storage.getActiveStore()
 
 			// Clear activeRemote from config
 			saveConfig({ ...config, activeRemote: undefined })
