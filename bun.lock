@@ -154,7 +154,7 @@
         "typescript": "^7.0.2",
       },
       "peerDependencies": {
-        "knex": "^3.3.0",
+        "knex": "^3.0.0",
       },
     },
     "packages/permission-module": {
