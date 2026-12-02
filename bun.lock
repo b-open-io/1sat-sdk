@@ -30,7 +30,7 @@
     },
     "packages/actions": {
       "name": "@1sat/actions",
-      "version": "0.1.7",
+      "version": "0.2.0",
       "dependencies": {
         "@1sat/client": "workspace:*",
         "@1sat/templates": "workspace:*",
@@ -84,7 +84,7 @@
     },
     "packages/client": {
       "name": "@1sat/client",
-      "version": "0.1.2",
+      "version": "0.2.0",
       "dependencies": {
         "@1sat/types": "workspace:*",
         "@bsv/wallet-toolbox-client": "^2.15.0",
