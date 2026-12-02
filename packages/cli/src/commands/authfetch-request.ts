@@ -6,39 +6,74 @@ class PaymentRequired extends Error {
 	}
 }
 
-/** Enforce approval at the wallet boundary; SDK retry=0 does not disable payment. */
+/**
+ * Enforce approval at the wallet boundary; SDK retry=0 does not disable payment.
+ *
+ * The SDK pays in two wallet calls: `createAction` with `noSend` prepares the
+ * payment (a reservation it can still abort), then `createAction` with
+ * `sendWith` broadcasts it. Preparation needs an approval for the quoted
+ * amount and happens at most once per approval; only the transaction it
+ * prepared may be sent, and only once.
+ */
 export function createApprovalAuth(wallet: WalletInterface) {
 	let approved: false | number | true = false
+	let prepared = false
+	let preparedTxid: string | undefined
 	let submitted = false
-	let currentRequest: { retryCounter?: number } | undefined
+	let paidSendPermitted = false
+	const prepare = async (
+		target: WalletInterface,
+		args: Parameters<WalletInterface['createAction']>,
+	) => {
+		const satoshis =
+			args[0].outputs?.reduce((sum, output) => sum + output.satoshis, 0) ?? 0
+		if (!Number.isSafeInteger(satoshis) || satoshis <= 0)
+			throw new Error('Invalid HTTP payment amount')
+		if (approved === false) throw new PaymentRequired(satoshis)
+		if (typeof approved === 'number' && satoshis !== approved)
+			throw new Error(
+				'Payment amount changed; review the new quote before retrying',
+			)
+		if (args[0].options?.noSend !== true)
+			throw new Error('HTTP payment must be prepared without broadcasting')
+		if (prepared)
+			throw new Error(
+				'Payment already submitted; reconcile wallet activity before retrying',
+			)
+		prepared = true
+		const result = await target.createAction(...args)
+		preparedTxid = result.txid
+		return result
+	}
+	const submit = async (
+		target: WalletInterface,
+		args: Parameters<WalletInterface['createAction']>,
+	) => {
+		const sendWith = args[0].options?.sendWith
+		if (
+			!preparedTxid ||
+			sendWith?.length !== 1 ||
+			sendWith[0] !== preparedTxid ||
+			args[0].inputs?.length ||
+			args[0].outputs?.length
+		)
+			throw new Error('Unexpected HTTP payment submission')
+		if (submitted)
+			throw new Error(
+				'Payment already submitted; reconcile wallet activity before retrying',
+			)
+		submitted = true
+		const result = await target.createAction(...args)
+		paidSendPermitted = true
+		return result
+	}
 	const guarded = new Proxy(wallet, {
 		get(target, property) {
 			if (property === 'createAction')
-				return async (...args: Parameters<WalletInterface['createAction']>) => {
-					const satoshis =
-						args[0].outputs?.reduce(
-							(sum, output) => sum + output.satoshis,
-							0,
-						) ?? 0
-					if (!Number.isSafeInteger(satoshis) || satoshis <= 0)
-						throw new Error('Invalid HTTP payment amount')
-					if (approved === false) throw new PaymentRequired(satoshis)
-					if (typeof approved === 'number' && satoshis !== approved)
-						throw new Error(
-							'Payment amount changed; review the new quote before retrying',
-						)
-					if (submitted)
-						throw new Error(
-							'Payment already submitted; reconcile wallet activity before retrying',
-						)
-					submitted = true
-					const result = await target.createAction(...args)
-					// A verified 402 reached the approved wallet boundary. Permit its
-					// one paid send, but not stale-session replay of that send.
-					if (currentRequest?.retryCounter === 0)
-						currentRequest.retryCounter = 1
-					return result
-				}
+				return (...args: Parameters<WalletInterface['createAction']>) =>
+					args[0].options?.sendWith
+						? submit(target, args)
+						: prepare(target, args)
 			if (property === 'signAction')
 				return async () => {
 					throw new Error('Unexpected HTTP payment signing request')
@@ -47,11 +82,26 @@ export function createApprovalAuth(wallet: WalletInterface) {
 			return typeof value === 'function' ? value.bind(target) : value
 		},
 	})
+	/**
+	 * Mutations reach the SDK with a send budget of one, so a stale-session
+	 * retry is refused. The SDK carries that spent budget into the paid send it
+	 * makes (via `this.fetch`, tagged with `paymentContext`) after a 402, so the
+	 * payment we just broadcast restores exactly one send. A stale-session retry
+	 * of the paid send reuses the context and gets no budget.
+	 */
+	class ApprovalAuthFetch extends AuthFetch {
+		override fetch(url: string, config?: Parameters<AuthFetch['fetch']>[1]) {
+			if (!config?.paymentContext || !paidSendPermitted)
+				return super.fetch(url, config)
+			paidSendPermitted = false
+			return super.fetch(
+				url,
+				config.retryCounter === 0 ? { ...config, retryCounter: 1 } : config,
+			)
+		}
+	}
 	return {
-		auth: new AuthFetch(guarded),
-		prepareRequest: (config: { retryCounter?: number }) => {
-			currentRequest = config
-		},
+		auth: new ApprovalAuthFetch(guarded),
 		authorizePayment: (satoshis?: number) => {
 			approved = satoshis ?? true
 		},
@@ -76,7 +126,6 @@ export async function requestWithApproval(
 		plainFetch: typeof fetch
 		confirmPayment: (message: string) => Promise<boolean>
 		authorizePayment?: (satoshis?: number) => void
-		prepareRequest?: (config: { retryCounter?: number }) => void
 	},
 ): Promise<Response | PaymentApprovalRequired> {
 	const send = () => {
@@ -87,7 +136,6 @@ export async function requestWithApproval(
 				? {}
 				: { retryCounter: 1 }),
 		}
-		dependencies.prepareRequest?.(config)
 		return dependencies.auth.fetch(url, config)
 	}
 	let res: Response

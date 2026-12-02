@@ -565,6 +565,15 @@ export async function createWalletCore(
 						`[wallet-core] storage switch to ${key} failed; making ${previous} active again did not finish`,
 						rollback,
 					)
+					// A failed switch leaves wallet-toolbox with no store loaded.
+					// The undo names `previous` in the rows before it copies, so
+					// reloading them puts the wallet back on `previous`.
+					await storage.makeAvailable().catch((reload: unknown) => {
+						console.error(
+							'[wallet-core] reloading storage after the failed switch did not finish',
+							reload,
+						)
+					})
 				}
 			}
 			throw e

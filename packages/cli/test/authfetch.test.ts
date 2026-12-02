@@ -1,5 +1,12 @@
 import { describe, expect, mock, test } from 'bun:test'
-import { Utils, type WalletInterface } from '@bsv/sdk'
+import {
+	Beef,
+	type CreateActionArgs,
+	LockingScript,
+	Transaction,
+	Utils,
+	type WalletInterface,
+} from '@bsv/sdk'
 import {
 	createApprovalAuth,
 	requestWithApproval,
@@ -10,6 +17,29 @@ const missingAuth = () =>
 	new Error(
 		`Received HTTP 200 OK from ${url} without valid BSV authentication (missing headers: x-bsv-auth-signature)`,
 	)
+
+/** A wallet result for the SDK's noSend preparation: Atomic BEEF paying the request. */
+function preparedPayment(args: CreateActionArgs) {
+	const source = new Transaction()
+	source.addOutput({
+		satoshis: 1000,
+		lockingScript: LockingScript.fromHex(args.outputs![0].lockingScript),
+	})
+	const tx = new Transaction()
+	tx.addInput({
+		sourceTransaction: source,
+		sourceOutputIndex: 0,
+		unlockingScript: new LockingScript([]),
+	})
+	tx.addOutput({
+		satoshis: args.outputs![0].satoshis,
+		lockingScript: LockingScript.fromHex(args.outputs![0].lockingScript),
+	})
+	const beef = new Beef()
+	beef.mergeTransaction(source)
+	beef.mergeTransaction(tx)
+	return { txid: tx.id('hex'), tx: beef.toBinaryAtomic(tx.id('hex')) }
+}
 
 function setup(first: Response | Error) {
 	const authenticated = mock(async () => {
@@ -176,6 +206,7 @@ describe('installed SDK payment enforcement', () => {
 			getPublicKey: mock(async () => ({ publicKey: key })),
 			createHmac: mock(async () => ({ hmac: Array(32).fill(7) })),
 			createAction,
+			abortAction: mock(async () => ({ aborted: true })),
 		} as unknown as WalletInterface
 		const guard = createApprovalAuth(wallet)
 		const processor = Reflect.get(guard.auth, 'handlePaymentAndRetry') as (
@@ -281,16 +312,25 @@ describe('installed SDK stale-session mutation recovery', () => {
 	}
 
 	test('only a successful approved payment restores one exhausted send', async () => {
-		const createAction = mock(async () => ({ tx: [1, 2, 3] }))
+		let preparedTxid = ''
+		const createAction = mock(async (args: CreateActionArgs) => {
+			if (args.options?.sendWith)
+				return {
+					sendWithResults: [{ txid: preparedTxid, status: 'unproven' }],
+				}
+			const prepared = preparedPayment(args)
+			preparedTxid = prepared.txid
+			return prepared
+		})
 		const key =
 			'0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798'
 		const guard = createApprovalAuth({
 			getPublicKey: async () => ({ publicKey: key }),
 			createHmac: async () => ({ hmac: Array(32).fill(7) }),
 			createAction,
+			abortAction: async () => ({ aborted: true }),
 		} as unknown as WalletInterface)
 		const config = { method: 'POST', paymentRetryAttempts: 1, retryCounter: 0 }
-		guard.prepareRequest(config)
 		const processor = Reflect.get(guard.auth, 'handlePaymentAndRetry') as (
 			url: string,
 			config: object,
@@ -333,7 +373,11 @@ describe('installed SDK stale-session mutation recovery', () => {
 		await expect(
 			processor.call(guard.auth, url, config, response),
 		).rejects.toThrow()
-		expect(createAction).toHaveBeenCalledTimes(1)
+		// Prepared once, sent once: no second payment and no second send.
+		expect(createAction).toHaveBeenCalledTimes(2)
+		expect(createAction.mock.calls[1][0].options?.sendWith).toEqual([
+			preparedTxid,
+		])
 		expect(send).toHaveBeenCalledTimes(1)
 	})
 })
@@ -341,11 +385,19 @@ describe('installed SDK stale-session mutation recovery', () => {
 test('real SDK sends approved payment after the challenge, preserving the config budget', async () => {
 	const key =
 		'0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798'
-	const createAction = mock(async () => ({ tx: [1, 2, 3] }))
+	let preparedTxid = ''
+	const createAction = mock(async (args: CreateActionArgs) => {
+		if (args.options?.sendWith)
+			return { sendWithResults: [{ txid: preparedTxid, status: 'unproven' }] }
+		const prepared = preparedPayment(args)
+		preparedTxid = prepared.txid
+		return prepared
+	})
 	const guard = createApprovalAuth({
 		getPublicKey: async () => ({ publicKey: key }),
 		createHmac: async () => ({ hmac: Array(32).fill(7) }),
 		createAction,
+		abortAction: async () => ({ aborted: true }),
 	} as unknown as WalletInterface)
 	let listener: (key: string, payload: number[]) => void = () => {}
 	let sends = 0
@@ -388,7 +440,11 @@ test('real SDK sends approved payment after the challenge, preserving the config
 		{ ...guard, plainFetch: fetch, confirmPayment: async () => false },
 	)
 	expect(result.status).toBe(200)
-	expect(createAction).toHaveBeenCalledTimes(1)
+	// One preparation and one broadcast of that same payment.
+	expect(createAction).toHaveBeenCalledTimes(2)
+	expect(createAction.mock.calls[1][0].options?.sendWith).toEqual([
+		preparedTxid,
+	])
 	expect(toPeer).toHaveBeenCalledTimes(3)
 })
 

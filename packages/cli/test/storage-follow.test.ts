@@ -248,6 +248,12 @@ describe('active storage moves are followed, not reclaimed', () => {
 			manager.syncToWriter = real
 		}
 		expect(await activeStorageIn(e)).toBe(e.key)
+		// The wallet keeps working on E.
+		expect(onE.getStorageStatus()).toMatchObject({
+			activeStorageKey: e.key,
+			writable: true,
+		})
+		await onE.wallet.listOutputs({ basket: 'default' })
 		// A known backup stays registered.
 		expect(onE.storage.getAllStores()).toContain(f.key)
 	})
