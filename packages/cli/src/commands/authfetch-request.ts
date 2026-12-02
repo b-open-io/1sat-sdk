@@ -64,7 +64,13 @@ export function createApprovalAuth(wallet: WalletInterface) {
 			)
 		submitted = true
 		const result = await target.createAction(...args)
-		paidSendPermitted = true
+		// Arm the one paid send only for the acceptance the SDK itself requires
+		// before it sends: this transaction, broadcast and unproven.
+		const sent = result.sendWithResults
+		paidSendPermitted =
+			sent?.length === 1 &&
+			sent[0].txid === preparedTxid &&
+			sent[0].status === 'unproven'
 		return result
 	}
 	const guarded = new Proxy(wallet, {

@@ -441,6 +441,76 @@ describe('installed SDK stale-session mutation recovery', () => {
 		expect(createAction).toHaveBeenCalledTimes(2)
 		expect(send).toHaveBeenCalledTimes(1)
 	})
+
+	test('a broadcast that is not accepted leaves no paid send to use', async () => {
+		let preparedTxid = ''
+		const createAction = mock(async (args: CreateActionArgs) => {
+			if (args.options?.sendWith)
+				return { sendWithResults: [{ txid: preparedTxid, status: 'failed' }] }
+			const prepared = preparedPayment(args)
+			preparedTxid = prepared.txid
+			return prepared
+		})
+		const key =
+			'0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798'
+		const guard = createApprovalAuth({
+			getPublicKey: async () => ({ publicKey: key }),
+			createHmac: async () => ({ hmac: Array(32).fill(7) }),
+			createAction,
+			abortAction: async () => ({ aborted: true }),
+		} as unknown as WalletInterface)
+		const processor = Reflect.get(guard.auth, 'handlePaymentAndRetry') as (
+			url: string,
+			config: object,
+			response: Response,
+		) => Promise<Response>
+		const response = new Response(null, {
+			status: 402,
+			headers: {
+				'x-bsv-payment-version': '1.0',
+				'x-bsv-payment-satoshis-required': '25',
+				'x-bsv-auth-identity-key': key,
+				'x-bsv-payment-derivation-prefix': 'test-prefix',
+			},
+		})
+		guard.authorizePayment(25)
+		const send = mock(async () => {
+			throw new Error('Session not found for nonce: stale')
+		})
+		guard.auth.peers = new Proxy(
+			{},
+			{
+				get: () => ({
+					pendingCertificateRequests: [],
+					peer: {
+						listenForGeneralMessages: () => 1,
+						stopListeningForGeneralMessages: () => {},
+						toPeer: send,
+					},
+				}),
+				deleteProperty: () => true,
+			},
+		) as typeof guard.auth.peers
+		await expect(
+			processor.call(
+				guard.auth,
+				url,
+				{ method: 'POST', paymentRetryAttempts: 1, retryCounter: 0 },
+				response,
+			),
+		).rejects.toThrow()
+		expect(createAction).toHaveBeenCalledTimes(2)
+		expect(send).not.toHaveBeenCalled()
+		// A later request carrying a payment context gets no send budget back.
+		await expect(
+			guard.auth.fetch(url, {
+				method: 'POST',
+				retryCounter: 0,
+				paymentContext: { txid: preparedTxid },
+			} as Parameters<typeof guard.auth.fetch>[1]),
+		).rejects.toThrow()
+		expect(send).not.toHaveBeenCalled()
+	})
 })
 
 test('real SDK sends approved payment after the challenge, preserving the config budget', async () => {
