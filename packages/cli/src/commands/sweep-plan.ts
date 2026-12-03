@@ -1,13 +1,11 @@
 import {
-	type ScanResult,
 	groupBsv20Tokens,
 	isListedOutput,
+	type ScanResult,
 } from '@1sat/actions'
 import { SWEEP_CLASSES, type SweepClass } from './sweep-classes.js'
 
-function listedCount(
-	outputs: Array<{ events?: string[]; data?: Record<string, unknown> }>,
-): number {
+function listedCount(outputs: ScanResult['ordinals']): number {
 	return outputs.filter((o) => isListedOutput(o)).length
 }
 

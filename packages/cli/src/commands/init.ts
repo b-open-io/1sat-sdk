@@ -108,10 +108,13 @@ export async function handleInitCommand(
 		const wifInput = await text({
 			message: 'Enter your WIF-encoded private key:',
 			validate(value) {
+				const invalidWif =
+					'Invalid WIF key. Keys start with 5, K, L (mainnet) or c (testnet).'
+				if (value === undefined) return invalidWif
 				try {
 					PrivateKey.fromWif(value)
 				} catch {
-					return 'Invalid WIF key. Keys start with 5, K, L (mainnet) or c (testnet).'
+					return invalidWif
 				}
 			},
 		})
@@ -126,7 +129,8 @@ export async function handleInitCommand(
 	const pw = await password({
 		message: 'Set a password to encrypt your key:',
 		validate(value) {
-			if (value.length < 8) return 'Password must be at least 8 characters.'
+			if (value === undefined || value.length < 8)
+				return 'Password must be at least 8 characters.'
 		},
 	})
 	if (isCancel(pw)) {

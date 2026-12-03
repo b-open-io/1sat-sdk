@@ -21,17 +21,17 @@
 
 import { join } from 'node:path'
 import {
+	createNodeWallet,
 	type NodeWalletResult,
 	type NodeWalletStorageConfig,
-	createNodeWallet,
 } from '@1sat/wallet-node'
 import {
+	createHostServer,
+	createStorageServer,
 	KnexAccountStore,
 	KnexHandleCertStore,
 	KnexPendingStore,
 	type WalletServerAccounts,
-	createHostServer,
-	createStorageServer,
 } from '@1sat/wallet-server'
 import type { PrivateKey } from '@bsv/sdk'
 import { StorageProvider } from '@bsv/wallet-toolbox'
@@ -39,24 +39,24 @@ import { initLogger } from 'evlog'
 import knexLib from 'knex'
 import type { GlobalFlags } from '../args.js'
 import {
+	ensureDataDir,
+	loadConfig,
 	type OneSatCliConfig,
 	type RepricerConfig,
+	resolvePaymailUserDomain,
 	type ServerAccountsConfig,
 	type ServerMessageboxConfig,
 	type ServerStorageConfig,
-	loadConfig,
-	resolvePaymailUserDomain,
 	setConfigPath,
 } from '../config.js'
-import { ensureDataDir } from '../config.js'
 import { printCommandHelp } from '../help.js'
 import { loadKey } from '../keys.js'
 import { clearMonitorPid, writeMonitorPid } from '../monitor-lock.js'
 import { fatal } from '../output.js'
 import {
-	type RepriceTarget,
 	buildPriceUpdateTask,
 	createAccountsConfigLoader,
+	type RepriceTarget,
 	resolveRateProvider,
 } from '../repricer/index.js'
 import { startWalletApi } from '../wallet-api/endpoint.js'
@@ -225,6 +225,7 @@ function resolveWalletStorageConfig(
 	resolved: ResolvedServe,
 ): NodeWalletStorageConfig {
 	const storage = resolved.storage
+	const configuredStorage: { provider: string } = storage
 	if (storage.provider === 'bun-sqlite') {
 		return { provider: 'bun-sqlite', filename: resolved.sqliteFilename }
 	}
@@ -232,7 +233,7 @@ function resolveWalletStorageConfig(
 		return { provider: 'pg', dbUrl: storage.dbUrl }
 	}
 	fatal(
-		`server.storage.provider '${storage.provider}' is not supported. Use 'bun-sqlite' or 'pg'.`,
+		`server.storage.provider '${configuredStorage.provider}' is not supported. Use 'bun-sqlite' or 'pg'.`,
 	)
 }
 
@@ -517,7 +518,7 @@ function createMessageboxKnex(
 		const filename =
 			messagebox?.dbPath ??
 			join(resolved.dataDir, `messagebox-${resolved.chain}.db`)
-		return (knexLib as any)({
+		return knexLib({
 			client: 'sqlite3',
 			connection: { filename },
 			useNullAsDefault: true,
@@ -525,13 +526,13 @@ function createMessageboxKnex(
 	}
 	if (storage.provider === 'pg') {
 		if (messagebox?.dbUrl) {
-			return (knexLib as any)({
+			return knexLib({
 				client: 'pg',
 				connection: { connectionString: messagebox.dbUrl },
 			})
 		}
 		const schema = messagebox?.pgSchema ?? DEFAULT_PG_SCHEMA
-		return (knexLib as any)({
+		return knexLib({
 			client: 'pg',
 			connection: { connectionString: storage.dbUrl },
 			searchPath: [schema],

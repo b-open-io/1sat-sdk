@@ -424,7 +424,8 @@ async function walletListOutputs(
 			basket,
 			limit,
 			includeTags,
-			include,
+			// The wallet validates CLI input after its permission/module routing.
+			include: include as typeof listArgs.include,
 		}
 		if (tags.length > 0) {
 			listArgs.tags = tags

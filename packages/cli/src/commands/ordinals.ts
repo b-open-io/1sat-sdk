@@ -181,7 +181,7 @@ async function ordinalsInscribe(
 		map = parsed as Record<string, string>
 	}
 
-	let fileBytes: Uint8Array
+	let fileBytes: ArrayLike<number>
 	try {
 		fileBytes = readFileSync(file)
 	} catch (err) {

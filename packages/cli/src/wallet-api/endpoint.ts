@@ -18,7 +18,6 @@ import {
 	startBRC100Server,
 } from '@1sat/wallet-server'
 import type { WalletInterface } from '@bsv/sdk'
-import type { PermissionsManagerConfig } from '@bsv/wallet-toolbox'
 import { CLI_ADMIN_ORIGINATOR } from './admin.js'
 import { bindPermissionDenials, withDenialMessage } from './deny.js'
 import { FilePermissionStore } from './permission-store.js'
@@ -37,7 +36,7 @@ export interface WalletApiOptions {
 	 */
 	grantCommandPrefix?: string
 	/** Extra permissions-manager configuration (tests disable manifest lookups). */
-	managerConfig?: PermissionsManagerConfig
+	managerConfig?: ConstructorParameters<typeof LocalWalletPermissionsManager>[2]
 	/** Request log sink. Defaults to `console.log`. */
 	log?: (line: string) => void
 }

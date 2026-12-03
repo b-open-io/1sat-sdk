@@ -136,7 +136,13 @@ export function readAmount(res: Response): number | undefined {
 /** Keep request replay and payment decisions separate from wallet setup/output. */
 export async function requestWithApproval(
 	url: string,
-	init: RequestInit & { method: string },
+	init: RequestInit &
+		Pick<
+			NonNullable<Parameters<AuthFetch['fetch']>[1]>,
+			'headers' | 'signal'
+		> & {
+			method: string
+		},
 	options: { yes?: boolean; interactive: boolean },
 	dependencies: {
 		auth: Pick<AuthFetch, 'fetch'>

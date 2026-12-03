@@ -9,7 +9,7 @@
  */
 
 import { StorageClient } from '@1sat/wallet-node'
-import { WalletServerClient, topUpStorage } from '@1sat/wallet-server'
+import { topUpStorage, WalletServerClient } from '@1sat/wallet-server'
 import { confirm, isCancel, text } from '@clack/prompts'
 import type { GlobalFlags } from '../args.js'
 import { loadConfig, saveConfig } from '../config.js'
@@ -205,7 +205,7 @@ async function remoteDelete(args: string[], opts: GlobalFlags): Promise<void> {
 	// Confirm
 	const confirmed = await confirm({
 		message: `Remove ${url} from backups?`,
-		defaultValue: false,
+		initialValue: false,
 	})
 	if (isCancel(confirmed) || !confirmed) {
 		fatal('Cancelled')
@@ -393,16 +393,11 @@ async function remoteStatus(args: string[], opts: GlobalFlags): Promise<void> {
 
 async function remoteTopup(args: string[], opts: GlobalFlags): Promise<void> {
 	let url: string | undefined
-	let units: number | undefined
 	for (let i = 0; i < args.length; i++) {
 		const arg = args[i]
 		if (arg === '--units') {
-			const val = args[++i]
-			const parsed = Number(val)
-			if (!Number.isInteger(parsed) || parsed <= 0) {
-				fatal(`--units requires a positive integer, got "${val}"`)
-			}
-			units = parsed
+			// Host accounts replaced unit packs: the host sets what a topup buys.
+			fatal('--units is no longer supported: the host sets what a topup buys.')
 		} else if (!url) {
 			url = arg
 		}
