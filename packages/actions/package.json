@@ -9,6 +9,30 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./context": {
+      "types": "./dist/types.d.ts",
+      "import": "./dist/types.js"
+    },
+    "./addresses": {
+      "types": "./dist/addresses/index.d.ts",
+      "import": "./dist/addresses/index.js"
+    },
+    "./identity": {
+      "types": "./dist/identity/index.d.ts",
+      "import": "./dist/identity/index.js"
+    },
+    "./inscriptions": {
+      "types": "./dist/inscriptions/index.d.ts",
+      "import": "./dist/inscriptions/index.js"
+    },
+    "./metanet": {
+      "types": "./dist/metanet/index.d.ts",
+      "import": "./dist/metanet/index.js"
+    },
+    "./signing": {
+      "types": "./dist/signing/index.d.ts",
+      "import": "./dist/signing/index.js"
     }
   },
   "files": [
