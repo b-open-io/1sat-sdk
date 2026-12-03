@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+### Fixed
+- Expose browser-safe entry points for Metanet, context, addresses, identity, inscriptions, and signing so browser bundles can import these modules without loading the OrdFS patch dependency.
+
 ## 0.0.235
 
 ### Changed
