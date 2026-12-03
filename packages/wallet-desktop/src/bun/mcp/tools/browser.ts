@@ -1,5 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import type { BrowserWindow } from 'electrobun/bun'
+import type { BrowserWindow } from 'electrobun/main'
 import { z } from 'zod'
 import {
 	closeWindow,

@@ -31,10 +31,16 @@ import {
 	updateProfile,
 } from '@1sat/actions'
 import { OPNS_BASKET } from '@1sat/actions'
-import { BRC29_PROTOCOL_ID, ORDLOCK_V2_TAG, ORDINALS_BASKET, readAssetIdTag } from '@1sat/types'
+import {
+	BRC29_PROTOCOL_ID,
+	ORDLOCK_V2_TAG,
+	ORDINALS_BASKET,
+	readAssetIdTag,
+} from '@1sat/types'
 import { generateMnemonic, isValidMnemonic } from '@1sat/utils'
 import { PrivateKey, PublicKey, Utils as SdkUtils } from '@bsv/sdk'
-import { Utils } from 'electrobun/bun'
+import { Utils } from 'electrobun/main'
+import { DEFAULT_OPNS_DOMAIN } from '../shared/constants'
 import type {
 	CreateSocialPostParams,
 	DraftProfile,
@@ -95,9 +101,6 @@ import {
 	lockAccount,
 } from './wallet-manager'
 import { openAccountWindow } from './window-manager'
-
-/** Domain written into an OpNS name's profile when the caller gives none (issue #83). */
-const DEFAULT_OPNS_DOMAIN = '1sat.name'
 
 // ============================================================================
 // MIME type lookup
@@ -310,7 +313,11 @@ export function createRpcHandlers(scopedAccountId?: string) {
 			accountId,
 			displayName,
 			color,
-		}: { accountId: string; displayName?: string; color?: string }) => {
+		}: {
+			accountId: string
+			displayName?: string
+			color?: string
+		}) => {
 			try {
 				updateAccountRegistry(accountId, { displayName, color })
 				return { success: true }
@@ -366,7 +373,10 @@ export function createRpcHandlers(scopedAccountId?: string) {
 		importBackup: async ({
 			encryptedData,
 			password,
-		}: { encryptedData: string; password: string }) => {
+		}: {
+			encryptedData: string
+			password: string
+		}) => {
 			try {
 				const result = await importBackup(encryptedData, password)
 				return {
@@ -427,7 +437,11 @@ export function createRpcHandlers(scopedAccountId?: string) {
 			address,
 			handle,
 			amount,
-		}: { address?: string; handle?: string; amount: number }) => {
+		}: {
+			address?: string
+			handle?: string
+			amount: number
+		}) => {
 			const w = requireWallet()
 			const ctx = createContext(w.wallet, {
 				services: w.services,
@@ -457,7 +471,10 @@ export function createRpcHandlers(scopedAccountId?: string) {
 		getOrdinals: async ({
 			limit,
 			offset,
-		}: { limit?: number; offset?: number } = {}) => {
+		}: {
+			limit?: number
+			offset?: number
+		} = {}) => {
 			const w = requireWallet()
 			const ctx = createContext(w.wallet, {
 				services: w.services,
@@ -512,7 +529,10 @@ export function createRpcHandlers(scopedAccountId?: string) {
 		getTransactionHistory: async ({
 			limit,
 			offset,
-		}: { limit?: number; offset?: number } = {}) => {
+		}: {
+			limit?: number
+			offset?: number
+		} = {}) => {
 			console.log('[RPC] getTransactionHistory called')
 			const { wallet } = requireWallet()
 			const result = await wallet.listActions({
@@ -580,7 +600,9 @@ export function createRpcHandlers(scopedAccountId?: string) {
 
 		pickFile: async ({
 			allowedFileTypes,
-		}: { allowedFileTypes?: string } = {}) => {
+		}: {
+			allowedFileTypes?: string
+		} = {}) => {
 			try {
 				const filePaths = await Utils.openFileDialog({
 					allowedFileTypes: allowedFileTypes ?? '*',
@@ -681,7 +703,11 @@ export function createRpcHandlers(scopedAccountId?: string) {
 		sweepBsv: async ({
 			wif,
 			includeFunding = true,
-		}: { wif: string; assets: SweepScanResult; includeFunding?: boolean }) => {
+		}: {
+			wif: string
+			assets: SweepScanResult
+			includeFunding?: boolean
+		}) => {
 			const w = requireWallet()
 			return serializeListingOperation(w.wallet, async () => {
 				const assertCurrent = () => {
@@ -954,7 +980,10 @@ export function createRpcHandlers(scopedAccountId?: string) {
 		listOrdinal: async ({
 			outpoint,
 			price,
-		}: { outpoint: string; price: number }) => {
+		}: {
+			outpoint: string
+			price: number
+		}) => {
 			const w = requireWallet()
 			const ctx = createContext(w.wallet, {
 				services: w.services,
@@ -1023,7 +1052,11 @@ export function createRpcHandlers(scopedAccountId?: string) {
 			tokenId,
 			outpoint,
 			amount,
-		}: { tokenId: string; outpoint: string; amount: string }) => {
+		}: {
+			tokenId: string
+			outpoint: string
+			amount: string
+		}) => {
 			const w = requireWallet()
 			const ctx = createContext(w.wallet, {
 				services: w.services,
@@ -1044,7 +1077,10 @@ export function createRpcHandlers(scopedAccountId?: string) {
 		getChatMessages: async ({
 			channel,
 			limit,
-		}: { channel: string; limit?: number }) => {
+		}: {
+			channel: string
+			limit?: number
+		}) => {
 			const messages = await fetchChannelMessages(channel, limit ?? 50)
 			return { messages }
 		},
@@ -1052,7 +1088,10 @@ export function createRpcHandlers(scopedAccountId?: string) {
 		sendChatMessage: async ({
 			channel,
 			content,
-		}: { channel: string; content: string }) => {
+		}: {
+			channel: string
+			content: string
+		}) => {
 			const w = requireWallet()
 			const ctx = createContext(w.wallet, {
 				services: w.services,

@@ -12,6 +12,9 @@ export const STACK_URL = `http://${WALLET_HOST}:8080`
 /** MCP (Model Context Protocol) server port */
 export const WALLET_MCP_PORT = 3322
 
+/** Domain written into an OpNS name's profile when the caller gives none (issue #83). */
+export const DEFAULT_OPNS_DOMAIN = '1sat.name'
+
 // ---------------------------------------------------------------------------
 // Browser settings
 // ---------------------------------------------------------------------------

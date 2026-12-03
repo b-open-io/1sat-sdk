@@ -134,7 +134,6 @@ export function MnemonicFlowUi({
 	onWordChange,
 	challenge,
 	onVerificationAnswer,
-	isValid,
 	canSubmit,
 	onSubmit,
 	onCancel,

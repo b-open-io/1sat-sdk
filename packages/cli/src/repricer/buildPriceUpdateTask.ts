@@ -13,8 +13,10 @@ export interface RepriceTarget {
 	onPersist: (newSats: number) => Promise<void>
 }
 
-export interface PriceUpdateTaskOptions {
-	monitor: unknown
+export interface PriceUpdateTaskOptions<
+	TMonitor extends { storage?: unknown },
+> {
+	monitor: TMonitor
 	rateProvider: RateProvider
 	/** Interval between successful tick attempts. */
 	intervalMs: number
@@ -24,9 +26,9 @@ export interface PriceUpdateTaskOptions {
 	onQuote?: (quote: BsvUsdQuote) => Promise<void>
 }
 
-export interface PriceUpdateTask {
-	monitor: unknown
-	storage: unknown
+export interface PriceUpdateTask<TMonitor extends { storage?: unknown }> {
+	monitor: TMonitor
+	storage: TMonitor['storage']
 	name: 'PriceUpdate'
 	lastRunMsecsSinceEpoch: number
 	asyncSetup(): Promise<void>
@@ -34,13 +36,13 @@ export interface PriceUpdateTask {
 	runTask(): Promise<string>
 }
 
-export function buildPriceUpdateTask(
-	options: PriceUpdateTaskOptions,
-): PriceUpdateTask {
+export function buildPriceUpdateTask<TMonitor extends { storage?: unknown }>(
+	options: PriceUpdateTaskOptions<TMonitor>,
+): PriceUpdateTask<TMonitor> {
 	const { monitor, rateProvider, intervalMs, bounds } = options
 	const targets = options.targets.filter((t) => t.targetUsd > 0)
 
-	const storage = (monitor as { storage?: unknown } | null | undefined)?.storage
+	const storage = monitor?.storage
 
 	return {
 		monitor,

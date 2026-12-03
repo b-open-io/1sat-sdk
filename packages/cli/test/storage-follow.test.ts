@@ -248,7 +248,51 @@ describe('active storage moves are followed, not reclaimed', () => {
 			manager.syncToWriter = real
 		}
 		expect(await activeStorageIn(e)).toBe(e.key)
+		// The wallet keeps working on E.
+		expect(onE.getStorageStatus()).toMatchObject({
+			activeStorageKey: e.key,
+			writable: true,
+		})
+		await onE.wallet.listOutputs({ basket: 'default' })
 		// A known backup stays registered.
 		expect(onE.storage.getAllStores()).toContain(f.key)
+	})
+
+	test('a switch whose rollback also fails says the wallet was not put back', async () => {
+		const onE = await userWallet(e.url)
+		const manager = onE.storage as unknown as {
+			syncToWriter: (...args: unknown[]) => Promise<unknown>
+			makeAvailable: () => Promise<unknown>
+		}
+		const realSync = manager.syncToWriter.bind(manager)
+		const realReload = manager.makeAvailable.bind(manager)
+		// Every copy fails, so the switch to F and the undo back to E both fail,
+		// and the reload after them fails too. Reloads before the switch (while
+		// it settles) still work.
+		let copyFailed = false
+		manager.syncToWriter = async () => {
+			copyFailed = true
+			throw new Error('provider refused the copy')
+		}
+		manager.makeAvailable = async () => {
+			if (copyFailed) throw new Error('storage would not reload')
+			return realReload()
+		}
+		let failure: unknown
+		try {
+			await onE.setActiveStorage(f.url).catch((error: unknown) => {
+				failure = error
+			})
+		} finally {
+			manager.syncToWriter = realSync
+			manager.makeAvailable = realReload
+		}
+		expect(failure).toBeInstanceOf(Error)
+		expect((failure as Error).message).toMatch(
+			/could not be put back on .*Check its storage/,
+		)
+		expect(((failure as Error).cause as Error).message).toMatch(
+			/refused the copy/,
+		)
 	})
 })

@@ -193,7 +193,7 @@ export interface ServerConfig {
 	monitor?: ServerMonitorConfig
 }
 
-export interface OneSatCliConfig {
+export type OneSatCliConfig = {
 	/** Network: mainnet or testnet */
 	chain: 'main' | 'test'
 	/** Data directory for wallet databases */
@@ -270,7 +270,7 @@ export function updateConfig(patch: Partial<OneSatCliConfig>): OneSatCliConfig {
  */
 export function setConfigPath(path: string, value: unknown): OneSatCliConfig {
 	if (!path) throw new Error('setConfigPath requires a non-empty path')
-	const config = loadConfig() as Record<string, unknown>
+	const config = loadConfig()
 	const segments = path.split('.')
 	let cursor: Record<string, unknown> = config
 	for (let i = 0; i < segments.length - 1; i++) {
@@ -286,8 +286,8 @@ export function setConfigPath(path: string, value: unknown): OneSatCliConfig {
 		cursor = cursor[key] as Record<string, unknown>
 	}
 	cursor[segments[segments.length - 1]] = value
-	saveConfig(config as OneSatCliConfig)
-	return config as OneSatCliConfig
+	saveConfig(config)
+	return config
 }
 
 /**
@@ -296,18 +296,17 @@ export function setConfigPath(path: string, value: unknown): OneSatCliConfig {
  */
 export function unsetConfigPath(path: string): OneSatCliConfig {
 	if (!path) throw new Error('unsetConfigPath requires a non-empty path')
-	const config = loadConfig() as Record<string, unknown>
+	const config = loadConfig()
 	const segments = path.split('.')
 	let cursor: Record<string, unknown> | undefined = config
 	for (let i = 0; i < segments.length - 1; i++) {
 		const next = cursor?.[segments[i]]
-		if (next == null || typeof next !== 'object')
-			return config as OneSatCliConfig
+		if (next == null || typeof next !== 'object') return config
 		cursor = next as Record<string, unknown>
 	}
 	if (cursor) delete cursor[segments[segments.length - 1]]
-	saveConfig(config as OneSatCliConfig)
-	return config as OneSatCliConfig
+	saveConfig(config)
+	return config
 }
 
 /**

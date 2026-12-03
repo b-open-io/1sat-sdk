@@ -5,7 +5,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
  * These tools call mainWindow.webview.rpc.request.tab*() which routes
  * through Electrobun RPC to the React BrowserView component.
  */
-import type { BrowserWindow } from 'electrobun/bun'
+import type { BrowserWindow } from 'electrobun/main'
 import { z } from 'zod'
 
 // Electrobun's BrowserView RPC type is incomplete — cast to access

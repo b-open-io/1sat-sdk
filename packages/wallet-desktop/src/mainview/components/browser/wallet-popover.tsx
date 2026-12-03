@@ -26,23 +26,10 @@ import { SendDialog } from './send-dialog'
 // Helpers
 // ---------------------------------------------------------------------------
 
-function satsToBsv(sats: number): string {
-	return (sats / 1e8)
-		.toFixed(8)
-		.replace(/\.?0+$/, (m) =>
-			m.startsWith('.') ? '.00000000'.slice(0, 9 - (8 - m.length + 1)) : '',
-		)
-}
-
 function formatBsvAmount(sats: number): string {
 	const bsv = sats / 1e8
 	if (Math.abs(bsv) >= 1) return bsv.toFixed(5)
 	return bsv.toFixed(8)
-}
-
-function truncateAddress(addr: string, chars = 8): string {
-	if (addr.length <= chars * 2 + 3) return addr
-	return `${addr.slice(0, chars)}…${addr.slice(-chars)}`
 }
 
 function relativeTime(iso: string): string {

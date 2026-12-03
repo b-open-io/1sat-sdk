@@ -11,7 +11,7 @@
  */
 import { FileVaultStorage, type Vault, createVault } from '@1sat/vault'
 import { SecureEnclaveProvider, isMacOS } from '@1sat/wallet-mac'
-import { Utils } from 'electrobun/bun'
+import { Utils } from 'electrobun/main'
 
 let buildChannel: string | undefined
 

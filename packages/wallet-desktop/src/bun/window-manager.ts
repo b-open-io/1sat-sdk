@@ -4,7 +4,11 @@
  * The picker window is reused for the first account. Subsequent accounts
  * get new windows. Selecting an already-open account focuses its window.
  */
-import { BrowserView, BrowserWindow } from 'electrobun/bun'
+import Electrobun, {
+	BrowserView,
+	BrowserWindow,
+	type ElectrobunEvent,
+} from 'electrobun/main'
 import { createLogger } from 'evlog'
 import type { WalletDesktopRPC } from '../shared/types'
 import { setLastActiveAccountId, touchAccount } from './account-registry'
@@ -17,14 +21,35 @@ import {
 } from './wallet-manager'
 
 // ============================================================================
+// Popups
+// ============================================================================
+
+/** Payload of a webview's `new-window-open` event (window.open, cmd-click). */
+export type NewWindowOpenEvent = ElectrobunEvent<
+	{ detail: string | { url: string } },
+	unknown
+>
+
+/** The URL a `new-window-open` event asks to open. */
+export function newWindowOpenUrl(e: NewWindowOpenEvent): string | undefined {
+	const { detail } = e.data
+	return typeof detail === 'string' ? detail : detail?.url
+}
+
+// ============================================================================
 // State
 // ============================================================================
 
 /** Map of accountId → BrowserWindow */
 const accountWindows = new Map<string, BrowserWindow>()
 
+/** RPC bound to a wallet window's webview. */
+export type DesktopRPC = ReturnType<
+	typeof BrowserView.defineRPC<WalletDesktopRPC>
+>
+
 /** The main window created by index.ts */
-let mainWindow: BrowserWindow | undefined
+let mainWindow: BrowserWindow<DesktopRPC> | undefined
 
 /** Which accountId owns the main window (set on first selection) */
 let mainWindowAccountId: string | undefined
@@ -33,7 +58,7 @@ let mainWindowAccountId: string | undefined
 // Public API
 // ============================================================================
 
-export function setMainWindow(win: BrowserWindow): void {
+export function setMainWindow(win: BrowserWindow<DesktopRPC>): void {
 	mainWindow = win
 }
 
@@ -83,7 +108,7 @@ export async function openAccountWindow(accountId: string): Promise<boolean> {
 
 		// Push unlocked status immediately (DOM is already ready)
 		try {
-			mainWindow.webview.rpc.send.walletStateChanged({ status: 'unlocked' })
+			mainWindow.webview.rpc?.send.walletStateChanged({ status: 'unlocked' })
 		} catch {}
 
 		// Verify sync event chain is working
@@ -144,17 +169,17 @@ export async function openAccountWindow(accountId: string): Promise<boolean> {
 	const callbacks: WalletCallbacks = {
 		onStatusChanged: (status) => {
 			try {
-				win.webview.rpc.send.walletStateChanged({ status })
+				rpc.send.walletStateChanged({ status })
 			} catch {}
 		},
 		onBalanceUpdated: (balance) => {
 			try {
-				win.webview.rpc.send.balanceUpdated(balance)
+				rpc.send.balanceUpdated(balance)
 			} catch {}
 		},
 		onSyncEvent: (event) => {
 			try {
-				win.webview.rpc.send.syncEvent(event)
+				rpc.send.syncEvent(event)
 			} catch {}
 		},
 	}
@@ -164,16 +189,18 @@ export async function openAccountWindow(accountId: string): Promise<boolean> {
 		lockAccount(accountId).catch(() => {})
 	})
 
-	win.webview.on('new-window-open', (e) => {
-		const data = typeof e.data === 'string' ? { url: e.data } : e.data
-		const popupUrl = data?.url
-		if (!popupUrl) return
-		new BrowserWindow({
-			title: new URL(popupUrl).hostname,
-			url: popupUrl,
-			frame: { width: 900, height: 700, x: 150, y: 150 },
-		})
-	})
+	Electrobun.events.on(
+		`new-window-open-${win.webview.id}`,
+		(e: NewWindowOpenEvent) => {
+			const popupUrl = newWindowOpenUrl(e)
+			if (!popupUrl) return
+			new BrowserWindow({
+				title: new URL(popupUrl).hostname,
+				url: popupUrl,
+				frame: { width: 900, height: 700, x: 150, y: 150 },
+			})
+		},
+	)
 
 	try {
 		await unlock(accountId, '', callbacks)
@@ -182,7 +209,7 @@ export async function openAccountWindow(accountId: string): Promise<boolean> {
 
 		win.webview.on('dom-ready', () => {
 			try {
-				win.webview.rpc.send.walletStateChanged({ status: 'unlocked' })
+				rpc.send.walletStateChanged({ status: 'unlocked' })
 			} catch {}
 		})
 	} catch (err) {

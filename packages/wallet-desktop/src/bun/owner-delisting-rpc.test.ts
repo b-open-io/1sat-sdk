@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { OPNS_BASKET, ORDINALS_BASKET } from '@1sat/types'
 import type { WalletInterface } from '@bsv/sdk'
-import ts from 'typescript'
+import { parseSync, Visitor } from 'vite'
 import {
 	guardListingWallet,
 	serializeListingOperation,
@@ -16,52 +16,63 @@ function sourceFunction(
 	bindings: Record<string, unknown>,
 	scope?: string,
 ) {
-	const source = ts.createSourceFile(
-		file,
-		readFileSync(new URL(file, import.meta.url), 'utf8'),
-		ts.ScriptTarget.Latest,
-		true,
-		file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-	)
+	const text = readFileSync(new URL(file, import.meta.url), 'utf8')
+	const { program, errors } = parseSync(file, text)
+	if (errors.length) throw new Error(`Cannot parse ${file}`)
 	let code: string | undefined
-	function visit(node: ts.Node) {
-		if (ts.isPropertyAssignment(node) && node.name.getText(source) === name)
-			code = node.initializer.getText(source)
-		if (
-			ts.isVariableDeclaration(node) &&
-			node.name.getText(source) === name &&
-			node.initializer &&
-			ts.isCallExpression(node.initializer)
-		)
-			code = node.initializer.arguments[0].getText(source)
-		if (ts.isFunctionDeclaration(node) && node.name?.text === name)
-			code = node.getText(source).replace(/^export /, '')
-		ts.forEachChild(node, visit)
-	}
-	let root: ts.Node = source
-	if (scope) {
-		function findScope(node: ts.Node) {
-			if (ts.isFunctionDeclaration(node) && node.name?.text === scope)
-				root = node
-			ts.forEachChild(node, findScope)
-		}
-		findScope(source)
-		if (root === source) throw new Error(`Missing scope ${scope}`)
-	}
-	visit(root)
+	let inScope = scope ? 0 : 1
+	let scopeFound = false
+	const slice = (node: { start: number; end: number }) =>
+		text.slice(node.start, node.end)
+	new Visitor({
+		FunctionDeclaration(node) {
+			if (scope && node.id?.name === scope) {
+				inScope++
+				scopeFound = true
+			}
+			if (inScope && node.id?.name === name) code = slice(node)
+		},
+		'FunctionDeclaration:exit'(node) {
+			if (scope && node.id?.name === scope) inScope--
+		},
+		ObjectExpression(node) {
+			if (!inScope) return
+			for (const property of node.properties)
+				if (
+					property.type === 'Property' &&
+					property.kind === 'init' &&
+					!property.method &&
+					!property.shorthand &&
+					property.key.type === 'Identifier' &&
+					property.key.name === name
+				)
+					code = slice(property.value)
+		},
+		VariableDeclarator(node) {
+			if (
+				inScope &&
+				node.id.type === 'Identifier' &&
+				node.id.name === name &&
+				node.init?.type === 'CallExpression' &&
+				node.init.arguments[0]
+			)
+				code = slice(node.init.arguments[0])
+		},
+	}).visit(program)
+	if (scope && !scopeFound) throw new Error(`Missing scope ${scope}`)
 	if (!code) throw new Error(`Missing function ${name}`)
-	const compiled = ts.transpileModule(
+	const compiled = new Bun.Transpiler({
+		loader: file.endsWith('.tsx') ? 'tsx' : 'ts',
+		deadCodeElimination: false,
+	}).transformSync(
 		`(${code.replace("await import('@1sat/actions')", 'actions')})`,
-		{ compilerOptions: { target: ts.ScriptTarget.ES2022 } },
-	).outputText
+	)
 	// One Error across the harness contexts, so `instanceof Error` holds between them.
 	return runInNewContext(compiled, { ...bindings, AbortController, Error })
 }
 
 function rpcFixture(
-	options: {
-		funding?: { txid?: string; error?: string }
-	} = {},
+	options: { funding?: { txid?: string; error?: string } } = {},
 ) {
 	let walletCalls = 0
 	const wallet = {

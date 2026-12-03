@@ -1,4 +1,4 @@
-import { Updater } from 'electrobun/bun'
+import { Updater } from 'electrobun/main'
 /**
  * Auto-updater — wraps Electrobun's Updater API with evlog logging
  * and RPC-based status pushes to the frontend.

@@ -1,12 +1,14 @@
 import {
 	type OpnsOperationResponse,
 	createContext,
-	getOpnsNames,
-	opnsDeregister,
-	opnsRegister,
+	deregisterOpns,
+	listOpns,
+	registerOpns,
 } from '@1sat/actions'
 import { useWallet } from '@1sat/react'
+import { readAssetIdTag } from '@1sat/types'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { DEFAULT_OPNS_DOMAIN } from '../../../../shared/constants'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -123,7 +125,7 @@ export function useOpnsManager(
 
 		try {
 			const ctx = createContext(wallet)
-			const result = await getOpnsNames.execute(ctx, {})
+			const result = await listOpns.execute(ctx, {})
 
 			if (controller.signal.aborted) return
 
@@ -165,7 +167,7 @@ export function useOpnsManager(
 				const ctx = createContext(wallet)
 
 				// Resolve the full output from the wallet for this outpoint
-				const listResult = await getOpnsNames.execute(ctx, {})
+				const listResult = await listOpns.execute(ctx, {})
 				const ordinal = listResult.outputs.find(
 					(o) => o.outpoint === name.outpoint,
 				)
@@ -177,7 +179,20 @@ export function useOpnsManager(
 					return { error: err.message }
 				}
 
-				const result = await opnsRegister.execute(ctx, { ordinal })
+				const id = readAssetIdTag(ordinal.tags)
+				if (!id) {
+					const err = new Error(
+						`OpNS name "${name.name}" has no wallet tracking id`,
+					)
+					setError(err)
+					onError?.(err)
+					return { error: err.message }
+				}
+
+				const result = await registerOpns.execute(ctx, {
+					id,
+					profile: { domain: DEFAULT_OPNS_DOMAIN },
+				})
 
 				if (result.error) {
 					const err = new Error(result.error)
@@ -217,7 +232,7 @@ export function useOpnsManager(
 			try {
 				const ctx = createContext(wallet)
 
-				const listResult = await getOpnsNames.execute(ctx, {})
+				const listResult = await listOpns.execute(ctx, {})
 				const ordinal = listResult.outputs.find(
 					(o) => o.outpoint === name.outpoint,
 				)
@@ -229,7 +244,17 @@ export function useOpnsManager(
 					return { error: err.message }
 				}
 
-				const result = await opnsDeregister.execute(ctx, { ordinal })
+				const id = readAssetIdTag(ordinal.tags)
+				if (!id) {
+					const err = new Error(
+						`OpNS name "${name.name}" has no wallet tracking id`,
+					)
+					setError(err)
+					onError?.(err)
+					return { error: err.message }
+				}
+
+				const result = await deregisterOpns.execute(ctx, { id })
 
 				if (result.error) {
 					const err = new Error(result.error)

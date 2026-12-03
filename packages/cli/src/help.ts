@@ -149,7 +149,6 @@ export const COMMANDS: CommandSpec[] = [
 				name: 'topup',
 				description: 'Buy capacity on a remote',
 				positional: '[url]',
-				args: [{ flag: '--units', values: '<n>' }],
 			},
 		],
 	},

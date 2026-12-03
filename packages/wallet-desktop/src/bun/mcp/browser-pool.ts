@@ -9,7 +9,7 @@
  * typed. We use `as any` casts where needed, consistent with how
  * src/bun/index.ts handles the same gap.
  */
-import { BrowserWindow } from 'electrobun/bun'
+import { BrowserWindow } from 'electrobun/main'
 
 // ---------------------------------------------------------------------------
 // URL resolution (ported from src/mainview/views/browser/index.tsx)

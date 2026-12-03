@@ -32,11 +32,11 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@bsv/sdk": "^4.0.0"
+    "@bsv/sdk": "^4.2.1"
   },
   "devDependencies": {
-    "@bsv/sdk": "^4.0.0",
-    "@types/bun": "latest",
-    "typescript": "^5.9.3"
+    "@bsv/sdk": "^4.2.1",
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2"
   }
 }

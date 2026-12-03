@@ -33,16 +33,22 @@ async function toWebRequest(
 
 	let body: Uint8Array | undefined
 	if (method !== 'GET' && method !== 'HEAD') {
-		const chunks: Buffer[] = []
+		const chunks: Uint8Array[] = []
 		let size = 0
 		for await (const chunk of req) {
-			size += (chunk as Buffer).length
+			size += (chunk as Uint8Array).length
 			if (size > MAX_BODY_BYTES) {
 				throw new Error('request body too large')
 			}
-			chunks.push(chunk as Buffer)
+			chunks.push(chunk as Uint8Array)
 		}
-		body = Buffer.concat(chunks)
+		// Copied into one Uint8Array: TypeScript 7 no longer takes Node's Buffer as one.
+		body = new Uint8Array(size)
+		let offset = 0
+		for (const chunk of chunks) {
+			body.set(chunk, offset)
+			offset += chunk.length
+		}
 	}
 
 	// Attach a body only for non-empty payloads; the ArrayBuffer view keeps
