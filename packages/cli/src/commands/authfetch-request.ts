@@ -1,6 +1,6 @@
 import { AuthFetch, type WalletInterface } from '@bsv/sdk'
 
-class PaymentRequired extends Error {
+export class PaymentRequired extends Error {
 	constructor(readonly satoshis: number) {
 		super('Payment requires approval')
 	}
@@ -16,7 +16,7 @@ class PaymentRequired extends Error {
  * prepared may be sent, and only once.
  */
 export function createApprovalAuth(wallet: WalletInterface) {
-	let approved: false | number | true = false
+	let approved: false | number = false
 	let prepared = false
 	let preparedTxid: string | undefined
 	let submitted = false
@@ -106,8 +106,9 @@ export function createApprovalAuth(wallet: WalletInterface) {
 	}
 	return {
 		auth: new ApprovalAuthFetch(guarded),
-		authorizePayment: (satoshis?: number) => {
-			approved = satoshis ?? true
+		/** Approve exactly this many satoshis for the next payment. */
+		authorizePayment: (satoshis: number) => {
+			approved = satoshis
 		},
 	}
 }
@@ -120,6 +121,18 @@ export interface PaymentApprovalRequired {
 	satoshis?: number
 }
 
+/**
+ * The amount a 402 asks for: a whole number of satoshis, 1 to 16 digits, a safe
+ * integer above zero. Anything else (missing, "0", "-1", "1e3", "1.5", too
+ * large) is no amount.
+ */
+export function readAmount(res: Response): number | undefined {
+	const header = res.headers.get('x-bsv-payment-satoshis-required')
+	if (header === null || !/^\d{1,16}$/.test(header)) return undefined
+	const value = Number(header)
+	return Number.isSafeInteger(value) && value > 0 ? value : undefined
+}
+
 /** Keep request replay and payment decisions separate from wallet setup/output. */
 export async function requestWithApproval(
 	url: string,
@@ -129,7 +142,7 @@ export async function requestWithApproval(
 		auth: Pick<AuthFetch, 'fetch'>
 		plainFetch: typeof fetch
 		confirmPayment: (message: string) => Promise<boolean>
-		authorizePayment?: (satoshis?: number) => void
+		authorizePayment?: (satoshis: number) => void
 	},
 ): Promise<Response | PaymentApprovalRequired> {
 	const send = () => {
@@ -176,14 +189,26 @@ export async function requestWithApproval(
 
 	if (res.status !== 402) return res
 
-	const amount = res.headers.get('x-bsv-payment-satoshis-required')
-	const value =
-		amount !== null && /^\d{1,16}$/.test(amount) ? Number(amount) : Number.NaN
-	const satoshis = Number.isSafeInteger(value) ? value : undefined
-	const message =
-		satoshis !== undefined
-			? `Pay ${satoshis} sats for ${init.method} ${url}?`
-			: `Server requires payment (402) for ${init.method} ${url}. Continue?`
+	let satoshis = readAmount(res)
+	if (satoshis === undefined) {
+		// A 402 without a usable amount is never paid blind. Send once more
+		// without approval: the wallet boundary reports the amount the SDK would
+		// pay (PaymentRequired), or the server names it this time.
+		try {
+			const again = await send()
+			if (again.status !== 402) return again
+			satoshis = readAmount(again)
+		} catch (error) {
+			if (!(error instanceof PaymentRequired)) throw error
+			satoshis = error.satoshis
+		}
+	}
+	if (satoshis === undefined) {
+		throw new Error(
+			`Server requires payment (402) for ${init.method} ${url} but gave no amount. Nothing was paid.`,
+		)
+	}
+	const message = `Pay ${satoshis} sats for ${init.method} ${url}?`
 	if (!options.yes) {
 		if (!options.interactive) {
 			return {
@@ -192,7 +217,7 @@ export async function requestWithApproval(
 				ok: false,
 				message:
 					'Payment requires approval. Review the payment and rerun with --yes to authorize it, or run in an interactive terminal.',
-				...(satoshis !== undefined ? { satoshis } : {}),
+				satoshis,
 			}
 		}
 		if (!(await dependencies.confirmPayment(message))) {

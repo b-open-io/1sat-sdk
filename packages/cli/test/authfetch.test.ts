@@ -9,6 +9,7 @@ import {
 } from '@bsv/sdk'
 import {
 	createApprovalAuth,
+	PaymentRequired,
 	requestWithApproval,
 } from '../src/commands/authfetch-request.js'
 
@@ -47,15 +48,18 @@ function setup(first: Response | Error) {
 		return first
 	})
 	const plainFetch = mock(async () => new Response('public'))
-	const confirmPayment = mock(async () => true)
+	const confirmPayment = mock(async (_message: string) => true)
+	const authorizePayment = mock((_satoshis: number) => {})
 	return {
 		authenticated,
 		plainFetch,
 		confirmPayment,
+		authorizePayment,
 		dependencies: {
 			auth: { fetch: authenticated },
 			plainFetch: plainFetch as unknown as typeof fetch,
 			confirmPayment,
+			authorizePayment,
 		},
 	}
 }
@@ -121,7 +125,7 @@ describe('authenticated request replay and payment approval', () => {
 		})
 	}
 
-	for (const amount of ['25', '-1', 'NaN', '1e3', '1.5', '9007199254740992']) {
+	for (const amount of ['25']) {
 		test(`noninteractive 402 requires approval, amount ${amount}`, async () => {
 			const state = setup(
 				new Response(null, {
@@ -137,7 +141,7 @@ describe('authenticated request replay and payment approval', () => {
 			)
 			expect(result).toMatchObject({ error: 'approval_required', status: 402 })
 			if ('error' in result) {
-				expect(result.satoshis).toBe(amount === '25' ? 25 : undefined)
+				expect(result.satoshis).toBe(25)
 				expect(result.message).toContain('--yes')
 			}
 			expect(state.authenticated).toHaveBeenCalledTimes(1)
@@ -148,11 +152,14 @@ describe('authenticated request replay and payment approval', () => {
 
 	for (const yes of [true, false]) {
 		test(`${yes ? '--yes' : 'interactive approval'} permits one payment retry`, async () => {
-			const state = setup(new Response(null, { status: 402 }))
+			const quote = () =>
+				new Response(null, {
+					status: 402,
+					headers: { 'x-bsv-payment-satoshis-required': '25' },
+				})
+			const state = setup(quote())
 			const paid = new Response('paid')
-			state.authenticated.mockResolvedValueOnce(
-				new Response(null, { status: 402 }),
-			)
+			state.authenticated.mockResolvedValueOnce(quote())
 			state.authenticated.mockResolvedValueOnce(paid)
 			const init = { method: 'POST', body: '{"write":true}' }
 			expect(
@@ -176,11 +183,18 @@ describe('authenticated request replay and payment approval', () => {
 			})
 			expect(state.plainFetch).not.toHaveBeenCalled()
 			expect(state.confirmPayment).toHaveBeenCalledTimes(yes ? 0 : 1)
+			expect(state.authorizePayment).toHaveBeenCalledTimes(1)
+			expect(state.authorizePayment).toHaveBeenCalledWith(25)
 		})
 	}
 
 	test('interactive cancellation makes no payment retry', async () => {
-		const state = setup(new Response(null, { status: 402 }))
+		const state = setup(
+			new Response(null, {
+				status: 402,
+				headers: { 'x-bsv-payment-satoshis-required': '25' },
+			}),
+		)
 		state.confirmPayment.mockResolvedValue(false)
 		await expect(
 			requestWithApproval(
@@ -192,7 +206,77 @@ describe('authenticated request replay and payment approval', () => {
 		).rejects.toThrow('Payment cancelled.')
 		expect(state.authenticated).toHaveBeenCalledTimes(1)
 		expect(state.plainFetch).not.toHaveBeenCalled()
+		expect(state.confirmPayment).toHaveBeenCalledWith(
+			`Pay 25 sats for POST ${url}?`,
+		)
+		expect(state.authorizePayment).not.toHaveBeenCalled()
 	})
+
+	for (const amount of [
+		undefined,
+		'0',
+		'-1',
+		'NaN',
+		'1e3',
+		'1.5',
+		'9007199254740992',
+	]) {
+		for (const mode of ['--yes', 'interactive', 'noninteractive'] as const) {
+			test(`402 with no usable amount (${amount ?? 'none'}, ${mode}) pays nothing`, async () => {
+				const state = setup(
+					new Response(null, {
+						status: 402,
+						headers:
+							amount === undefined
+								? {}
+								: { 'x-bsv-payment-satoshis-required': amount },
+					}),
+				)
+				await expect(
+					requestWithApproval(
+						url,
+						{ method: 'POST' },
+						{ yes: mode === '--yes', interactive: mode === 'interactive' },
+						state.dependencies,
+					),
+				).rejects.toThrow(
+					`Server requires payment (402) for POST ${url} but gave no amount. Nothing was paid.`,
+				)
+				expect(state.authenticated).toHaveBeenCalledTimes(2)
+				expect(state.confirmPayment).not.toHaveBeenCalled()
+				expect(state.authorizePayment).not.toHaveBeenCalled()
+				expect(state.plainFetch).not.toHaveBeenCalled()
+			})
+		}
+	}
+
+	for (const yes of [true, false]) {
+		test(`a bare 402 asks the wallet boundary for the amount, then pays exactly it (${yes ? '--yes' : 'interactive'})`, async () => {
+			const state = setup(new Response(null, { status: 402 }))
+			const paid = new Response('paid')
+			state.authenticated.mockResolvedValueOnce(
+				new Response(null, { status: 402 }),
+			)
+			state.authenticated.mockRejectedValueOnce(new PaymentRequired(40))
+			state.authenticated.mockResolvedValueOnce(paid)
+			expect(
+				await requestWithApproval(
+					url,
+					{ method: 'POST' },
+					{ yes, interactive: !yes },
+					state.dependencies,
+				),
+			).toBe(paid)
+			expect(state.authenticated).toHaveBeenCalledTimes(3)
+			expect(state.authorizePayment).toHaveBeenCalledTimes(1)
+			expect(state.authorizePayment).toHaveBeenCalledWith(40)
+			if (yes) expect(state.confirmPayment).not.toHaveBeenCalled()
+			else
+				expect(state.confirmPayment).toHaveBeenCalledWith(
+					`Pay 40 sats for POST ${url}?`,
+				)
+		})
+	}
 })
 
 describe('installed SDK payment enforcement', () => {
