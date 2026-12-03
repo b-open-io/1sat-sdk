@@ -117,7 +117,7 @@
     },
     "packages/engine": {
       "name": "@1sat/engine",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "devDependencies": {
         "@bsv/sdk": "^4.2.1",
         "@types/node": "^26.6.11",
@@ -130,7 +130,7 @@
     },
     "packages/extension": {
       "name": "@1sat/extension",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "dependencies": {
         "bitcoin-backup": "^0.2.0",
         "webextension-polyfill": "^0.12.0",
@@ -210,7 +210,7 @@
     },
     "packages/serve": {
       "name": "@1sat/serve",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "devDependencies": {
         "@bsv/sdk": "^4.2.1",
         "@types/bun": "^1.4.5",
@@ -419,7 +419,7 @@
     },
     "packages/wallet-mac": {
       "name": "@1sat/wallet-mac",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "dependencies": {
         "@1sat/vault": "workspace:*",
       },
