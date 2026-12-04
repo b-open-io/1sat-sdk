@@ -1,4 +1,44 @@
-import { AuthFetch, type WalletInterface } from '@bsv/sdk'
+import { AuthFetch, Utils, type WalletInterface } from '@bsv/sdk'
+
+/** Raw request bytes from `--body-hex`: an even count of hex digits, nothing else. */
+export function bodyFromHex(hex: string): Uint8Array<ArrayBuffer> {
+	if (!/^(?:[0-9a-fA-F]{2})*$/.test(hex))
+		throw new Error('--body-hex wants an even number of hex digits')
+	return new Uint8Array(Utils.toArray(hex, 'hex'))
+}
+
+/** True when a response's Content-Type is text (`text/*`) or JSON (`application/json`, `*+json`). */
+export function isTextContentType(contentType: string | null): boolean {
+	const media = (contentType ?? '').split(';')[0].trim().toLowerCase()
+	return (
+		media.startsWith('text/') ||
+		media === 'application/json' ||
+		media.endsWith('+json')
+	)
+}
+
+/**
+ * A response body as the CLI prints it: text and JSON as text (JSON parsed when
+ * it parses), any other non-empty body as hex.
+ */
+export async function readResponseBody(
+	res: Response,
+): Promise<{ text: string; parsed: unknown } | { bodyHex: string }> {
+	const contentType = res.headers.get('content-type')
+	const bytes = new Uint8Array(await res.arrayBuffer())
+	if (bytes.length > 0 && !isTextContentType(contentType))
+		return { bodyHex: Utils.toHex(Array.from(bytes)) }
+	const text = new TextDecoder().decode(bytes)
+	let parsed: unknown = text
+	if ((contentType ?? '').includes('application/json') && text.length > 0) {
+		try {
+			parsed = JSON.parse(text)
+		} catch {
+			/* keep raw */
+		}
+	}
+	return { text, parsed }
+}
 
 export class PaymentRequired extends Error {
 	constructor(readonly satoshis: number) {

@@ -895,16 +895,30 @@ export const COMMANDS: CommandSpec[] = [
 			{
 				flag: '--body',
 				values: '<json|@file>',
-				description: 'Request body (JSON string or @path)',
+				description:
+					'Request body as text (JSON string or @path); Content-Type defaults to application/json',
+			},
+			{
+				flag: '--body-hex',
+				values: '<hex>',
+				description:
+					'Request body as raw bytes given in hex; Content-Type defaults to application/octet-stream',
+			},
+			{
+				flag: '--body-file',
+				values: '<path>',
+				description:
+					"Request body as the file's raw bytes; Content-Type defaults to application/octet-stream",
 			},
 			{
 				flag: '--header',
 				values: "'Name: value'",
-				description: 'Extra header (repeatable)',
+				description:
+					'Extra header (repeatable); overrides the default Content-Type',
 			},
 		],
 		notes:
-			'Examples:\n  1sat authfetch GET https://wallet.1sat.app/account/status\n  1sat authfetch POST https://wallet.1sat.app/account/register --body \'{"username":"alice"}\' --yes\n  1sat authfetch PUT https://wallet.1sat.app/account/profile --body \'{"displayName":"Alice"}\' --yes',
+			'Only one of --body, --body-hex and --body-file may be given. A response whose Content-Type is not text/* or JSON prints as hex (with --json: a bodyHex field instead of body).\n\nExamples:\n  1sat authfetch GET https://wallet.1sat.app/account/status\n  1sat authfetch POST https://wallet.1sat.app/account/register --body \'{"username":"alice"}\' --yes\n  1sat authfetch PUT https://wallet.1sat.app/account/profile --body \'{"displayName":"Alice"}\' --yes\n  1sat authfetch POST https://example.com/kernel/claim --body-hex a0',
 	},
 	{
 		group: 'Advanced',

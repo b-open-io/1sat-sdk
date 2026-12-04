@@ -8,8 +8,11 @@ import {
 	type WalletInterface,
 } from '@bsv/sdk'
 import {
+	bodyFromHex,
 	createApprovalAuth,
+	isTextContentType,
 	PaymentRequired,
+	readResponseBody,
 	requestWithApproval,
 } from '../src/commands/authfetch-request.js'
 
@@ -698,3 +701,126 @@ for (const method of ['GET', 'HEAD']) {
 		expect(send).toHaveBeenCalledTimes(4)
 	})
 }
+
+describe('raw-bytes bodies', () => {
+	test('--body-hex takes an even count of hex digits', () => {
+		expect(Array.from(bodyFromHex('a0'))).toEqual([0xa0])
+		expect(Array.from(bodyFromHex('00FFa1'))).toEqual([0, 255, 0xa1])
+		expect(bodyFromHex('')).toHaveLength(0)
+		for (const bad of ['a', 'zz', '0xa0', 'a0 ', 'a0b']) {
+			expect(() => bodyFromHex(bad)).toThrow('even number of hex digits')
+		}
+	})
+
+	test('text and JSON content types are text; others are not', () => {
+		for (const ct of [
+			'text/plain',
+			'text/html; charset=utf-8',
+			'application/json',
+			'Application/JSON; charset=utf-8',
+			'application/problem+json',
+		]) {
+			expect(isTextContentType(ct)).toBe(true)
+		}
+		for (const ct of [
+			'application/octet-stream',
+			'application/cbor',
+			'image/png',
+			'',
+			null,
+		]) {
+			expect(isTextContentType(ct)).toBe(false)
+		}
+	})
+
+	test('a binary response reads as hex', async () => {
+		const res = new Response(new Uint8Array([0xa1, 0x61, 0x61, 0x01]), {
+			headers: { 'content-type': 'application/octet-stream' },
+		})
+		expect(await readResponseBody(res)).toEqual({ bodyHex: 'a1616101' })
+	})
+
+	test('a response without a content type reads as hex', async () => {
+		const res = new Response(new Uint8Array([0xff, 0x00]))
+		res.headers.delete('content-type')
+		expect(await readResponseBody(res)).toEqual({ bodyHex: 'ff00' })
+	})
+
+	test('text and JSON responses read as today', async () => {
+		expect(
+			await readResponseBody(
+				new Response('{"a":1}', {
+					headers: { 'content-type': 'application/json' },
+				}),
+			),
+		).toEqual({ text: '{"a":1}', parsed: { a: 1 } })
+		expect(
+			await readResponseBody(
+				new Response('hello', { headers: { 'content-type': 'text/plain' } }),
+			),
+		).toEqual({ text: 'hello', parsed: 'hello' })
+		expect(await readResponseBody(new Response(null))).toEqual({
+			text: '',
+			parsed: '',
+		})
+	})
+
+	test('real SDK signs and sends Uint8Array bodies byte for byte', async () => {
+		const key =
+			'0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798'
+		const guard = createApprovalAuth({
+			getPublicKey: async () => ({ publicKey: key }),
+		} as unknown as WalletInterface)
+		let listener: (key: string, payload: number[]) => void = () => {}
+		const sent: number[][] = []
+		const answer = [0xa1, 0x62, 0x6f, 0x6b, 0xf5]
+		const toPeer = mock(async (payload: number[]) => {
+			sent.push(payload)
+			const writer = new Utils.Writer().write(payload.slice(0, 32))
+			writer.writeVarIntNum(200)
+			const name = 'content-type'
+			const value = 'application/octet-stream'
+			writer.writeVarIntNum(1)
+			writer.writeVarIntNum(name.length).write(Utils.toArray(name))
+			writer.writeVarIntNum(value.length).write(Utils.toArray(value))
+			writer.writeVarIntNum(answer.length).write(answer)
+			listener(key, writer.toArray())
+		})
+		guard.auth.peers[new URL(url).origin] = {
+			pendingCertificateRequests: [],
+			identityKey: key,
+			peer: {
+				listenForGeneralMessages: (callback: typeof listener) => {
+					listener = callback
+					return 1
+				},
+				stopListeningForGeneralMessages: () => {},
+				toPeer,
+			} as never,
+		}
+		// dag-cbor {"topic": "t"}: bytes that are not UTF-8 text.
+		const body = bodyFromHex('a165746f7069636174')
+		const result = await requestWithApproval(
+			url,
+			{
+				method: 'POST',
+				headers: { 'Content-Type': 'application/octet-stream' },
+				body,
+			},
+			{ interactive: false },
+			{ ...guard, plainFetch: fetch, confirmPayment: async () => false },
+		)
+		expect(toPeer).toHaveBeenCalledTimes(1)
+		const tail = new Utils.Writer()
+			.writeVarIntNum(body.length)
+			.write(Array.from(body))
+			.toArray()
+		expect(sent[0].slice(-tail.length)).toEqual(tail)
+		const contentType = Utils.toArray('application/octet-stream', 'utf8')
+		expect(Utils.toHex(sent[0]).includes(Utils.toHex(contentType))).toBeTrue()
+		if (!(result instanceof Response)) throw new Error('no response')
+		expect(await readResponseBody(result)).toEqual({
+			bodyHex: Utils.toHex(answer),
+		})
+	})
+})

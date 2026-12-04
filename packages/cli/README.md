@@ -347,8 +347,11 @@ MIT
 
 ### Authenticated HTTP requests
 
-`1sat authfetch <method> <url> [--body <json|@file>] [--header 'K: V']`
-uses the SDK's BRC-104 AuthFetch with CLI wallet keys. If the SDK reports
+`1sat authfetch <method> <url> [--body <json|@file> | --body-hex <hex> | --body-file <path>] [--header 'K: V']`
+uses the SDK's BRC-104 AuthFetch with CLI wallet keys. `--body-hex` and
+`--body-file` send raw bytes (Content-Type `application/octet-stream` unless a
+`--header` sets it); only one body option may be given. A response whose
+Content-Type is not text or JSON prints as hex (`bodyHex` with `--json`). If the SDK reports
 missing response authentication headers, only GET and HEAD may retry using
 plain fetch for public reads. Other methods fail with an unknown-outcome
 warning: verify activity before retrying, since the server may already have
