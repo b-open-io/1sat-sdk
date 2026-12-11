@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.7
+
+### Changed
+- `@1sat/wallet-server` 0.1.4: `serve storage` logs each failed storage call's original error to stderr as one JSON line; clients still get a bare `WERR_INTERNAL`.
+
 ## 0.0.133
 
 ### Fixed
