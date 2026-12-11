@@ -1,10 +1,11 @@
 /**
  * Wallet storage server: the `@bsv/wallet-toolbox` `StorageServer`, run
  * standalone. Nothing of ours is in its request path; this only chooses its
- * session store and the options where our clients need more than the
- * upstream defaults.
+ * session store, the options where our clients need more than the upstream
+ * defaults, and where failed requests are logged.
  */
 
+import type { TelemetryConfig } from '@bsv/sdk'
 import {
 	type StorageProvider,
 	StorageServer,
@@ -32,6 +33,12 @@ export interface StorageServerConfig {
 	 * host); unset, every request counts against the proxy's address.
 	 */
 	trustProxy?: WalletStorageServerOptions['trustProxy']
+	/**
+	 * Write each failed request's original error to stderr as one JSON line.
+	 * Default true. Clients get only a bare WERR_INTERNAL for any error that
+	 * is not a WalletError, so this log is the one place the cause is kept.
+	 */
+	logErrors?: boolean
 }
 
 /**
@@ -45,6 +52,37 @@ export interface StorageServerConfig {
  * the server sent.
  */
 export const STORAGE_MAX_RESPONSE_BYTES = 15 * 1024 * 1024
+
+/**
+ * Toolbox telemetry with a sink that keeps only errors. A storage call that
+ * throws ends its `wallet.storage.handler` span with severity `error` and
+ * the thrown error attached; successful requests stay below the minimum
+ * severity and print nothing. Not the toolbox `makeLogger`: that logs every
+ * request and returns its log to clients that pass a logger.
+ */
+const errorLogTelemetry: TelemetryConfig = {
+	minimumSeverity: 'error',
+	// The sink is our own log, so stacks are safe to keep. Messages and
+	// stacks still pass the SDK's redaction: 64-hex values (txids included)
+	// arrive as [REDACTED].
+	includeErrorStack: true,
+	sink: {
+		capture(event) {
+			console.error(
+				JSON.stringify({
+					time: new Date(event.timestamp).toISOString(),
+					event: event.name,
+					component: event.component,
+					rpcMethod: event.attributes?.['rpc.method'],
+					traceId: event.traceId,
+					spanId: event.spanId,
+					durationMs: event.durationMs,
+					error: event.error,
+				}),
+			)
+		},
+	},
+}
 
 export function createStorageServer(
 	config: StorageServerConfig,
@@ -68,5 +106,6 @@ export function createStorageServer(
 		maxRpcResponseBytes: process.env.WALLET_STORAGE_RPC_MAX_RESPONSE_BYTES
 			? undefined
 			: STORAGE_MAX_RESPONSE_BYTES,
+		telemetry: config.logErrors === false ? undefined : errorLogTelemetry,
 	})
 }
