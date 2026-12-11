@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `createStorageServer` logs each failed storage call to stderr as one JSON line: the event, RPC method, trace and span ids, duration, and the original error's name, message and stack. Clients still get only a bare `WERR_INTERNAL` for errors that are not WalletErrors; until now the cause was lost. Successful requests print nothing. Uses the toolbox `telemetry` option with an error-only sink; `logErrors: false` turns it off. With it on, the toolbox's per-request log line also carries the request's trace id.
+
 ## 0.0.66
 
 ### Changed
