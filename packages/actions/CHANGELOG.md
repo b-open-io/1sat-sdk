@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.2
+
+### Added
+- The 1Color lifecycle after `deploy1Color`: `mint1Color`, `burn1Color`, `endAuthority1Color`, `transferAuthority1Color`, and the read `authorities1Color`.
+
+### Changed
+- A BRC-231 send answers `{ status }`, as BRC-33 does. `sendCborMessage` and `sendEnvelope` return `{ status }`; `messageId` is removed from `Send1ColorResult` and `SendBsvResponse`.
+
 ## 0.2.1
 
 ### Fixed

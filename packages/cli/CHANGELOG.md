@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.8
+
+### Added
+- `1sat authfetch --body-hex <hex>` and `--body-file <path>` send raw bytes (Content-Type `application/octet-stream` unless a `--header` sets it). A response that is not text or JSON prints as hex (`bodyHex` with `--json`).
+
+### Changed
+- Picks up `@1sat/actions@0.2.2`.
+
 ## 0.1.7
 
 ### Changed
