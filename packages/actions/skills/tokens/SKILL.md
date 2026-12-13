@@ -177,7 +177,7 @@ const res = await send1Color.execute(ctx, {
   // expirySeconds: 86400, // default COLOR_SEND_EXPIRY_SECONDS (one year)
   // memo: 'thanks',
 })
-// res.delivered === 'envelope', res.messageId, res.txid, res.tx (Atomic BEEF)
+// res.delivered === 'envelope', res.txid, res.tx (Atomic BEEF)
 ```
 
 1. Resolve the handle (BRC-169 §5): identity key and messagebox.

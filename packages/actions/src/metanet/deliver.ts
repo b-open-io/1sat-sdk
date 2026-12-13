@@ -30,7 +30,7 @@ export async function sendEnvelope(
 		/** Messagebox box name */
 		messageBox: string
 	},
-): Promise<{ status: string; messageId: string }> {
+): Promise<{ status: string }> {
 	const content = await encryptBrc78(
 		wallet,
 		p.plaintext,

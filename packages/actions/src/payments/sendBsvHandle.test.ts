@@ -70,7 +70,7 @@ beforeEach(() => {
 		) => {
 			const messageId = `env-${relayed.length + 1}`
 			relayed.push({ messagebox, recipient, messageBox, body, messageId })
-			return { status: 'success', messageId }
+			return { status: 'success' }
 		},
 		listCborMessages: async (
 			wallet: WalletInterface,
@@ -336,7 +336,6 @@ describe('sendBsv to a BRC-169 handle', () => {
 		)
 		expect(res.error).toBeUndefined()
 		expect(res.delivered).toBe('envelope')
-		expect(res.messageId).toBe('env-1')
 
 		// One protected noSend action, one output.
 		expect(createArgs).toHaveLength(1)

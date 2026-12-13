@@ -115,8 +115,6 @@ export interface SendBsvResponse {
 	tx?: number[]
 	/** `envelope`: a handle payment, delivered to the handle's messagebox, not broadcast */
 	delivered?: 'envelope'
-	/** Messagebox message id of a handle payment's envelope */
-	messageId?: string
 	error?: string
 }
 
@@ -199,7 +197,7 @@ async function sendToHandle(
 		encodeMimeEntity('text/plain; charset=utf-8', Utils.toArray(memo, 'utf8')),
 	)
 	try {
-		const sent = await sendEnvelope(wallet, resolution, {
+		await sendEnvelope(wallet, resolution, {
 			senderIdentityKey,
 			plaintext,
 			payment: {
@@ -219,7 +217,6 @@ async function sendToHandle(
 			txid: result.txid,
 			tx,
 			delivered: 'envelope',
-			messageId: sent.messageId,
 		}
 	} catch (error) {
 		// The payment exists as a noSend action: return it so the caller can

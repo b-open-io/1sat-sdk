@@ -74,8 +74,6 @@ export interface Send1ColorResult {
 	tx?: number[]
 	/** `envelope`: BRC-169 envelope to the handle's messagebox, not broadcast */
 	delivered?: 'envelope'
-	/** Messagebox message id */
-	messageId?: string
 	error?: string
 }
 
@@ -212,13 +210,13 @@ export const send1Color: Action<Send1ColorInput, Send1ColorResult> = {
 					Utils.toArray(txid, 'hex'),
 					Beef.fromBinary(tx).toBinary(),
 				)
-				const sent = await sendEnvelope(ctx.wallet, resolution, {
+				await sendEnvelope(ctx.wallet, resolution, {
 					senderIdentityKey,
 					plaintext: Array.from(plaintext),
 					payment: null,
 					messageBox: TRANSACTION_DELIVERY_BOX,
 				})
-				return { txid, tx, delivered: 'envelope', messageId: sent.messageId }
+				return { txid, tx, delivered: 'envelope' }
 			} catch (error) {
 				// The send exists as a noSend action: return it so the caller can
 				// retry delivery or abortAction it.

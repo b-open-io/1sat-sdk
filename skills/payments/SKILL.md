@@ -62,7 +62,6 @@ interface SendBsvResponse {
   txid?: string
   tx?: number[]   // AtomicBEEF (BRC-95)
   delivered?: 'envelope' // handle payments: delivered to the handle's messagebox, not broadcast
-  messageId?: string     // handle payments: messagebox message id
   error?: string
 }
 ```
@@ -88,7 +87,7 @@ await sendBsv.execute(ctx, {
 const paid = await sendBsv.execute(ctx, {
   requests: [{ handle: '@alice@example.com', satoshis: 25000, memo: 'lunch' }],
 })
-// paid.delivered === 'envelope', paid.messageId
+// paid.delivered === 'envelope'
 
 // Paymail (deprecated; tried as a BRC-169 handle first, then resolves the
 // recipient's outputs via P2P payment destination and delivers the BEEF P2P

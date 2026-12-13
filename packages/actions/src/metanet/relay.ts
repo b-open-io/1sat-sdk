@@ -4,7 +4,7 @@
  * identity keys are byte strings.
  *
  * - `POST /sendMessage` `{ message: { recipient: bstr(33), messageBox, body: bstr } }`
- *   → `{ status, messageId }`
+ *   → `{ status }`
  * - `POST /listMessages` `{ messageBox }`
  *   → `{ status, messages: [ { messageId, body: bstr, sender: bstr(33) } ] }`
  * - `POST /acknowledgeMessage` `{ messageIds }` → `{ status }`
@@ -49,7 +49,7 @@ export async function sendCborMessage(
 	recipient: string,
 	messageBox: string,
 	body: Uint8Array,
-): Promise<{ status: string; messageId: string }> {
+): Promise<{ status: string }> {
 	return postCbor(wallet, messagebox, '/sendMessage', {
 		message: {
 			recipient: Uint8Array.from(Utils.toArray(recipient, 'hex')),

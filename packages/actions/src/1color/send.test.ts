@@ -64,7 +64,7 @@ Object.assign(messageRelay, {
 		if (relayDown) throw new Error('sendMessage 503')
 		const messageId = `env-${relayed.length + 1}`
 		relayed.push({ messagebox, recipient, messageBox, body, messageId })
-		return { status: 'success', messageId }
+		return { status: 'success' }
 	},
 	listCborMessages: async (
 		wallet: WalletInterface,
@@ -315,7 +315,6 @@ describe('send1Color', () => {
 		})
 		expect(res.error).toBeUndefined()
 		expect(res.delivered).toBe('envelope')
-		expect(res.messageId).toBe('env-1')
 		// No coin selection, split, spends or filing by the action.
 		expect(other).toEqual([])
 
