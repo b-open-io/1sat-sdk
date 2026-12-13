@@ -71,8 +71,6 @@ export interface Mint1ColorResult {
 	assetId?: string
 	/** `envelope`: delivered to the handle's messagebox, not broadcast */
 	delivered?: 'envelope'
-	/** Messagebox message id */
-	messageId?: string
 	error?: string
 }
 
@@ -213,12 +211,8 @@ export const mint1Color: Action<Mint1ColorInput, Mint1ColorResult> = {
 					Utils.toArray(txid, 'hex'),
 					Beef.fromBinary(tx).toBinary(),
 				)
-				const { messageId } = await deliverColorTransaction(
-					ctx,
-					resolution,
-					Array.from(plaintext),
-				)
-				return { txid, tx, assetId, delivered: 'envelope', messageId }
+				await deliverColorTransaction(ctx, resolution, Array.from(plaintext))
+				return { txid, tx, assetId, delivered: 'envelope' }
 			} catch (error) {
 				// The mint is broadcast and submitted; only its receipt is owed.
 				return {

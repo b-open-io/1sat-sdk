@@ -72,17 +72,16 @@ export async function deliverColorTransaction(
 	ctx: OneSatContext,
 	resolution: HandleResolution,
 	plaintext: number[],
-): Promise<{ messageId: string }> {
+): Promise<void> {
 	const { publicKey: senderIdentityKey } = await ctx.wallet.getPublicKey({
 		identityKey: true,
 	})
-	const sent = await sendEnvelope(ctx.wallet, resolution, {
+	await sendEnvelope(ctx.wallet, resolution, {
 		senderIdentityKey,
 		plaintext,
 		payment: null,
 		messageBox: TRANSACTION_DELIVERY_BOX,
 	})
-	return { messageId: sent.messageId }
 }
 
 /** The hex of a base64 derivation value, for a `1color send`-style label. */

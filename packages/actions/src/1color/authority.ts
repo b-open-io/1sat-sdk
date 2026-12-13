@@ -191,7 +191,6 @@ export interface TransferAuthority1ColorResult {
 	assetId?: string
 	/** `envelope`: delivered to the handle's messagebox, not broadcast */
 	delivered?: 'envelope'
-	messageId?: string
 	error?: string
 }
 
@@ -285,12 +284,12 @@ export const transferAuthority1Color: Action<
 					Utils.toArray(txid, 'hex'),
 					Beef.fromBinary(tx).toBinary(),
 				)
-				const { messageId } = await deliverColorTransaction(
+				await deliverColorTransaction(
 					ctx,
 					recipient.resolution,
 					Array.from(plaintext),
 				)
-				return { txid, tx, assetId, delivered: 'envelope', messageId }
+				return { txid, tx, assetId, delivered: 'envelope' }
 			} catch (error) {
 				// The authority has moved and the overlay knows; only the
 				// recipient's copy of it is owed.

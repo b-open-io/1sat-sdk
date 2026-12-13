@@ -59,7 +59,7 @@ Object.assign(messageRelay, {
 	) => {
 		if (relayDown) throw new Error('sendMessage 503')
 		relayed.push({ messageBox, recipient, body })
-		return { status: 'success', messageId: `env-${relayed.length}` }
+		return { status: 'success' }
 	},
 })
 
@@ -254,7 +254,6 @@ describe('mint1Color', () => {
 		})
 		expect(res.error).toBeUndefined()
 		expect(res.delivered).toBe('envelope')
-		expect(res.messageId).toBe('env-1')
 
 		const args = created[0]
 		expect(args.description).toBe(`Mint 250 1Color tokens to ${HANDLE}`)

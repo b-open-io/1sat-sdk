@@ -85,7 +85,7 @@ Object.assign(messageRelay, {
 	) => {
 		if (relayDown) throw new Error('sendMessage 503')
 		relayed.push({ messageBox, recipient, body })
-		return { status: 'success', messageId: `env-${relayed.length}` }
+		return { status: 'success' }
 	},
 })
 
@@ -363,7 +363,6 @@ describe('transferAuthority1Color', () => {
 		})
 		expect(res.error).toBeUndefined()
 		expect(res.delivered).toBe('envelope')
-		expect(res.messageId).toBe('env-1')
 
 		expect(created).toHaveLength(1)
 		const args = created[0]
