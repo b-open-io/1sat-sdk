@@ -1,5 +1,5 @@
 import { Indexer, type ParseResult, type Txo } from '@1sat/types'
-import { Cosign } from '@bopen-io/templates'
+import { Cosign } from '@1sat/templates'
 
 export interface CosignData {
 	address: string
@@ -21,11 +21,7 @@ export class CosignIndexer extends Indexer {
 		const lockingScript = txo.output.lockingScript
 
 		// Use template decode
-		// biome-ignore lint/suspicious/noExplicitAny: cross-version @bsv/sdk Script type mismatch
-		const decoded = Cosign.decode(
-			lockingScript as any,
-			this.network === 'mainnet',
-		)
+		const decoded = Cosign.decode(lockingScript, this.network === 'mainnet')
 		if (!decoded) return
 
 		return {

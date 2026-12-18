@@ -64,13 +64,13 @@ with `bun run scripts/gen-action-index.ts`).
 | permission-module | `packages/permission-module/skills/permission-module` | Host WPM modules, view scopes, spend labels, apply-on-approve |
 | opns | `packages/actions/skills/opns` | Claiming or buying OpNS names at 1sat.name; publishing, listing, transferring, or deregistering owned names |
 | sweep | `packages/actions/skills/sweep` | Sweeping/importing BSV, ordinals, tokens; claiming deposits |
-| mnee | `packages/actions/skills/mnee` | MNEE stablecoin — config, balance, utxos, history, send |
 | identity | `packages/actions/skills/identity` | BAP identity (publish/rotate/profile) and social posts |
 | signing | `packages/actions/skills/signing` | BSM signing, BRC-77 auth tokens, counterparty encrypt/decrypt, friend pubkeys |
 | sync-cosign | `packages/actions/skills/sync-cosign` | Multi-device address/message sync and cosigner attestation |
 | wallet-setup | `packages/wallet/skills/wallet-setup` | Creating a BRC-100 wallet (node / browser / remote) |
 | dapp-connect | `packages/connect/skills/dapp-connect` | Connecting a dApp to an existing wallet (extension / desktop / Sigma) |
 | cli | `packages/cli/skills/cli` | The `@1sat/cli` terminal commands |
+| wallet-api | `packages/cli/skills/wallet-api` | Driving the CLI wallet from an app or agent over `1sat serve wallet-api` (BRC-100 on 127.0.0.1:3321) and granting it permissions with `1sat permissions` |
 | stack-api | `packages/client/skills/stack-api` | The api.1sat.app unified indexer API |
 | collections | `packages/client/skills/collections` | 1Sat collection overlay admission, topics, routes, and SDK compatibility |
 | blockchain-media | `packages/client/skills/blockchain-media` | ORDFS content access (service-level; no SDK action) |
@@ -85,6 +85,8 @@ with `bun run scripts/gen-action-index.ts`).
 - Do not use star imports (`import * as ...`).
 - Keep runtime-specific entrypoints separate (`browser` vs `node`) where applicable.
 - Prefer explicit named exports from package entrypoints.
+- Relative imports inside a package carry the `.js` extension (`from './errors.js'`, `from './sync/index.js'`). tsc emits them verbatim and Node's ESM loader requires them; Bun and TypeScript's `bundler` resolution map `.js` back to `.ts`.
+- Packages in the `@1sat/cli` dependency closure (types, utils, client, templates, wallet, wallet-node, wallet-server, actions) must run under Node as well as Bun: no `Bun.*` globals or `bun:*` imports outside test files. Runtime built-ins go through `process.getBuiltinModule` (see `wallet-node/src/sqlite-driver.ts`). `bun run --filter @1sat/cli test:node` is the Node smoke test.
 
 ## Action Conventions (packages/actions)
 - **All actions** must use `createTrackedAction` instead of raw `wallet.createAction`. This adds ID tags to basketed outputs for targeted lookups.

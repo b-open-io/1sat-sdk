@@ -1,5 +1,5 @@
-import { computeReprice } from './computeReprice'
-import type { RateProvider, RepricerBounds } from './types'
+import { computeReprice } from './computeReprice.js'
+import type { BsvUsdQuote, RateProvider, RepricerBounds } from './types.js'
 
 /** One price the repricer maintains from the shared BSV/USD quote. */
 export interface RepriceTarget {
@@ -13,18 +13,22 @@ export interface RepriceTarget {
 	onPersist: (newSats: number) => Promise<void>
 }
 
-export interface PriceUpdateTaskOptions {
-	monitor: unknown
+export interface PriceUpdateTaskOptions<
+	TMonitor extends { storage?: unknown },
+> {
+	monitor: TMonitor
 	rateProvider: RateProvider
 	/** Interval between successful tick attempts. */
 	intervalMs: number
 	bounds: RepricerBounds
 	targets: RepriceTarget[]
+	/** Called after a successful rate fetch, even when every target is skipped. */
+	onQuote?: (quote: BsvUsdQuote) => Promise<void>
 }
 
-export interface PriceUpdateTask {
-	monitor: unknown
-	storage: unknown
+export interface PriceUpdateTask<TMonitor extends { storage?: unknown }> {
+	monitor: TMonitor
+	storage: TMonitor['storage']
 	name: 'PriceUpdate'
 	lastRunMsecsSinceEpoch: number
 	asyncSetup(): Promise<void>
@@ -32,13 +36,13 @@ export interface PriceUpdateTask {
 	runTask(): Promise<string>
 }
 
-export function buildPriceUpdateTask(
-	options: PriceUpdateTaskOptions,
-): PriceUpdateTask {
+export function buildPriceUpdateTask<TMonitor extends { storage?: unknown }>(
+	options: PriceUpdateTaskOptions<TMonitor>,
+): PriceUpdateTask<TMonitor> {
 	const { monitor, rateProvider, intervalMs, bounds } = options
 	const targets = options.targets.filter((t) => t.targetUsd > 0)
 
-	const storage = (monitor as { storage?: unknown } | null | undefined)?.storage
+	const storage = monitor?.storage
 
 	return {
 		monitor,
@@ -47,7 +51,7 @@ export function buildPriceUpdateTask(
 		lastRunMsecsSinceEpoch: 0,
 		async asyncSetup() {},
 		trigger(now: number): { run: boolean } {
-			if (targets.length === 0) return { run: false }
+			if (targets.length === 0 && !options.onQuote) return { run: false }
 			if (now - this.lastRunMsecsSinceEpoch < intervalMs) return { run: false }
 			return { run: true }
 		},
@@ -57,6 +61,14 @@ export function buildPriceUpdateTask(
 				quote = await rateProvider.getBsvUsd()
 			} catch (err) {
 				return `rate fetch failed: ${(err as Error).message}`
+			}
+
+			if (options.onQuote) {
+				try {
+					await options.onQuote(quote)
+				} catch (err) {
+					return `quote persist failed: ${(err as Error).message}`
+				}
 			}
 
 			const parts: string[] = []

@@ -9,11 +9,13 @@
  */
 
 import type { OneSatServices } from '@1sat/client'
+import { Inscription } from '@1sat/templates'
 import type { Indexer, ParseContext, Txo } from '@1sat/types'
 import {
 	DEPOSIT_BASKET,
 	OPNS_BASKET,
 	ORDINALS_BASKET,
+	TWETCH_BASKET,
 } from '@1sat/types'
 import {
 	Bsv21Indexer,
@@ -26,14 +28,8 @@ import {
 	OriginIndexer,
 	Outpoint,
 	SigmaIndexer,
+	TwetchIndexer,
 } from '@1sat/wallet'
-import {
-	buildBsv21CustomInstructions,
-} from './bsv21Remittance'
-import {
-	buildOrdinalCustomInstructions,
-	remittanceFromOrdinalTags,
-} from './ordinalRemittance'
 import {
 	Beef,
 	type InternalizeActionArgs,
@@ -42,7 +38,12 @@ import {
 	type WalletCounterparty,
 	type WalletInterface,
 } from '@bsv/sdk'
-import { randomActionId } from './createTrackedAction'
+import { buildBsv21CustomInstructions } from './bsv21Remittance.js'
+import { randomActionId } from './createTrackedAction.js'
+import {
+	buildOrdinalCustomInstructions,
+	remittanceFromOrdinalTags,
+} from './ordinalRemittance.js'
 
 // ============================================================================
 // Types
@@ -51,8 +52,12 @@ import { randomActionId } from './createTrackedAction'
 /** A single output to internalize, with its derivation info. */
 export interface OutputDerivation {
 	outputIndex: number
-	derivationPrefix: string
-	derivationSuffix: string
+	/** Exact wallet keyID, used by direct P1SAT counterparty transfers. */
+	keyID?: string
+	/** BRC-29 derivation prefix. Required when keyID is not supplied. */
+	derivationPrefix?: string
+	/** BRC-29 derivation suffix. Required when keyID is not supplied. */
+	derivationSuffix?: string
 	senderIdentityKey: string
 	/**
 	 * Protocol the receiver derived under — recorded verbatim in the
@@ -135,6 +140,15 @@ export async function internalizeBeef(
 	const derivationByVout = new Map<number, OutputDerivation>()
 	if (outputs) {
 		for (const out of outputs) {
+			if (
+				!out.keyID &&
+				(out.derivationPrefix === undefined ||
+					out.derivationSuffix === undefined)
+			) {
+				throw new Error(
+					'Each output derivation requires keyID or derivationPrefix and derivationSuffix',
+				)
+			}
 			derivationByVout.set(out.outputIndex, out)
 		}
 	}
@@ -145,6 +159,9 @@ export async function internalizeBeef(
 	)
 	const network = chain === 'main' ? 'mainnet' : 'testnet'
 	const indexers: Indexer[] = [
+		// Before FundIndexer: the first basket wins, and a Twetch NFT must never
+		// be filed as plain funds (spending it needs the hash preimage too).
+		new TwetchIndexer(owners, network),
 		new FundIndexer(owners, network),
 		new InscriptionIndexer(owners, network),
 		new Bsv21Indexer(owners, network, services),
@@ -264,7 +281,13 @@ async function parseTransaction(
 					content: result.content,
 				}
 				if (result.owner && !txo.owner) txo.owner = result.owner
-				if (result.basket && !txo.basket) txo.basket = result.basket
+				// A BSV-21 token is a token however many sats it sits on. FundIndexer
+				// files every 2+ sat output as funds first, and in the deposit basket
+				// the sweep would spend the token as fee, burning it.
+				const tokenBeatsFund = txo.basket === 'fund' && indexer.tag === 'bsv21'
+				if (result.basket && (!txo.basket || tokenBeatsFund)) {
+					txo.basket = result.basket
+				}
 				if (result.protocol && !txo.protocol) txo.protocol = result.protocol
 			}
 		}
@@ -283,7 +306,7 @@ async function parseTransaction(
 	return ctx
 }
 
-function buildInternalizeOutput(
+export function buildInternalizeOutput(
 	txo: Txo,
 	derivation: OutputDerivation,
 	actionId: string,
@@ -302,20 +325,31 @@ function buildInternalizeOutput(
 		const sym = (txo.data.bsv21?.data as { sym?: string })?.sym
 		const remittance = remittanceFromOrdinalTags(tags)
 
-		return {
-			outputIndex: vout,
-			protocol: 'basket insertion',
-			insertionRemittance: {
-				basket,
-				tags,
-				customInstructions: JSON.stringify({
+		const customInstructions = derivation.keyID
+			? buildOrdinalCustomInstructions({
+					protocolID: derivation.protocolID,
+					keyID: derivation.keyID,
+					counterparty: derivation.counterparty,
+					tags,
+					name: nameTag?.slice(5),
+					extra: { senderIdentityKey: derivation.senderIdentityKey },
+				})
+			: JSON.stringify({
 					derivationPrefix: derivation.derivationPrefix,
 					derivationSuffix: derivation.derivationSuffix,
 					senderIdentityKey: derivation.senderIdentityKey,
 					...remittance,
 					...(nameTag && { name: nameTag.slice(5).slice(0, 64) }),
 					...(sym && { sym }),
-				}),
+				})
+
+		return {
+			outputIndex: vout,
+			protocol: 'basket insertion',
+			insertionRemittance: {
+				basket,
+				tags,
+				customInstructions,
 			},
 		}
 	}
@@ -328,7 +362,9 @@ function buildInternalizeOutput(
 	if (txo.basket && txo.basket !== 'fund') {
 		const tags = [...collectTags(txo), idTag]
 		const nameTag = tags.find((t) => t.startsWith('name:'))
-		const keyID = `${derivation.derivationPrefix} ${derivation.derivationSuffix}`
+		const keyID =
+			derivation.keyID ??
+			`${derivation.derivationPrefix} ${derivation.derivationSuffix}`
 		const bsv21 = txo.data.bsv21?.data as
 			| {
 					id?: string
@@ -374,6 +410,16 @@ function buildInternalizeOutput(
 				customInstructions,
 			},
 		}
+	}
+
+	// A BSV-20 inscription that isn't a BSV-21 token here (tick-based BSV-20, or
+	// malformed) is still a token. Leave it on chain rather than let the sweep
+	// spend it as fee.
+	if (
+		Inscription.decode(txo.output.lockingScript)?.file.type ===
+		'application/bsv-20'
+	) {
+		return null
 	}
 
 	// Plain BSV at the user's deposit address — park in the deposit basket
@@ -437,6 +483,8 @@ function buildDescription(ownedTxos: Txo[]): string {
 			parts.push('ordinal')
 		} else if (txo.basket === OPNS_BASKET) {
 			parts.push('OPNS name')
+		} else if (txo.basket === TWETCH_BASKET) {
+			parts.push('Twetch NFT')
 		} else if (txo.basket === 'fund') {
 			sats += Number(txo.output.satoshis || 0)
 		}

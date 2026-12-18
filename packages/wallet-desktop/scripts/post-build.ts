@@ -2,23 +2,31 @@
  * Post-build hook: copies the Secure Enclave binary into MacOS/
  * so Electrobun's codesign step signs it with the other binaries.
  */
-import { chmodSync, cpSync, existsSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
 const buildDir = process.env.ELECTROBUN_BUILD_DIR
-const appName = process.env.ELECTROBUN_APP_NAME
 
 console.log(`[post-build] cwd=${process.cwd()} __dirname=${__dirname}`)
-console.log(
-	`[post-build] ELECTROBUN_BUILD_DIR=${buildDir ?? '(unset)'} ELECTROBUN_APP_NAME=${appName ?? '(unset)'}`,
-)
+console.log(`[post-build] ELECTROBUN_BUILD_DIR=${buildDir ?? '(unset)'}`)
 
-if (!buildDir || !appName) {
+if (!buildDir) {
 	console.error(
-		'[post-build] Missing ELECTROBUN_BUILD_DIR or ELECTROBUN_APP_NAME — not in Electrobun build context',
+		'[post-build] Missing ELECTROBUN_BUILD_DIR — not in Electrobun build context',
+	)
+	process.exit(1)
+}
+
+// Electrobun 2 names the bundle per build environment (1Sat.app for stable,
+// 1Sat-dev.app for dev), so ELECTROBUN_APP_NAME no longer gives its file name.
+// The build directory holds exactly one bundle: use it.
+const bundles = readdirSync(buildDir).filter((name) => name.endsWith('.app'))
+if (bundles.length !== 1) {
+	console.error(
+		`[post-build] FATAL: expected one .app in ${buildDir}, found ${bundles.length ? bundles.join(', ') : 'none'}`,
 	)
 	process.exit(1)
 }
@@ -33,7 +41,7 @@ const enclaveSrc = resolve(
 	'swift',
 	'enclave',
 )
-const macOSDir = join(buildDir, `${appName}.app`, 'Contents', 'MacOS')
+const macOSDir = join(buildDir, bundles[0], 'Contents', 'MacOS')
 const enclaveDest = join(macOSDir, 'enclave')
 
 console.log(`[post-build] Looking for enclave at: ${enclaveSrc}`)

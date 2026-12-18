@@ -6,19 +6,24 @@
  * Ingress (internalizeOpns / buyOpns) stamps full tags including id:.
  */
 
-import { OpNS, OrdLock, outpointToBytes } from '@1sat/templates'
+import { Inscription, OpNS, OrdLockV2 } from '@1sat/templates'
 import {
+	IDENTITY_FIELD,
 	OPNS_BASKET,
 	OPNS_PUBLISHED_TAG,
-	OPNS_PUSHDROP_TEMPLATE,
 	OPNS_REGISTER_COUNTERPARTY,
 	OPNS_REGISTER_SIG_PLACEHOLDER_LEN,
+	ORDLOCK_V2_TAG,
 	P1SAT_PROTOCOL,
+	PROFILE_FIELD,
 	buildInputAssetLabel,
 	formatOrdinalOutpoint,
 	opnsRegisterKeyId,
+	outpointToWire,
+	parseOutpoint,
 	readAssetIdTag,
 } from '@1sat/types'
+import { encodeProfile } from '@1sat/utils'
 import {
 	type BEEF,
 	type CreateActionArgs,
@@ -31,45 +36,27 @@ import {
 	type WalletOutput,
 	type WalletProtocol,
 } from '@bsv/sdk'
-import { prepareP1SatArgs } from '../apply'
+import { prepareP1SatArgs } from '../apply/index.js'
 import {
 	buildOrdLockScript,
+	buildOrdinalTransferDelivery,
 	buyOrdinal,
 	defaultPayAddress,
 	deriveCancelAddressInternal,
-} from '../ordinals'
-import type { Action, ActionOptions, OneSatContext } from '../types'
+} from '../ordinals/index.js'
+import type { OrdinalTransferDelivery } from '../ordinals/index.js'
+import type { Action, ActionOptions, OneSatContext } from '../types.js'
 import {
 	executeTrackedAction,
 	randomActionId,
-} from '../utils/createTrackedAction'
-import { loadBasketOutputBeef } from '../utils/loadBasketOutput'
-import { buildOrdinalCustomInstructions } from '../utils/ordinalRemittance'
-import { ordinalSeedTags } from '../utils/ordinalSeedTags'
-import {
-	signOrdinalInput,
-	unlockingScriptLengthForInstructions,
-} from '../utils/signOrdinalInput'
+} from '../utils/createTrackedAction.js'
+import { loadBasketOutputBeef } from '../utils/loadBasketOutput.js'
+import { buildOrdinalCustomInstructions } from '../utils/ordinalRemittance.js'
+import { ordinalSeedTags } from '../utils/ordinalSeedTags.js'
+import { ordLockCancelUnlockLength } from '../utils/ordlockCancelLength.js'
+import { unlockingScriptLengthForInstructions } from '../utils/signOrdinalInput.js'
 
 const OPNS_CONTENT_TYPE = 'application/op-ns'
-
-/**
- * Presentation slots published after the identity key: slot 1 display name
- * (utf8), slot 2 avatar origin outpoint (36 bytes). Slot 1 is an empty push
- * when only an avatar is set; trailing unset slots are omitted.
- */
-function profileFields(profileName?: string, avatar?: string): number[][] {
-	const displayName = profileName?.trim() ?? ''
-	const origin = avatar?.trim() ?? ''
-	if (!displayName && !origin) return []
-
-	const nameField = displayName ? Utils.toArray(displayName, 'utf8') : []
-	if (!origin) return [nameField]
-
-	const avatarField = outpointToBytes(formatOrdinalOutpoint(origin))
-	if (!avatarField) throw new Error(`invalid avatar outpoint: ${origin}`)
-	return [nameField, avatarField]
-}
 
 export { opnsRegisterKeyId } from '@1sat/types'
 
@@ -80,6 +67,7 @@ export { opnsRegisterKeyId } from '@1sat/types'
 export interface OpnsOperationResponse {
 	txid?: string
 	tx?: number[]
+	deliveries?: OrdinalTransferDelivery[]
 	error?: string
 }
 
@@ -89,14 +77,40 @@ export interface OpnsIdInput extends ActionOptions {
 	id: string
 }
 
-export interface RegisterOpnsRequest extends OpnsIdInput {
+/** Inscription carried on the name coin after the PushDrop fields. */
+export interface OpnsInscription {
+	contentType: string
+	content: number[] | Uint8Array
+}
+
+/**
+ * The `profile` written on the name — same members as the on-chain DAG-CBOR
+ * map; `avatar` is given as an outpoint and stored as its 36 bytes.
+ */
+export interface OpnsProfile {
 	/**
-	 * Display name returned by the paymail public-profile capability.
-	 * Presentation only — the OpNS name is the unique, owned value.
+	 * BRC-169 ecosystem domain the identity is reached at (e.g. `1sat.name`).
+	 * Written exactly as given — not validated; fix a typo by republishing.
+	 * Readers go `https://<domain>/manifest.json`.
 	 */
-	profileName?: string
+	domain: string
+	/**
+	 * Presentation name (served by paymail public-profile). The OpNS name is
+	 * the unique value; this is decoration.
+	 */
+	name?: string
 	/** Origin outpoint (`txid_vout`) of an on-chain image ordinal */
 	avatar?: string
+}
+
+export interface RegisterOpnsRequest extends OpnsIdInput {
+	profile: OpnsProfile
+	/**
+	 * Optional inscription envelope appended after the PushDrop lock. ORDFS
+	 * records it as a new rev of the name's origin (`/<origin>:-1`). The
+	 * action does not interpret the content type.
+	 */
+	inscription?: OpnsInscription
 }
 
 export type DeregisterOpnsRequest = OpnsIdInput
@@ -255,7 +269,8 @@ export const listOpns: Action<ListOpnsInput, ListOpnsResult> = {
 		return {
 			outputs: result.outputs,
 			BEEF: result.BEEF,
-			totalOutputs: result.totalOutputs,
+			// A decimal string only for `p <module> balance` selectors (@bsv/sdk 4).
+			totalOutputs: Number(result.totalOutputs),
 		}
 	},
 }
@@ -315,9 +330,7 @@ export const internalizeOpns: Action<
 								protocolID: input.protocolID,
 								keyID: input.keyID,
 								counterparty,
-								tags: [
-									`origin:${formatOrdinalOutpoint(outpoint)}`,
-								],
+								tags: [`origin:${formatOrdinalOutpoint(outpoint)}`],
 								name,
 							}),
 						},
@@ -343,28 +356,87 @@ export const internalizeOpns: Action<
 // register / deregister
 // ============================================================================
 
+/**
+ * Publish an OpNS name: lock the name coin in a signed PushDrop (the plain
+ * template) whose fields are key/value pairs
+ * `["identity", <identity key>, "profile", <dag-cbor {domain, name?, avatar?}>, <sig>]`.
+ * The field codecs are in `@1sat/utils`; this action owns the layout (see
+ * `docs/protocols/opns-paymail-bind.md`).
+ *
+ * With `inscription`, the output script is that PushDrop lock followed by a
+ * standard 1-sat inscription envelope, so ORDFS serves the content as the
+ * name's latest rev (`/<origin>:-1`). The action is ignorant of the content
+ * type. Publishing a release or state is an `ordfs/dir` whose `"."` entry is
+ * the root outpoint:
+ *
+ * ```ts
+ * import { DIR_CONTENT_TYPE, DIR_VERSION, dirEncode } from '@1sat/actions'
+ * await registerOpns.execute(ctx, {
+ *   id,
+ *   profile: { domain: '1sat.name' },
+ *   inscription: {
+ *     contentType: DIR_CONTENT_TYPE, // 'ordfs/dir'
+ *     content: dirEncode({
+ *       version: DIR_VERSION,
+ *       entries: [{
+ *         name: new TextEncoder().encode('.'),
+ *         isDir: true,
+ *         ref: { kind: 'outpoint', txid: rootTxid, vout: 0 },
+ *       }],
+ *     }),
+ *   },
+ * })
+ * ```
+ *
+ * Two phases: the action emits the complete script with a zeroed signature
+ * field (and the envelope already appended); `applyOpnsRegister` finds that
+ * placeholder push and replaces it with the real signature. Nothing else in
+ * the script changes, so the envelope simply stays where it is.
+ */
 export const registerOpns: Action<RegisterOpnsRequest, OpnsOperationResponse> =
 	{
 		meta: {
 			name: 'registerOpns',
 			description:
-				'Bind BRC-100 identity key to an OpNS name via signed PushDrop',
+				'Bind BRC-100 identity key to an OpNS name via signed PushDrop identity + profile fields, optionally with an inscription',
 			category: 'opns',
 			inputSchema: {
 				type: 'object',
 				properties: {
 					id: { type: 'string', description: 'OPNS basket tracking id' },
-					profileName: {
-						type: 'string',
-						description: 'Display name for paymail public-profile',
+					profile: {
+						type: 'object',
+						description: 'Profile written on the name',
+						properties: {
+							domain: {
+								type: 'string',
+								description:
+									'BRC-169 ecosystem domain, written as given (e.g. 1sat.name)',
+							},
+							name: {
+								type: 'string',
+								description: 'Presentation name for paymail public-profile',
+							},
+							avatar: {
+								type: 'string',
+								description:
+									'Origin outpoint (txid_vout) of an on-chain image ordinal',
+							},
+						},
+						required: ['domain'],
 					},
-					avatar: {
-						type: 'string',
+					inscription: {
+						type: 'object',
 						description:
-							'Origin outpoint (txid_vout) of an on-chain image ordinal',
+							'Optional inscription appended after the PushDrop (any content type)',
+						properties: {
+							contentType: { type: 'string' },
+							content: { type: 'array', items: { type: 'integer' } },
+						},
+						required: ['contentType', 'content'],
 					},
 				},
-				required: ['id'],
+				required: ['id', 'profile'],
 			},
 		},
 		async execute(ctx, input) {
@@ -377,23 +449,44 @@ export const registerOpns: Action<RegisterOpnsRequest, OpnsOperationResponse> =
 				}
 
 				const keyID = opnsRegisterKeyId(output.outpoint)
-				const { publicKey: identityPubKey } = await ctx.wallet.getPublicKey({
+				const { publicKey: identityKey } = await ctx.wallet.getPublicKey({
 					identityKey: true,
 				})
+				const avatarOutpoint = input.profile?.avatar
+				let avatar: number[] | undefined
+				if (avatarOutpoint?.trim()) {
+					const { txid, vout } = parseOutpoint(avatarOutpoint.trim())
+					avatar = Array.from(outpointToWire(txid, vout))
+				}
+				// Key/value fields on the plain PushDrop template; this action owns
+				// the layout.
+				const fields = [
+					Utils.toArray(IDENTITY_FIELD, 'utf8'),
+					Utils.toArray(identityKey, 'hex'),
+					Utils.toArray(PROFILE_FIELD, 'utf8'),
+					encodeProfile({
+						domain: input.profile?.domain ?? '',
+						name: input.profile?.name,
+						avatar,
+					}),
+				]
 				// Complete script, signature field zeroed — apply swaps in the real
 				// signature, so the size here is the size on chain.
-				const unsealedLock = await new PushDrop(ctx.wallet).lock(
-					[
-						Utils.toArray(identityPubKey, 'hex'),
-						...profileFields(input.profileName, input.avatar),
-						new Array(OPNS_REGISTER_SIG_PLACEHOLDER_LEN).fill(0),
-					],
+				const pushDropLock = await new PushDrop(ctx.wallet).lock(
+					[...fields, new Array(OPNS_REGISTER_SIG_PLACEHOLDER_LEN).fill(0)],
 					P1SAT_PROTOCOL,
 					keyID,
 					OPNS_REGISTER_COUNTERPARTY,
 					true,
 					false,
 				)
+				const unsealedLock = input.inscription
+					? Inscription.create(
+							Uint8Array.from(input.inscription.content),
+							input.inscription.contentType,
+							{ scriptPrefix: pushDropLock },
+						).lock()
+					: pushDropLock
 				const name = nameFromOutput(output)
 				const tags = opnsFileTags(output, [OPNS_PUBLISHED_TAG])
 				const inputId = readAssetIdTag(output.tags)
@@ -445,10 +538,11 @@ export const registerOpns: Action<RegisterOpnsRequest, OpnsOperationResponse> =
 					beef,
 					undefined,
 					{
-						spends: inputId
-							? [{ basket: OPNS_BASKET, id: inputId }]
-							: [],
-						usePermissionModule: input.usePermissionModule ?? input.useOneSatModule ?? input.useModule,
+						spends: inputId ? [{ basket: OPNS_BASKET, id: inputId }] : [],
+						usePermissionModule:
+							input.usePermissionModule ??
+							input.useOneSatModule ??
+							input.useModule,
 						permissionScheme: 'opns',
 					},
 				)
@@ -494,7 +588,7 @@ export const deregisterOpns: Action<
 				counterparty: 'self',
 				forSelf: true,
 			})
-			const address = PublicKey.fromString(publicKey).toAddress()
+			const address = PublicKey.fromString(publicKey).toAddress(ctx.chain)
 			const tags = opnsFileTags(output)
 			const name = nameFromOutput(output)
 			const inputId = readAssetIdTag(output.tags)
@@ -526,6 +620,7 @@ export const deregisterOpns: Action<
 						customInstructions: buildOrdinalCustomInstructions({
 							protocolID: P1SAT_PROTOCOL,
 							keyID: outpoint,
+							counterparty: 'self',
 							tags,
 							name,
 						}),
@@ -536,19 +631,20 @@ export const deregisterOpns: Action<
 			await prepareP1SatArgs(ctx, args)
 
 			return await executeTrackedAction(
-					ctx.wallet,
-					args,
-					input.fundingProvider,
-					beef,
-					undefined,
-					{
-						spends: inputId
-							? [{ basket: OPNS_BASKET, id: inputId }]
-							: [],
-						usePermissionModule: input.usePermissionModule ?? input.useOneSatModule ?? input.useModule,
-						permissionScheme: 'opns',
-					},
-				)
+				ctx.wallet,
+				args,
+				input.fundingProvider,
+				beef,
+				undefined,
+				{
+					spends: inputId ? [{ basket: OPNS_BASKET, id: inputId }] : [],
+					usePermissionModule:
+						input.usePermissionModule ??
+						input.useOneSatModule ??
+						input.useModule,
+					permissionScheme: 'opns',
+				},
+			)
 		} catch (error) {
 			console.error('[deregisterOpns]', error)
 			return {
@@ -602,11 +698,14 @@ export const sellOpns: Action<SellOpnsRequest, OpnsOperationResponse> = {
 
 			// Read the price back out of the script we just built, so the tag
 			// can never drift from what the chain will actually enforce.
-			const encoded = OrdLock.decode(ordLockScript)
+			const encoded = OrdLockV2.decode(ordLockScript)
 			if (!encoded) {
-				throw new Error('sellOpns: built OrdLock script failed to decode')
+				throw new Error('sellOpns: built OrdLock v2 script failed to decode')
 			}
-			const tags = opnsFileTags(output, ['ordlock', `price:${encoded.price}`])
+			const tags = opnsFileTags(output, [
+				ORDLOCK_V2_TAG,
+				`price:${encoded.price}`,
+			])
 			const name = nameFromOutput(output)
 			const inputId = readAssetIdTag(output.tags)
 			const args: CreateActionArgs = {
@@ -634,6 +733,7 @@ export const sellOpns: Action<SellOpnsRequest, OpnsOperationResponse> = {
 						customInstructions: buildOrdinalCustomInstructions({
 							protocolID: P1SAT_PROTOCOL,
 							keyID: outpoint,
+							counterparty: 'self',
 							tags,
 							name,
 						}),
@@ -644,19 +744,20 @@ export const sellOpns: Action<SellOpnsRequest, OpnsOperationResponse> = {
 			await prepareP1SatArgs(ctx, args)
 
 			return await executeTrackedAction(
-					ctx.wallet,
-					args,
-					input.fundingProvider,
-					beef,
-					undefined,
-					{
-						spends: inputId
-							? [{ basket: OPNS_BASKET, id: inputId }]
-							: [],
-						usePermissionModule: input.usePermissionModule ?? input.useOneSatModule ?? input.useModule,
-						permissionScheme: 'opns',
-					},
-				)
+				ctx.wallet,
+				args,
+				input.fundingProvider,
+				beef,
+				undefined,
+				{
+					spends: inputId ? [{ basket: OPNS_BASKET, id: inputId }] : [],
+					usePermissionModule:
+						input.usePermissionModule ??
+						input.useOneSatModule ??
+						input.useModule,
+					permissionScheme: 'opns',
+				},
+			)
 		} catch (error) {
 			console.error('[sellOpns]', error)
 			return {
@@ -703,10 +804,22 @@ export const sendOpns: Action<SendOpnsRequest, OpnsOperationResponse> = {
 					counterparty: input.counterparty,
 					forSelf: isSelf,
 				})
-				recipientAddress = PublicKey.fromString(publicKey).toAddress()
+				recipientAddress = PublicKey.fromString(publicKey).toAddress(ctx.chain)
 			} else {
 				recipientAddress = input.address as string
 			}
+			const senderIdentityKey =
+				input.counterparty && !isSelf
+					? (await ctx.wallet.getPublicKey({ identityKey: true })).publicKey
+					: undefined
+			const delivery = senderIdentityKey
+				? buildOrdinalTransferDelivery(
+						output,
+						input.counterparty,
+						senderIdentityKey,
+						0,
+					)
+				: undefined
 
 			const inputId = readAssetIdTag(output.tags)
 			const name = nameFromOutput(output)
@@ -737,13 +850,14 @@ export const sendOpns: Action<SendOpnsRequest, OpnsOperationResponse> = {
 								outputDescription: 'OpNS self-transfer',
 								basket: OPNS_BASKET,
 								tags,
-							customInstructions: buildOrdinalCustomInstructions({
-								protocolID: P1SAT_PROTOCOL,
-								keyID: outpoint,
-								tags,
-								name,
-							}),
-						}
+								customInstructions: buildOrdinalCustomInstructions({
+									protocolID: P1SAT_PROTOCOL,
+									keyID: outpoint,
+									counterparty: 'self',
+									tags,
+									name,
+								}),
+							}
 						: {
 								lockingScript: new P2PKH().lock(recipientAddress).toHex(),
 								satoshis: 1,
@@ -755,20 +869,25 @@ export const sendOpns: Action<SendOpnsRequest, OpnsOperationResponse> = {
 			}
 			await prepareP1SatArgs(ctx, args)
 
-			return await executeTrackedAction(
-					ctx.wallet,
-					args,
-					input.fundingProvider,
-					beef,
-					undefined,
-					{
-						spends: inputId
-							? [{ basket: OPNS_BASKET, id: inputId }]
-							: [],
-						usePermissionModule: input.usePermissionModule ?? input.useOneSatModule ?? input.useModule,
-						permissionScheme: 'opns',
-					},
-				)
+			const result = await executeTrackedAction(
+				ctx.wallet,
+				args,
+				input.fundingProvider,
+				beef,
+				undefined,
+				{
+					spends: inputId ? [{ basket: OPNS_BASKET, id: inputId }] : [],
+					usePermissionModule:
+						input.usePermissionModule ??
+						input.useOneSatModule ??
+						input.useModule,
+					permissionScheme: 'opns',
+				},
+			)
+			return {
+				...result,
+				...(delivery ? { deliveries: [delivery] } : {}),
+			}
 		} catch (error) {
 			console.error('[sendOpns]', error)
 			return {
@@ -804,24 +923,11 @@ export const cancelOpnsListing: Action<
 				return { error: 'missing-custom-instructions' }
 			}
 
-			const {
-				protocolID: signProtocolID,
-				keyID: signKeyID,
-				counterparty: signCounterparty,
-			} = JSON.parse(listing.customInstructions)
-
 			const newKeyID = outpoint
 			const cancelAddress = await deriveCancelAddressInternal(ctx, newKeyID)
 			const tags = opnsFileTags(listing)
 			const name = nameFromOutput(listing)
 			const inputId = readAssetIdTag(listing.tags)
-
-			const cancelUnlock = OrdLock.cancelWithWallet(
-				ctx.wallet,
-				signProtocolID,
-				signKeyID,
-				signCounterparty,
-			)
 
 			const args: CreateActionArgs = {
 				description: (name
@@ -836,7 +942,10 @@ export const cancelOpnsListing: Action<
 					{
 						outpoint,
 						inputDescription: 'Listed OpNS name',
-						unlockingScriptLength: 108,
+						unlockingScriptLength: ordLockCancelUnlockLength(
+							inputBEEF,
+							outpoint,
+						),
 					},
 				],
 				outputs: [
@@ -849,6 +958,7 @@ export const cancelOpnsListing: Action<
 						customInstructions: buildOrdinalCustomInstructions({
 							protocolID: P1SAT_PROTOCOL,
 							keyID: newKeyID,
+							counterparty: 'self',
 							tags,
 							name,
 						}),
@@ -865,11 +975,12 @@ export const cancelOpnsListing: Action<
 				inputBEEF,
 				undefined,
 				{
-					spends: inputId
-						? [{ basket: OPNS_BASKET, id: inputId }]
-						: [],
-					usePermissionModule: input.usePermissionModule ?? input.useOneSatModule ?? input.useModule,
-						permissionScheme: 'opns',
+					spends: inputId ? [{ basket: OPNS_BASKET, id: inputId }] : [],
+					usePermissionModule:
+						input.usePermissionModule ??
+						input.useOneSatModule ??
+						input.useModule,
+					permissionScheme: 'opns',
 				},
 			)
 		} catch (error) {

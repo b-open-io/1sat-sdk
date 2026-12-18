@@ -9,14 +9,14 @@
  */
 
 import { StorageClient } from '@1sat/wallet-node'
-import { WalletServerClient, topUpStorage } from '@1sat/wallet-server'
+import { topUpStorage, WalletServerClient } from '@1sat/wallet-server'
 import { confirm, isCancel, text } from '@clack/prompts'
-import type { GlobalFlags } from '../args'
-import { loadConfig, saveConfig } from '../config'
-import { loadContext } from '../context'
-import { printCommandHelp } from '../help'
-import { loadKey } from '../keys'
-import { fatal, formatSuccess, formatWarning, output } from '../output'
+import type { GlobalFlags } from '../args.js'
+import { loadConfig, saveConfig } from '../config.js'
+import { loadContext } from '../context.js'
+import { printCommandHelp } from '../help.js'
+import { loadKey } from '../keys.js'
+import { fatal, formatSuccess, formatWarning, output } from '../output.js'
 
 export async function handleRemoteCommand(
 	args: string[],
@@ -84,7 +84,9 @@ async function remoteAdd(args: string[], opts: GlobalFlags): Promise<void> {
 	const config = loadConfig()
 
 	try {
-		const client = new StorageClient(walletResult.wallet, url)
+		const client = new StorageClient(walletResult.wallet, url, {
+			binaryRequests: true,
+		})
 		await walletResult.storage.addWalletStorageProvider(client)
 
 		// When adding a backup, the remote may report itself as "active" which
@@ -203,7 +205,7 @@ async function remoteDelete(args: string[], opts: GlobalFlags): Promise<void> {
 	// Confirm
 	const confirmed = await confirm({
 		message: `Remove ${url} from backups?`,
-		defaultValue: false,
+		initialValue: false,
 	})
 	if (isCancel(confirmed) || !confirmed) {
 		fatal('Cancelled')
@@ -254,16 +256,16 @@ async function remoteSetActive(
 		})
 
 		try {
-			// Find the local storage's storageIdentityKey
-			const localKey = config.storageIdentityKey ?? '1sat-cli-default'
-
 			if (opts.json) {
 				output({ target: 'local', status: 'migrating' }, opts)
 			} else {
 				console.log('  Switching active storage to local...')
 			}
 
-			await walletResult.storage.setActive(localKey)
+			// The wallet's own switch: it reads the local store's key, refuses when
+			// another device moved the wallet, and rolls back a failed switch.
+			await walletResult.setActiveStorage('local')
+			const localKey = walletResult.storage.getActiveStore()
 
 			// Clear activeRemote from config
 			saveConfig({ ...config, activeRemote: undefined })
@@ -391,16 +393,11 @@ async function remoteStatus(args: string[], opts: GlobalFlags): Promise<void> {
 
 async function remoteTopup(args: string[], opts: GlobalFlags): Promise<void> {
 	let url: string | undefined
-	let units: number | undefined
 	for (let i = 0; i < args.length; i++) {
 		const arg = args[i]
 		if (arg === '--units') {
-			const val = args[++i]
-			const parsed = Number(val)
-			if (!Number.isInteger(parsed) || parsed <= 0) {
-				fatal(`--units requires a positive integer, got "${val}"`)
-			}
-			units = parsed
+			// Host accounts replaced unit packs: the host sets what a topup buys.
+			fatal('--units is no longer supported: the host sets what a topup buys.')
 		} else if (!url) {
 			url = arg
 		}

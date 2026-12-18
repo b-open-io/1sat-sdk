@@ -1,5 +1,5 @@
 import type { OneSatServices } from '@1sat/client'
-import { createWalletCore } from '@1sat/wallet'
+import { type WalletStorageStatus, createWalletCore } from '@1sat/wallet'
 import type { PrivateKey } from '@bsv/sdk'
 import {
 	Services,
@@ -7,7 +7,7 @@ import {
 	StorageProvider,
 	Wallet,
 	WalletStorageManager,
-} from '@bsv/wallet-toolbox/out/src/index.client.js'
+} from '@bsv/wallet-toolbox-client'
 
 export interface RemoteWalletConfig {
 	privateKey: PrivateKey | string
@@ -32,6 +32,8 @@ export interface RemoteWalletResult {
 	feeModel: { model: 'sat/kb'; value: number }
 	setActiveStorage: (target: 'local' | string) => Promise<void>
 	addRemote: (url: string) => Promise<void>
+	/** Which store is active, whether it takes writes, and any move to follow. */
+	getStorageStatus: () => WalletStorageStatus
 }
 
 export async function createRemoteWallet(
@@ -56,5 +58,6 @@ export async function createRemoteWallet(
 		feeModel: core.feeModel,
 		setActiveStorage: core.setActiveStorage,
 		addRemote: core.addRemote,
+		getStorageStatus: core.getStorageStatus,
 	}
 }

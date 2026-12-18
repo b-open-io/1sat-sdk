@@ -22,10 +22,6 @@ const BSV_USD_ESTIMATE = 50
 // Helpers
 // ---------------------------------------------------------------------------
 
-function satsToBsv(sats: number): string {
-	return (sats / SATS_PER_BSV).toFixed(8)
-}
-
 function satsToUsd(sats: number): string {
 	const usd = (sats / SATS_PER_BSV) * BSV_USD_ESTIMATE
 	if (usd < 0.01) return '< $0.01'

@@ -1,3 +1,9 @@
+import type {
+	CollectionTraits,
+	Destination,
+	RarityLabels,
+	Royalty,
+} from '@1sat/types'
 import type { ElectrobunRPCSchema, RPCSchema } from 'electrobun/view'
 
 // Wallet status lifecycle
@@ -40,8 +46,19 @@ export interface SyncEvent {
 
 // Send BSV params
 export interface SendBsvParams {
-	address: string
+	/** Base58 P2PKH address */
+	address?: string
+	/** BRC-169 handle (`@handle@domain`) or `handle@domain` (BRC-169 first, else paymail) */
+	handle?: string
 	amount: number
+}
+
+// A send recipient resolved as a BRC-169 handle (empty when it is paymail)
+export interface SendRecipientResolution {
+	/** `handle@domain` */
+	handle?: string
+	/** Recipient identity key, hex */
+	identityKey?: string
 }
 
 // Send BSV result
@@ -112,8 +129,7 @@ export interface LockResult {
 // Send BSV21 params
 export interface SendBsv21Recipient {
 	amount: string
-	counterparty?: string
-	address?: string
+	destination: Destination
 }
 
 export interface SendBsv21Params {
@@ -151,12 +167,18 @@ export interface SweepScanResult {
 			amount: string
 		}>
 	}>
+	listings: Array<{
+		outpoint: string
+		satoshis: number
+		lockingScript: string
+	}>
 	totalSats: number
 }
 
 // Sweep result
 export interface SweepResultInfo {
 	txid?: string
+	txids?: string[]
 	error?: string
 }
 
@@ -200,6 +222,11 @@ export interface OpnsOperationParams {
 	outpoint: string
 }
 
+export interface OpnsRegisterParams extends OpnsOperationParams {
+	/** BRC-169 domain written into the name's profile; default `1sat.name`. */
+	domain?: string
+}
+
 // OpNS operation result
 export interface OpnsOperationResult {
 	txid?: string
@@ -221,9 +248,9 @@ export interface MintCollectionParams {
 	name: string
 	description: string
 	quantity: number
-	traits?: Record<string, { values: string[]; occurancePercentages: string[] }>
-	rarityLabels?: Array<Record<string, string>>
-	royalties?: Array<{ type: string; destination: string; percentage: string }>
+	traits?: CollectionTraits
+	rarityLabels?: RarityLabels
+	royalties?: Royalty[]
 	app?: string
 }
 
@@ -360,6 +387,10 @@ type BunRequests = {
 		params: SendBsvParams
 		response: SendBsvResult
 	}
+	resolveSendRecipient: {
+		params: { handle: string }
+		response: SendRecipientResolution
+	}
 	getWalletStatus: {
 		params: undefined
 		response: { status: WalletStatus }
@@ -367,6 +398,10 @@ type BunRequests = {
 	getOrdinals: {
 		params: { limit?: number; offset?: number }
 		response: { ordinals: OrdinalInfo[] }
+	}
+	getOwnedOrdinal: {
+		params: { outpoint: string }
+		response: { ordinal: OrdinalInfo | null }
 	}
 	getTokenBalances: {
 		params: undefined
@@ -409,7 +444,7 @@ type BunRequests = {
 		response: SweepScanResult
 	}
 	sweepBsv: {
-		params: { wif: string; assets: SweepScanResult }
+		params: { wif: string; assets: SweepScanResult; includeFunding?: boolean }
 		response: SweepResultInfo
 	}
 	resolvePermission: {
@@ -445,7 +480,7 @@ type BunRequests = {
 		response: { success: boolean; txid?: string; error?: string }
 	}
 	opnsRegister: {
-		params: OpnsOperationParams
+		params: OpnsRegisterParams
 		response: OpnsOperationResult
 	}
 	opnsDeregister: {

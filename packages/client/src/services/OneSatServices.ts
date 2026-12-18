@@ -1,5 +1,6 @@
 import { ONESAT_MAINNET_URL, ONESAT_TESTNET_URL } from '@1sat/types'
 import type { Capability, ClientOptions, SyncOutput } from '@1sat/types'
+import { parseOutpoint } from '@1sat/types'
 import {
 	Beef,
 	Hash,
@@ -11,6 +12,8 @@ import {
 import { type TableOutput, sdk as toolboxSdk } from '@bsv/wallet-toolbox-client'
 
 const { WalletError } = toolboxSdk
+import { HttpError } from '../errors.js'
+import type { ArcadePolicyResponse } from './ArcadeClient.js'
 import {
 	AdminClient,
 	ArcadeClient,
@@ -18,14 +21,14 @@ import {
 	BeefClient,
 	Bsv21Client,
 	ChaintracksClient,
+	EcosystemAliasClient,
 	MarketClient,
-	MneeClient,
 	OpnsClient,
 	OrdfsClient,
 	OverlayClient,
 	OwnerClient,
 	TxoClient,
-} from './index'
+} from './index.js'
 
 type Chain = toolboxSdk.Chain
 type BlockHeader = toolboxSdk.BlockHeader
@@ -63,6 +66,16 @@ export type { SyncOutput }
  * - /1sat/opns/* - OpNS domain names
  * - /overlay/* - Overlay services (topic managers, lookups)
  */
+/**
+ * The `@bsv/sdk` classes OneSatServices builds results from. Pass the SDK
+ * module the wallet-toolbox in use loads: `@bsv/wallet-toolbox` is CommonJS,
+ * so in Node it validates proofs against the SDK's CommonJS `MerklePath`, and
+ * a `MerklePath` from the ESM build is rejected.
+ */
+export interface OneSatServicesSdk {
+	MerklePath: typeof MerklePath
+}
+
 export class OneSatServices implements WalletServices {
 	chain: Chain
 	readonly baseUrl: string
@@ -78,12 +91,14 @@ export class OneSatServices implements WalletServices {
 	readonly ordfs: OrdfsClient
 	readonly bsv21: Bsv21Client
 	readonly market: MarketClient
-	readonly mnee: MneeClient
 	readonly opns: OpnsClient
 	readonly overlay: OverlayClient
+	readonly ecosystemAlias: EcosystemAliasClient
 
 	// Optional fallback to wallet-toolbox Services for methods we don't implement
 	private fallbackServices?: WalletServices
+
+	private readonly sdk: OneSatServicesSdk
 
 	/**
 	 * URL for wallet storage sync endpoint (BRC-100 JSON-RPC).
@@ -97,8 +112,10 @@ export class OneSatServices implements WalletServices {
 		chain: Chain,
 		baseUrl?: string,
 		fallbackServices?: WalletServices,
+		sdk: OneSatServicesSdk = { MerklePath },
 	) {
 		this.fallbackServices = fallbackServices
+		this.sdk = sdk
 		this.chain = chain
 		this.baseUrl =
 			baseUrl || (chain === 'main' ? ONESAT_MAINNET_URL : ONESAT_TESTNET_URL)
@@ -108,15 +125,15 @@ export class OneSatServices implements WalletServices {
 		this.bap = new BapClient(this.baseUrl, opts)
 		this.chaintracks = new ChaintracksClient(this.baseUrl, opts)
 		this.beef = new BeefClient(this.baseUrl, opts)
-		this.arcade = new ArcadeClient(this.baseUrl, opts)
+		this.arcade = new ArcadeClient(`${this.baseUrl}/1sat/arcade`, opts)
 		this.txo = new TxoClient(this.baseUrl, opts)
 		this.owner = new OwnerClient(this.baseUrl, opts)
 		this.ordfs = new OrdfsClient(this.baseUrl, opts)
 		this.bsv21 = new Bsv21Client(this.baseUrl, opts)
 		this.market = new MarketClient(this.baseUrl, opts)
-		this.mnee = new MneeClient()
 		this.opns = new OpnsClient(this.baseUrl, opts)
 		this.overlay = new OverlayClient(this.baseUrl, opts)
+		this.ecosystemAlias = new EcosystemAliasClient(this.baseUrl, opts)
 	}
 
 	// ===== Utility Methods =====
@@ -178,7 +195,7 @@ export class OneSatServices implements WalletServices {
 		console.log('[OneSatServices] getMerklePath called for txid:', txid)
 		try {
 			const proofBytes = await this.beef.getProof(txid)
-			const merklePath = MerklePath.fromBinary([...proofBytes])
+			const merklePath = this.sdk.MerklePath.fromBinary([...proofBytes])
 			console.log(
 				'[OneSatServices] getMerklePath got proof, blockHeight:',
 				merklePath.blockHeight,
@@ -234,27 +251,11 @@ export class OneSatServices implements WalletServices {
 		extraInfo?: string
 		competingTxs?: string[]
 	}> {
-		const bytes =
-			payload instanceof Uint8Array ? payload : new Uint8Array(payload)
-		const controller = new AbortController()
-		const timeoutId = setTimeout(() => controller.abort(), 35000)
-		try {
-			const resp = await fetch(`${this.baseUrl}/1sat/tx`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/octet-stream' },
-				body: bytes as unknown as BodyInit,
-				signal: controller.signal,
-			})
-			const text = await resp.text()
-			if (!resp.ok && resp.status !== 202 && resp.status !== 400) {
-				throw new Error(`/1sat/tx returned ${resp.status}: ${text}`)
-			}
-			return text
-				? JSON.parse(text)
-				: { txid: '', txStatus: 'UNKNOWN', timestamp: '' }
-		} finally {
-			clearTimeout(timeoutId)
-		}
+		return this.arcade.submitTransaction(payload)
+	}
+
+	async getPolicy(): Promise<ArcadePolicyResponse> {
+		return this.arcade.getPolicy()
 	}
 
 	/**
@@ -287,6 +288,12 @@ export class OneSatServices implements WalletServices {
 		}
 	}
 
+	/**
+	 * Broadcast each txid through 1sat-stack's /1sat/tx endpoint. When the
+	 * stack gives no verdict (unreachable, or no accepted / rejected status)
+	 * the result is a serviceError, so wallet-toolbox keeps the tx in
+	 * 'sending' and its Monitor re-sends it.
+	 */
 	async postBeef(
 		beef: Beef,
 		txids: string[],
@@ -295,112 +302,119 @@ export class OneSatServices implements WalletServices {
 		console.log('[OneSatServices] postBeef called with txids:', txids)
 		console.log(`[OneSatServices] BEEF structure:\n${beef.toLogString()}`)
 		const results: PostBeefResult[] = []
-
 		for (const txid of txids) {
-			try {
-				// Submit as AtomicBEEF which includes all source transactions.
-				// 1sat-stack's /1sat/tx accepts BEEF and auto-detects the format.
-				console.log('[OneSatServices] Submitting tx to 1sat-stack:', txid)
-				const atomicBeef = beef.toBinaryAtomic(txid)
-				console.log(
-					'[OneSatServices] AtomicBEEF length:',
-					atomicBeef.length,
-					'bytes',
-				)
-				const status = await this.submitToStack(atomicBeef)
-				console.log('[OneSatServices] /1sat/tx response:', status)
+			results.push(await this.postBeefToStack(beef, txid))
+		}
+		return results
+	}
 
-				const SUCCESS_STATUSES = new Set([
-					'IMMUTABLE',
-					'MINED',
-					'SEEN_ON_NETWORK',
-					'SEEN_MULTIPLE_NODES',
-					'ACCEPTED_BY_NETWORK',
-				])
-				const PROCESSING_STATUSES = new Set([
-					'QUEUED',
-					'RECEIVED',
-					'STORED',
-					'ANNOUNCED_TO_NETWORK',
-					'REQUESTED_BY_NETWORK',
-					'SENT_TO_NETWORK',
-				])
+	/** One txid's AtomicBEEF to 1sat-stack's /1sat/tx, mapped to a PostBeefResult. */
+	private async postBeefToStack(
+		beef: Beef,
+		txid: string,
+	): Promise<PostBeefResult> {
+		try {
+			// Submit as AtomicBEEF which includes all source transactions.
+			// 1sat-stack's /1sat/tx accepts BEEF and auto-detects the format.
+			console.log('[OneSatServices] Submitting tx to 1sat-stack:', txid)
+			const atomicBeef = beef.toBinaryAtomic(txid)
+			console.log(
+				'[OneSatServices] AtomicBEEF length:',
+				atomicBeef.length,
+				'bytes',
+			)
+			const status = await this.submitToStack(atomicBeef)
+			console.log('[OneSatServices] /1sat/tx response:', status)
 
-				if (
-					SUCCESS_STATUSES.has(status.txStatus) ||
-					PROCESSING_STATUSES.has(status.txStatus)
-				) {
-					results.push({
-						name: '1sat-api',
-						status: 'success',
-						txidResults: [{ txid: status.txid || txid, status: 'success' }],
-					})
-				} else if (status.txStatus === 'REJECTED') {
-					// Definitive verdict: the network validated and refused this tx.
-					// An unflagged error aggregates to invalidTx, failing the tx.
-					results.push({
-						name: '1sat-api',
-						status: 'error',
-						error: new WalletError(
-							status.txStatus,
-							status.extraInfo || `Broadcast rejected: ${status.txStatus}`,
-						),
-						txidResults: [{ txid, status: 'error', data: status }],
-					})
-				} else if (status.txStatus === 'DOUBLE_SPEND_ATTEMPTED') {
-					// doubleSpend routes into the monitor's double-spend review,
-					// which re-checks the chain and unfails false positives.
-					results.push({
-						name: '1sat-api',
-						status: 'error',
-						error: new WalletError(
-							status.txStatus,
-							status.extraInfo || `Broadcast failed: ${status.txStatus}`,
-						),
-						txidResults: [
-							{
-								txid,
-								status: 'error',
-								doubleSpend: true,
-								competingTxs: status.competingTxs,
-								data: status,
-							},
-						],
-					})
-				} else {
-					// No final accepted/rejected verdict (broadcast window timed out,
-					// SEEN_IN_ORPHAN_MEMPOOL, empty/unknown status). serviceError keeps
-					// the req in 'sending' for retry instead of failing a tx that may
-					// still be accepted.
-					results.push({
-						name: '1sat-api',
-						status: 'error',
-						error: new WalletError(
-							status.txStatus || 'UNKNOWN',
-							status.extraInfo || `No broadcast verdict: ${status.txStatus}`,
-						),
-						txidResults: [
-							{ txid, status: 'error', serviceError: true, data: status },
-						],
-					})
+			const SUCCESS_STATUSES = new Set([
+				'IMMUTABLE',
+				'MINED',
+				'SEEN_ON_NETWORK',
+				'SEEN_MULTIPLE_NODES',
+				'ACCEPTED_BY_NETWORK',
+			])
+			const PROCESSING_STATUSES = new Set([
+				'QUEUED',
+				'RECEIVED',
+				'STORED',
+				'ANNOUNCED_TO_NETWORK',
+				'REQUESTED_BY_NETWORK',
+				'SENT_TO_NETWORK',
+			])
+
+			if (
+				SUCCESS_STATUSES.has(status.txStatus) ||
+				PROCESSING_STATUSES.has(status.txStatus)
+			) {
+				return {
+					name: '1sat-api',
+					status: 'success',
+					txidResults: [{ txid: status.txid || txid, status: 'success' }],
 				}
-			} catch (error) {
-				console.error('[OneSatServices] postBeef error:', error)
-				// The service was unreachable or errored — says nothing about the
-				// validity of the tx, so retry rather than fail it.
-				results.push({
+			}
+			if (status.txStatus === 'REJECTED') {
+				// Definitive verdict: the network validated and refused this tx.
+				// An unflagged error aggregates to invalidTx, failing the tx.
+				return {
 					name: '1sat-api',
 					status: 'error',
 					error: new WalletError(
-						'NETWORK_ERROR',
-						error instanceof Error ? error.message : 'Unknown error',
+						status.txStatus,
+						status.extraInfo || `Broadcast rejected: ${status.txStatus}`,
 					),
-					txidResults: [{ txid, status: 'error', serviceError: true }],
-				})
+					txidResults: [{ txid, status: 'error', data: status }],
+				}
+			}
+			if (status.txStatus === 'DOUBLE_SPEND_ATTEMPTED') {
+				// doubleSpend routes into the monitor's double-spend review,
+				// which re-checks the chain and unfails false positives.
+				return {
+					name: '1sat-api',
+					status: 'error',
+					error: new WalletError(
+						status.txStatus,
+						status.extraInfo || `Broadcast failed: ${status.txStatus}`,
+					),
+					txidResults: [
+						{
+							txid,
+							status: 'error',
+							doubleSpend: true,
+							competingTxs: status.competingTxs,
+							data: status,
+						},
+					],
+				}
+			}
+			// No final accepted/rejected verdict (broadcast window timed out,
+			// SEEN_IN_ORPHAN_MEMPOOL, empty/unknown status). serviceError keeps
+			// the req in 'sending' for retry instead of failing a tx that may
+			// still be accepted.
+			return {
+				name: '1sat-api',
+				status: 'error',
+				error: new WalletError(
+					status.txStatus || 'UNKNOWN',
+					status.extraInfo || `No broadcast verdict: ${status.txStatus}`,
+				),
+				txidResults: [
+					{ txid, status: 'error', serviceError: true, data: status },
+				],
+			}
+		} catch (error) {
+			console.error('[OneSatServices] postBeef error:', error)
+			// The service was unreachable or errored — says nothing about the
+			// validity of the tx, so retry rather than fail it.
+			return {
+				name: '1sat-api',
+				status: 'error',
+				error: new WalletError(
+					'NETWORK_ERROR',
+					error instanceof Error ? error.message : 'Unknown error',
+				),
+				txidResults: [{ txid, status: 'error', serviceError: true }],
 			}
 		}
-
-		return results
 	}
 
 	async getBeefForTxid(txid: string): Promise<Beef> {
@@ -510,7 +524,11 @@ export class OneSatServices implements WalletServices {
 	}
 
 	/**
-	 * Helper to get tx status from Beef storage (fallback when Arcade doesn't know the tx)
+	 * Fallback status from Beef storage when Arcade doesn't know the tx.
+	 * Reports `mined` only when the stored BEEF carries a merkle path for the tx;
+	 * otherwise `unknown`. The Beef store holds every tx from any submitted BEEF,
+	 * including unbroadcast ancestors, so presence alone does not mean the network
+	 * has the tx.
 	 */
 	private async getStatusFromBeef(txid: string): Promise<StatusForTxidResult> {
 		try {
@@ -523,8 +541,7 @@ export class OneSatServices implements WalletServices {
 				const depth = currentHeight - tx.merklePath.blockHeight + 1
 				return { txid, status: 'mined', depth }
 			}
-			// No merkle path = known but not yet mined
-			return { txid, status: 'known', depth: 0 }
+			return { txid, status: 'unknown', depth: undefined }
 		} catch {
 			// 404 or error from Beef = unknown
 			return { txid, status: 'unknown', depth: undefined }
@@ -564,8 +581,7 @@ export class OneSatServices implements WalletServices {
 			})
 
 			const isUtxo = !txo.spend
-			const [txid, voutStr] = txo.outpoint.split('_')
-			const vout = Number.parseInt(voutStr, 10)
+			const { txid, vout } = parseOutpoint(txo.outpoint)
 
 			return {
 				name: '1sat-api',
@@ -582,12 +598,27 @@ export class OneSatServices implements WalletServices {
 						]
 					: [],
 			}
-		} catch {
-			// TXO not found - treat as not a UTXO
+		} catch (error) {
+			if (error instanceof HttpError && error.status === 404) {
+				// TXO not found - treat as not a UTXO
+				return {
+					name: '1sat-api',
+					status: 'success',
+					isUtxo: false,
+					details: [],
+				}
+			}
+			// Unreachable or erroring service says nothing about the output.
+			// An error result makes the toolbox count it as unknown, never as
+			// spent, so a 1sat-stack outage can't confirm a double spend or
+			// mark wallet outputs spent.
 			return {
 				name: '1sat-api',
-				status: 'success',
-				isUtxo: false,
+				status: 'error',
+				error: new WalletError(
+					error instanceof HttpError ? `HTTP_${error.status}` : 'NETWORK_ERROR',
+					error instanceof Error ? error.message : 'Unknown error',
+				),
 				details: [],
 			}
 		}

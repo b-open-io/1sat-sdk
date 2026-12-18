@@ -33,22 +33,22 @@
 
 import { P1SAT_PROTOCOL } from '@1sat/types'
 import { Script, Utils } from '@bsv/sdk'
-import { prepareP1SatArgs } from '../apply'
-import { ORDINALS_BASKET } from '../constants'
-import { applyBapAip } from '../signing/aip'
-import { appendSigmaPlaceholder } from '../signing/sigma'
-import type { Action, ActionOptions, OneSatContext } from '../types'
-import { executeTrackedAction } from '../utils/createTrackedAction'
-import { resolveDestination } from '../utils/resolveDestination'
-import { buildOrdFsDirOutputs } from './outputs'
-import type { OrdfsDirFile, OrdfsDirWriteMode } from './outputs'
+import { prepareP1SatArgs } from '../apply/index.js'
+import { ORDINALS_BASKET } from '../constants.js'
+import { applyBapAip } from '../signing/aip.js'
+import { appendSigmaPlaceholder } from '../signing/sigma.js'
+import type { Action, ActionOptions, OneSatContext } from '../types.js'
+import { executeTrackedAction } from '../utils/createTrackedAction.js'
+import { resolveDestination } from '../utils/resolveDestination.js'
+import { buildOrdFsDirOutputs } from './outputs.js'
+import type { OrdfsDirFile, OrdfsDirWriteMode } from './outputs.js'
 
-export { buildOrdfsDirManifest, MAX_ORDFS_DIRECTORY_DEPTH } from './manifest'
+export { buildOrdfsDirManifest, MAX_ORDFS_DIRECTORY_DEPTH } from './manifest.js'
 export type {
 	OrdfsDirManifest,
 	OrdfsSubdirManifest,
-} from './manifest'
-export { buildOrdFsDirOutputs } from './outputs'
+} from './manifest.js'
+export { buildDataScript, buildOrdFsDirOutputs } from './outputs.js'
 export type {
 	BuildOrdFsDirOutputsOptions,
 	BuildOrdFsDirOutputsResult,
@@ -56,7 +56,44 @@ export type {
 	OrdfsDirOutput,
 	OrdfsDirWriteMode,
 	OrdfsLocking,
-} from './outputs'
+} from './outputs.js'
+export {
+	DIR_CONTENT_TYPE,
+	DIR_VERSION,
+	JSON_MANIFEST_CONTENT_TYPE_LEGACY,
+	MAX_DIR_ENTRIES,
+	DirFormatError,
+	dirDefault,
+	dirDecode,
+	dirEncode,
+	dirEntryNameCompare,
+	dirName,
+	dirNameString,
+} from './dir.js'
+export type {
+	DirEntry,
+	DirManifest,
+	DirRef,
+	OutpointRef,
+	SameTxRef,
+} from './dir.js'
+export {
+	assertPlainRfc,
+	VcdiffError,
+	vcdiffDecode,
+	vcdiffEncode,
+	vcdiffReady,
+} from './vcdiff.js'
+export {
+	PATCH_CONTENT_TYPE,
+	PATCH_VERSION,
+	PatchFormatError,
+	patchApply,
+	patchDecode,
+	patchEncode,
+	patchFromContent,
+} from './patch.js'
+export type { PatchOutpoint, PatchRecord } from './patch.js'
 
 // ============================================================================
 // Types

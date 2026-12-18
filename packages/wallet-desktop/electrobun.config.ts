@@ -9,6 +9,7 @@ export default {
 		urlSchemes: ['1sat', 'bap'],
 	},
 	build: {
+		mainProcess: 'bun',
 		bun: {
 			entrypoint: 'src/bun/index.ts',
 			external: [

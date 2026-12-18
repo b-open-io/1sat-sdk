@@ -23,15 +23,15 @@ import type {
 	Royalty,
 } from '@1sat/types'
 import { P1SAT_PROTOCOL } from '@1sat/types'
-import { parseOutpoint } from '@1sat/utils'
+import { parseOutpoint } from '@1sat/types'
 import { P2PKH, PublicKey, Script, Utils } from '@bsv/sdk'
-import { prepareP1SatArgs } from '../apply'
-import { MAX_INSCRIPTION_BYTES, ORDINALS_BASKET } from '../constants'
-import { appendSigmaPlaceholder } from '../signing/sigma'
-import type { Action, ActionOptions, OneSatContext } from '../types'
-import { appendMapSuffix } from '../utils/appendMapSuffix'
-import { executeTrackedAction } from '../utils/createTrackedAction'
-import { buildOrdinalCustomInstructions } from '../utils/ordinalRemittance'
+import { prepareP1SatArgs } from '../apply/index.js'
+import { MAX_INSCRIPTION_BYTES, ORDINALS_BASKET } from '../constants.js'
+import { appendSigmaPlaceholder } from '../signing/sigma.js'
+import type { Action, ActionOptions, OneSatContext } from '../types.js'
+import { appendMapSuffix } from '../utils/appendMapSuffix.js'
+import { executeTrackedAction } from '../utils/createTrackedAction.js'
+import { buildOrdinalCustomInstructions } from '../utils/ordinalRemittance.js'
 
 // ============================================================================
 // Types
@@ -348,7 +348,7 @@ export const mintCollection: Action<MintCollectionInput, MintCollectionOutput> =
 					counterparty: 'self',
 					forSelf: true,
 				})
-				const address = PublicKey.fromString(publicKey).toAddress()
+				const address = PublicKey.fromString(publicKey).toAddress(ctx.chain)
 
 				const map = buildCollectionMap(input)
 				const lockingScript = buildInscriptionScript(
@@ -373,6 +373,7 @@ export const mintCollection: Action<MintCollectionInput, MintCollectionOutput> =
 					customInstructions: buildOrdinalCustomInstructions({
 						protocolID: P1SAT_PROTOCOL,
 						keyID,
+						counterparty: 'self',
 						tags,
 						name: displayName,
 					}),
@@ -506,11 +507,13 @@ export const mintCollectionItem: Action<
 			if (hasContent && !input.contentType) {
 				return { error: 'contentType-required-with-base64Content' }
 			}
-			if (
-				hasRef &&
-				!/^[0-9a-fA-F]{64}_\d+(:-?\d+)?$/.test(input.ref as string)
-			) {
-				return { error: `invalid-ref: ${input.ref}` }
+			if (hasRef) {
+				const match =
+					typeof input.ref === 'string' &&
+					/^[0-9a-fA-F]{64}_(0|[1-9]\d*)(?::-?\d+)?$/.exec(input.ref)
+				if (!match || Number(match[1]) > 0xffffffff) {
+					return { error: `invalid-ref: ${input.ref}` }
+				}
 			}
 
 			const content = hasRef
@@ -543,7 +546,7 @@ export const mintCollectionItem: Action<
 				counterparty: 'self',
 				forSelf: true,
 			})
-			const address = PublicKey.fromString(publicKey).toAddress()
+			const address = PublicKey.fromString(publicKey).toAddress(ctx.chain)
 
 			const map = buildCollectionItemMap({ ...input, collectionId })
 			const lockingScript = buildInscriptionScript(
@@ -570,6 +573,7 @@ export const mintCollectionItem: Action<
 				customInstructions: buildOrdinalCustomInstructions({
 					protocolID: P1SAT_PROTOCOL,
 					keyID,
+					counterparty: 'self',
 					tags,
 					name: displayName,
 				}),

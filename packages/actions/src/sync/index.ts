@@ -1,28 +1,39 @@
 /**
  * Address Sync Action
  *
- * Derives BRC-29 deposit addresses, fetches new outputs from the
+ * Derives P1SAT deposit addresses, fetches new outputs from the
  * 1sat-stack indexer (triggering lazy indexing), classifies them
  * with the indexer pipeline, and internalizes them into the wallet.
  */
 
-import { type AddressDerivation, P1SAT_PROTOCOL } from '@1sat/types'
+import {
+	type AddressDerivation,
+	LEGACY_ONESAT_PROTOCOL,
+	ONESAT_PROTOCOL,
+} from '@1sat/types'
 import type { SyncOutput, SyncProgress } from '@1sat/types'
-import { PublicKey } from '@bsv/sdk'
-import type { Action, OneSatContext } from '../types'
+import { PublicKey, type WalletProtocol } from '@bsv/sdk'
+import { DEFAULT_DEPOSIT_PREFIX } from '../addresses/index.js'
+import { sweepDeposit } from '../sweep/sweepDeposit.js'
+import type { Action, OneSatContext } from '../types.js'
 import {
 	type OutputDerivation,
 	internalizeBeef,
-} from '../utils/internalizeBeef'
-import { DEFAULT_DEPOSIT_PREFIX } from '../addresses'
-import { sweepDeposit } from '../sweep/sweepDeposit'
-import type { ProcessedTxStore } from './ProcessedTxStore'
-import { ProcessedTxStoreIdb } from './ProcessedTxStoreIdb'
-import { ProcessedTxStoreSqlite } from './ProcessedTxStoreSqlite'
-import { syncCosignDeliveries } from './syncCosignDeliveries'
-import { syncMessages } from './syncMessages'
+} from '../utils/internalizeBeef.js'
+import type { ProcessedTxStore } from './ProcessedTxStore.js'
+import { ProcessedTxStoreIdb } from './ProcessedTxStoreIdb.js'
+import { ProcessedTxStoreSqlite } from './ProcessedTxStoreSqlite.js'
+import { syncCosignDeliveries } from './syncCosignDeliveries.js'
+import { syncMessages } from './syncMessages.js'
 
 const REORG_SAFE_DEPTH = 6
+
+type SyncedDerivation = AddressDerivation & { protocolID: WalletProtocol }
+
+const SYNC_PROTOCOLS: WalletProtocol[] = [
+	ONESAT_PROTOCOL,
+	LEGACY_ONESAT_PROTOCOL,
+]
 
 // ============================================================================
 // Types
@@ -71,8 +82,19 @@ async function openStore(
 	const dir = dataDir || process.cwd()
 	const dbPath = `${dir}/sync-${identityKey.slice(0, 16)}.db`
 
-	// Dynamic import for SQLite — only available in Node/Bun
-	const { Database } = await import('bun:sqlite')
+	// Runtime built-in SQLite: bun:sqlite under Bun, node:sqlite under Node.
+	// Loaded via getBuiltinModule so bundlers never see the specifier.
+	const load = (
+		globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }
+	).process?.getBuiltinModule
+	if (typeof load !== 'function') {
+		throw new Error('SQLite sync store needs Bun ≥ 1.1 or Node ≥ 22.13')
+	}
+	const Database = (
+		'Bun' in globalThis
+			? (load('bun:sqlite') as { Database: unknown }).Database
+			: (load('node:sqlite') as { DatabaseSync: unknown }).DatabaseSync
+	) as Parameters<typeof ProcessedTxStoreSqlite.open>[1]
 	return ProcessedTxStoreSqlite.open(dbPath, Database)
 }
 
@@ -84,7 +106,7 @@ export const syncAddresses: Action<SyncAddressesInput, SyncAddressesResult> = {
 	meta: {
 		name: 'syncAddresses',
 		description:
-			'Sync external payments to BRC-29 deposit addresses into the wallet',
+			'Sync external payments to P1SAT deposit addresses into the wallet',
 		category: 'sync',
 		inputSchema: {
 			type: 'object',
@@ -125,26 +147,29 @@ export const syncAddresses: Action<SyncAddressesInput, SyncAddressesResult> = {
 			identityKey: true,
 		})
 
-		const derivations: AddressDerivation[] = []
+		const derivations: SyncedDerivation[] = []
 
-		for (let i = startIndex; i < startIndex + count; i++) {
-			const derivationSuffix = String(i)
-			const keyID = `${prefix} ${derivationSuffix}`
+		for (const protocolID of SYNC_PROTOCOLS) {
+			for (let i = startIndex; i < startIndex + count; i++) {
+				const derivationSuffix = String(i)
+				const keyID = `${prefix} ${derivationSuffix}`
 
-			const { publicKey } = await ctx.wallet.getPublicKey({
-				protocolID: P1SAT_PROTOCOL,
-				keyID,
-				forSelf: true,
-			})
+				const { publicKey } = await ctx.wallet.getPublicKey({
+					protocolID,
+					keyID,
+					forSelf: true,
+				})
 
-			derivations.push({
-				address: PublicKey.fromString(publicKey).toAddress(),
-				index: i,
-				derivationPrefix: prefix,
-				derivationSuffix,
-				senderIdentityKey: identityKey,
-				publicKey,
-			})
+				derivations.push({
+					address: PublicKey.fromString(publicKey).toAddress(ctx.chain),
+					index: i,
+					derivationPrefix: prefix,
+					derivationSuffix,
+					senderIdentityKey: identityKey,
+					publicKey,
+					protocolID,
+				})
+			}
 		}
 
 		const addresses = derivations.map((d) => d.address)
@@ -249,7 +274,7 @@ async function processTxid(
 	outputs: SyncOutput[],
 	ctx: OneSatContext,
 	services: import('@1sat/client').OneSatServices,
-	addressMap: Map<string, AddressDerivation>,
+	addressMap: Map<string, SyncedDerivation>,
 ): Promise<void> {
 	if (outputs.every((o) => !!o.spendTxid)) {
 		return
@@ -260,10 +285,6 @@ async function processTxid(
 		throw new Error(`Failed to load BEEF for ${txid}`)
 	}
 
-	// Build address → derivation map for the indexer-based owner matching.
-	// Addresses were derived under P1SAT_PROTOCOL with forSelf:true (see the
-	// deriveDepositAddresses loop above), so spending uses the same protocol
-	// + counterparty 'self'.
 	const addrDerivations = new Map<string, OutputDerivation>()
 	for (const [address, d] of addressMap) {
 		addrDerivations.set(address, {
@@ -271,7 +292,7 @@ async function processTxid(
 			derivationPrefix: d.derivationPrefix,
 			derivationSuffix: d.derivationSuffix,
 			senderIdentityKey: d.senderIdentityKey,
-			protocolID: P1SAT_PROTOCOL,
+			protocolID: d.protocolID,
 			counterparty: 'self',
 		})
 	}
@@ -286,17 +307,27 @@ async function processTxid(
 }
 
 export { syncMessages }
-export type { SyncMessagesInput, SyncMessagesResult } from './syncMessages'
+export type { SyncMessagesInput, SyncMessagesResult } from './syncMessages.js'
 
 export { syncCosignDeliveries }
 export type {
 	SyncCosignDeliveriesInput,
 	SyncCosignDeliveriesResult,
-} from './syncCosignDeliveries'
+} from './syncCosignDeliveries.js'
+
+export {
+	ADDRESS_SYNC_TASK_NAME,
+	DEFAULT_ADDRESS_SYNC_INTERVAL_MS,
+	buildAddressSyncTask,
+} from './addressSyncTask.js'
+export type {
+	AddressSyncMonitorTask,
+	AddressSyncTaskOptions,
+} from './addressSyncTask.js'
 
 /** All sync actions for registry */
 export const syncActions = [syncAddresses, syncMessages, syncCosignDeliveries]
 
-export type { ProcessedTxStore } from './ProcessedTxStore'
-export { ProcessedTxStoreIdb } from './ProcessedTxStoreIdb'
-export { ProcessedTxStoreSqlite } from './ProcessedTxStoreSqlite'
+export type { ProcessedTxStore } from './ProcessedTxStore.js'
+export { ProcessedTxStoreIdb } from './ProcessedTxStoreIdb.js'
+export { ProcessedTxStoreSqlite } from './ProcessedTxStoreSqlite.js'

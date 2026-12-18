@@ -3,11 +3,11 @@ import {
 	decryptFromCounterparty,
 	encryptForCounterparty,
 } from '../src/signing/counterpartyCrypto'
-import { createTestContext } from './setup'
+import { createLocalContext } from './localContext'
 
 describe('counterparty crypto', () => {
 	test('encrypt then decrypt roundtrip with self as counterparty', async () => {
-		const { ctx } = await createTestContext('primary')
+		const ctx = createLocalContext()
 		const plaintext = 'hello, world'
 		const plaintextBytes = Array.from(new TextEncoder().encode(plaintext))
 

@@ -2,6 +2,7 @@ import type { OneSatServices } from '@1sat/client'
 import {
 	DEFAULT_FEE_MODEL,
 	type TaskStateStore,
+	type WalletStorageStatus,
 	createWalletCore,
 } from '@1sat/wallet'
 import type { PrivateKey } from '@bsv/sdk'
@@ -44,6 +45,11 @@ export interface WebWalletConfig {
 	 * Set this to point a browser build at a non-production 1sat-stack.
 	 */
 	servicesBaseUrl?: string
+	/**
+	 * Skip the initial `monitor.runOnce()` after wallet create. Set when the
+	 * caller will `addTask` then drive `runOnce` itself (e.g. AddressSync).
+	 */
+	skipInitialMonitor?: boolean
 }
 
 export interface WebWalletResult {
@@ -55,6 +61,8 @@ export interface WebWalletResult {
 	remoteStorage?: StorageClient
 	setActiveStorage: (target: 'local' | string) => Promise<void>
 	addRemote: (url: string) => Promise<void>
+	/** Which store is active, whether it takes writes, and any move to follow. */
+	getStorageStatus: () => WalletStorageStatus
 }
 
 export async function createWebWallet(
@@ -79,7 +87,7 @@ export async function createWebWallet(
 	// One runOnce after create. Tasks self-throttle via per-task intervals
 	// (BackupSync default 5m). Local-active runs full defaults + BackupSync;
 	// remote-active is BackupSync-only (no chain-task duplication with server).
-	if (core.monitor) {
+	if (core.monitor && !config.skipInitialMonitor) {
 		core.monitor.runOnce().catch((err: unknown) => {
 			console.error('[wallet-core] initial monitor run failed:', err)
 		})
@@ -94,5 +102,6 @@ export async function createWebWallet(
 		remoteStorage: core.remoteClients[0],
 		setActiveStorage: core.setActiveStorage,
 		addRemote: core.addRemote,
+		getStorageStatus: core.getStorageStatus,
 	}
 }

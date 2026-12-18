@@ -8,7 +8,7 @@
  *   path   - Print config directory path
  */
 
-import type { GlobalFlags } from '../args'
+import type { GlobalFlags } from '../args.js'
 import {
 	getConfigDir,
 	getConfigFile,
@@ -16,15 +16,15 @@ import {
 	parseConfigValue,
 	setConfigPath,
 	unsetConfigPath,
-} from '../config'
-import { printCommandHelp } from '../help'
+} from '../config.js'
+import { printCommandHelp } from '../help.js'
 import {
 	fatal,
 	formatLabel,
 	formatSuccess,
 	formatValue,
 	output,
-} from '../output'
+} from '../output.js'
 
 export async function handleConfigCommand(
 	args: string[],
@@ -53,17 +53,46 @@ function configShow(opts: GlobalFlags): void {
 	const config = loadConfig()
 
 	if (opts.json) {
-		output(config, opts)
+		output(maskSecrets(config, ''), opts)
 		return
 	}
 
 	console.log()
-	printNested(config, '')
+	printNested(maskSecrets(config, ''), '')
 	console.log()
 	console.log(
 		`  ${formatLabel('config file:')}  ${formatValue(getConfigFile())}`,
 	)
 	console.log()
+}
+
+/**
+ * Config keys whose values are secrets: API keys, tokens and passwords.
+ * `config show` and `config set` print them masked.
+ */
+export function isSecretConfigKey(path: string): boolean {
+	const key = path.split('.').pop() ?? path
+	return /(apikey|token|secret|password|dburl|redisurl)$/i.test(key)
+}
+
+/** Copy of `value` with every secret leaf replaced by a mask. */
+export function maskSecrets(value: unknown, prefix: string): unknown {
+	if (value == null || typeof value !== 'object' || Array.isArray(value)) {
+		return value
+	}
+	const out: Record<string, unknown> = {}
+	for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+		const path = prefix ? `${prefix}.${k}` : k
+		if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
+			out[k] = maskSecrets(v, path)
+		} else {
+			out[k] =
+				isSecretConfigKey(path) && typeof v === 'string' && v !== ''
+					? '(set, hidden)'
+					: v
+		}
+	}
+	return out
 }
 
 function printNested(value: unknown, prefix: string): void {
@@ -99,8 +128,11 @@ function configSet(args: string[], opts: GlobalFlags): void {
 	validateKnownPath(key, parsed)
 
 	setConfigPath(key, parsed)
+	const shown = isSecretConfigKey(key) ? '(set, hidden)' : value
 	output(
-		opts.json ? { [key]: parsed } : formatSuccess(`Set ${key} = ${value}`),
+		opts.json
+			? { [key]: isSecretConfigKey(key) ? shown : parsed }
+			: formatSuccess(`Set ${key} = ${shown}`),
 		opts,
 	)
 }

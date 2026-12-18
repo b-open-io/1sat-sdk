@@ -3,6 +3,7 @@ export {
 	type ResolvedSpend,
 	type Spend,
 	PENDING_RESOLVED_SPENDS_KEY,
+	deliveryTargetsFromArgs,
 	labelsFromSpends,
 	mergeResolvedSpends,
 	spendToLabel,
@@ -14,7 +15,7 @@ export {
 	labelsFromSpendTargets,
 	spendTargetToLabel,
 	spendTargetsFromLabels,
-} from './spendTargets'
+} from './spendTargets.js'
 export {
 	buildPurchaseUnlockingScript,
 	buildSpendsForResolved,
@@ -22,10 +23,10 @@ export {
 	materializeSpends,
 	resolveSpendTargets,
 	unlockByScript,
-} from './unlockInput'
+} from './unlockInput.js'
 export {
 	type PipelineOptions,
 	embellishCreateActionArgs,
 	finishCreateAction,
 	runCreateActionPipeline,
-} from './runPipeline'
+} from './runPipeline.js'

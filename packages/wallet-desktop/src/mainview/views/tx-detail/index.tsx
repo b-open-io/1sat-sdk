@@ -353,7 +353,9 @@ export function TxDetailView({ onNavigate, params }: TxDetailViewProps) {
 	const [error, setError] = useState<string | null>(null)
 	const [hexExpanded, setHexExpanded] = useState(false)
 	const [copiedItem, setCopiedItem] = useState<'txid' | 'hex' | null>(null)
-	const copyTimeoutRef = useRef<ReturnType<typeof setTimeout>>()
+	const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+		undefined,
+	)
 
 	useEffect(() => () => clearTimeout(copyTimeoutRef.current), [])
 

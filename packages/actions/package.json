@@ -1,6 +1,6 @@
 {
   "name": "@1sat/actions",
-  "version": "0.0.203",
+  "version": "0.2.2",
   "description": "Action definitions for the 1Sat SDK",
   "type": "module",
   "main": "./dist/index.js",
@@ -9,6 +9,30 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./context": {
+      "types": "./dist/types.d.ts",
+      "import": "./dist/types.js"
+    },
+    "./addresses": {
+      "types": "./dist/addresses/index.d.ts",
+      "import": "./dist/addresses/index.js"
+    },
+    "./identity": {
+      "types": "./dist/identity/index.d.ts",
+      "import": "./dist/identity/index.js"
+    },
+    "./inscriptions": {
+      "types": "./dist/inscriptions/index.d.ts",
+      "import": "./dist/inscriptions/index.js"
+    },
+    "./metanet": {
+      "types": "./dist/metanet/index.d.ts",
+      "import": "./dist/metanet/index.js"
+    },
+    "./signing": {
+      "types": "./dist/signing/index.d.ts",
+      "import": "./dist/signing/index.js"
     }
   },
   "files": [
@@ -18,7 +42,8 @@
     "build": "tsc",
     "dev": "tsc --watch",
     "clean": "rm -rf dist",
-    "test": "bun test"
+    "test": "bun test",
+    "test:e2e": "bun test ./test/e2e/actions.e2e.ts"
   },
   "keywords": [
     "1sat",
@@ -30,18 +55,22 @@
   "license": "MIT",
   "dependencies": {
     "@1sat/client": "workspace:*",
+    "@1sat/templates": "workspace:*",
     "@1sat/types": "workspace:*",
     "@1sat/utils": "workspace:*",
     "@1sat/wallet": "workspace:*",
-    "@1sat/templates": "workspace:*",
-    "@bsv/message-box-client": "^2.2.1"
+    "@bsv/color-permission-module": "npm:@bopen-io/color-permission-module@0.2.3",
+    "@bsv/message-box-client": "^2.8.0",
+    "@ipld/dag-cbor": "^11.0.0",
+    "xdelta3-wasm": "^1.0.0"
   },
   "peerDependencies": {
-    "@bsv/sdk": "^2.1.9"
+    "@bsv/sdk": "^4.2.1"
   },
   "devDependencies": {
-    "@bsv/sdk": "^2.1.9",
-    "typescript": "^5.9.3",
-    "@1sat/wallet-remote": "workspace:*"
+    "@1sat/wallet-remote": "workspace:*",
+    "@bsv/sdk": "^4.2.1",
+    "typescript": "^7.0.2",
+    "@types/node": "^26.6.11"
   }
 }

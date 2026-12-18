@@ -63,11 +63,9 @@ describe('buildOrdFsDirOutputs', () => {
 		const without = await buildOrdFsDirOutputs([file], {
 			locking: { address: addr },
 		})
-		// The MAP suffix lengthens the root manifest's locking script.
-		expect(
-			withMap.outputs[withMap.manifestVout].lockingScriptHex.length,
-		).toBeGreaterThan(
-			without.outputs[without.manifestVout].lockingScriptHex.length,
+		expect(withMap.outputs[withMap.manifestVout].lockingScriptHex).toBe(
+			without.outputs[without.manifestVout].lockingScriptHex +
+				MAP.set({ app: 'x', type: 'y' }).toHex(),
 		)
 	})
 

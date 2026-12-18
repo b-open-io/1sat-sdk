@@ -1,11 +1,16 @@
 import { OneSatServices } from '@1sat/client'
-import { KeyDeriver, type PrivateKey, type WalletInterface } from '@bsv/sdk'
-import { parsePrivateKey } from './parsePrivateKey'
+import {
+	KeyDeriver,
+	MerklePath,
+	PrivateKey,
+	type WalletInterface,
+} from '@bsv/sdk'
+import { parsePrivateKey } from './parsePrivateKey.js'
 import {
 	type StoragePaymentHook,
 	installStorageClientPaymentAutoRetry,
 	installStoragePaymentAutoRetry,
-} from './storagePaymentAutoRetry'
+} from './storagePaymentAutoRetry.js'
 
 /**
  * Minimal structural view of a `WalletStorageProvider`. Kept structural so
@@ -19,6 +24,13 @@ export interface WalletStorageProviderLike {
 }
 
 export type Chain = 'main' | 'test'
+
+/** The `@bsv/sdk` classes `createWalletCore` builds toolbox inputs from. */
+export interface WalletCoreSdk {
+	KeyDeriver: typeof KeyDeriver
+	MerklePath: typeof MerklePath
+	PrivateKey: typeof PrivateKey
+}
 
 export const DEFAULT_FEE_MODEL = { model: 'sat/kb' as const, value: 100 }
 export const DEFAULT_CONNECTION_TIMEOUT = 5000
@@ -125,7 +137,29 @@ export interface WalletCoreResult {
 	 * rather than go through the single-tenant WalletStorageManager.
 	 */
 	getActiveStorage: () => WalletStorageProviderLike
+	/** Which store is active, whether it takes writes, and any move to follow. */
+	getStorageStatus: () => WalletStorageStatus
 	feeModel: { model: 'sat/kb'; value: number }
+}
+
+export interface WalletStorageStatus {
+	/** URL of the active remote, or undefined when local storage is active. */
+	activeRemoteUrl: string | undefined
+	/** storageIdentityKey of the active store; undefined while stores re-settle. */
+	activeStorageKey: string | undefined
+	/**
+	 * False when wallet-toolbox refuses writes: the active store's user row
+	 * names another store. Reads still work.
+	 */
+	writable: boolean
+	/**
+	 * Set when the wallet was moved, on another device, to a store this
+	 * wallet has no address for. Add that store with `addRemote` to follow.
+	 * Until then reads come from whichever registered store wallet-toolbox
+	 * picked (often the local backup), which may be stale, so a UI should
+	 * say so rather than show balances as current.
+	 */
+	movedTo: string | undefined
 }
 
 export async function createWalletCore(
@@ -144,15 +178,24 @@ export async function createWalletCore(
 		 * the server runs its own monitor) should omit this.
 		 */
 		Monitor?: any
+		/**
+		 * The `@bsv/sdk` module this toolbox loads. Objects the factory hands
+		 * the toolbox (key deriver, root key, services' Merkle paths) are built
+		 * from it so they share the toolbox's class identity. Defaults to the
+		 * SDK's ESM build, which `@bsv/wallet-toolbox-client` uses; the
+		 * CommonJS `@bsv/wallet-toolbox` needs the SDK's CommonJS build.
+		 */
+		sdk?: WalletCoreSdk
 	},
 ): Promise<WalletCoreResult> {
 	const { chain } = config
 	const feeModel = config.feeModel ?? DEFAULT_FEE_MODEL
 	const timeout = config.connectionTimeout ?? DEFAULT_CONNECTION_TIMEOUT
 
-	const privateKey = parsePrivateKey(config.privateKey)
+	const sdk = toolbox.sdk ?? { KeyDeriver, MerklePath, PrivateKey }
+	const privateKey = parsePrivateKey(config.privateKey, sdk.PrivateKey)
 	const identityPubKey = privateKey.toPublicKey().toString()
-	const keyDeriver = new KeyDeriver(privateKey)
+	const keyDeriver = new sdk.KeyDeriver(privateKey)
 
 	// 1. Create services
 	const fallbackServices = new toolbox.Services(chain)
@@ -160,6 +203,7 @@ export async function createWalletCore(
 		chain,
 		config.servicesBaseUrl,
 		fallbackServices,
+		sdk,
 	)
 
 	// 2. Create storage manager — empty initially
@@ -180,6 +224,7 @@ export async function createWalletCore(
 		const client = new toolbox.StorageClient(
 			wallet as unknown as WalletInterface,
 			url,
+			{ binaryRequests: true },
 		)
 		installStorageClientPaymentAutoRetry({
 			client,
@@ -243,6 +288,79 @@ export async function createWalletCore(
 		}
 	}
 
+	// Set when the configured active remote's user row names a store this
+	// wallet has no address for: the wallet was moved to another storage
+	// from another device. The wallet stays open read-only (wallet-toolbox
+	// refuses writes) until that store is added with `addRemote`.
+	let movedTo: string | undefined
+
+	/**
+	 * Settle the active store. A store's user row (`activeStorage`) is the
+	 * one source of truth for which store this wallet writes to, so a move
+	 * made on another device is followed, never undone:
+	 *
+	 * - The row names another registered remote: that remote becomes active.
+	 * - The row names a store not registered here: nothing is flipped and
+	 *   `movedTo` records the key. Reclaiming the configured store here
+	 *   would leave two enabled actives (the configured one and the one the
+	 *   other device moved to) and the wallet's stores would diverge.
+	 * - Otherwise (rows agree, the row names this browser's local store, or
+	 *   names none): `setActive(intendedActiveKey)` as before, which merges a
+	 *   divergent local store into the configured active and is a no-op when
+	 *   rows already agree.
+	 */
+	const settleActive = async (): Promise<void> => {
+		const localKey = localStorage
+			? (await localStorage.makeAvailable()).storageIdentityKey
+			: undefined
+		const keyOf = (c: InstanceType<typeof toolbox.StorageClient>) =>
+			c.getSettings()?.storageIdentityKey as string | undefined
+		// Walk the rows from the remote this wallet means to write to (from
+		// config at boot, or the one a later `setActiveStorage` chose) until
+		// a store names itself. Following only one hop could re-enable a
+		// store that was itself moved on again from another device.
+		let follow = intendedActiveKey
+		let moved: string | undefined
+		const visited = new Set<string>()
+		for (;;) {
+			const client = remoteClients.find((c) => keyOf(c) === follow)
+			if (!client) break
+			visited.add(follow)
+			const { user } = await client.findOrInsertUser(identityPubKey)
+			const named: string | undefined = user?.activeStorage ?? undefined
+			if (!named || named === follow || named === localKey) break
+			if (!remoteClients.some((c) => keyOf(c) === named)) {
+				moved = named
+				break
+			}
+			// A cycle (a switch that stopped halfway: A names B, B names A)
+			// settles on the store the first row names, which setActive below
+			// completes.
+			if (visited.has(named)) break
+			follow = named
+		}
+		if (moved) {
+			movedTo = moved
+			console.warn(
+				`[wallet-core] wallet storage moved to ${moved}, which this wallet has no address for; open read-only until it is added`,
+			)
+			return
+		}
+		if (follow !== intendedActiveKey) {
+			const target = remoteClients.find((c) => keyOf(c) === follow)
+			console.log(
+				`[wallet-core] following wallet storage move to ${target?.endpointUrl ?? follow}`,
+			)
+		}
+		if (storage.getActiveStore() !== follow || !storage.isActiveEnabled) {
+			await storage.setActive(follow)
+		}
+		// Only once the follow took: a failed one keeps the earlier intent and
+		// move hint, so a later retry still knows where the wallet went.
+		intendedActiveKey = follow
+		movedTo = undefined
+	}
+
 	// Register every store, name the intended active from config, then
 	// settle. Local registers as it is — its user row is the record of what
 	// this wallet last believed, and when it carries data the remote never
@@ -267,17 +385,10 @@ export async function createWalletCore(
 		}
 	}
 
-	// When any store's user row disagrees with config, `setActive` merges
-	// the divergent store into the chosen active and propagates the settled
-	// state. When rows already agree, `setActive` is a no-op. Backup refresh
-	// is not done at boot — it races first reads (balance) under runAsSync.
-	// Callers drive BackupSync via monitor.runOnce() after the wallet is up.
-	if (
-		storage.getActiveStore() !== intendedActiveKey ||
-		!storage.isActiveEnabled
-	) {
-		await storage.setActive(intendedActiveKey)
-	}
+	// Backup refresh is not done at boot — it races first reads (balance)
+	// under runAsSync. Callers drive BackupSync via monitor.runOnce() after
+	// the wallet is up.
+	await settleActive()
 
 	// Install 507 auto-retry on billable methods. Only meaningful when an
 	// active remote is (or may later become) in play; the hook bails early
@@ -320,6 +431,7 @@ export async function createWalletCore(
 			abandonedMsecs: 300000,
 			unprovenAttemptsLimitTest: 10,
 			unprovenAttemptsLimitMain: 144,
+			maxRebroadcastAttempts: 0,
 		})
 		if (!config.activeRemote) {
 			monitor.addDefaultTasks()
@@ -433,6 +545,74 @@ export async function createWalletCore(
 	}
 
 	// 6. Remote management operations
+	/**
+	 * Moves the wallet to `key`. wallet-toolbox names the new store in the
+	 * current active's user row before it copies data there, so a copy that
+	 * fails would leave the wallet pointing at a store that never got its
+	 * data. On failure the previous active is named again and the original
+	 * error is thrown.
+	 */
+	const moveActiveTo = async (key: string): Promise<void> => {
+		const previous = storage.getActiveStore()
+		try {
+			await storage.setActive(key)
+		} catch (e) {
+			if (previous !== key) {
+				try {
+					await storage.setActive(previous)
+				} catch (rollback) {
+					console.error(
+						`[wallet-core] storage switch to ${key} failed; making ${previous} active again did not finish`,
+						rollback,
+					)
+					// A failed switch leaves wallet-toolbox with no store loaded.
+					// The undo names `previous` in the rows before it copies, so
+					// reloading them normally puts the wallet back on `previous`.
+					// Check that it did: when it didn't, the caller must not take
+					// the wallet for unchanged.
+					const reloaded = await storage.makeAvailable().then(
+						() => true,
+						(reload: unknown) => {
+							console.error(
+								'[wallet-core] reloading storage after the failed switch did not finish',
+								reload,
+							)
+							return false
+						},
+					)
+					if (
+						!reloaded ||
+						storage.getActiveStore() !== previous ||
+						!storage.isActiveEnabled
+					) {
+						throw new Error(
+							`Storage switch to ${key} failed, and the wallet could not be put back on ${previous}. Check its storage before retrying.`,
+							{ cause: e },
+						)
+					}
+				}
+			}
+			throw e
+		}
+		intendedActiveKey = key
+		movedTo = undefined
+	}
+
+	/**
+	 * A switch starts from the rows as they are now, not as they were at
+	 * boot: another device may have moved the wallet since. When it moved
+	 * to a store this wallet has no address for, switching would leave two
+	 * enabled actives, so it is refused until that store is added.
+	 */
+	const settleBeforeSwitch = async (): Promise<void> => {
+		await settleActive()
+		if (movedTo) {
+			throw new Error(
+				`This wallet was moved to storage ${movedTo} on another device. Add that storage with addRemote before switching.`,
+			)
+		}
+	}
+
 	const setActiveStorage = async (target: 'local' | string): Promise<void> => {
 		if (target === 'local') {
 			if (!localStorage) {
@@ -441,34 +621,39 @@ export async function createWalletCore(
 				)
 			}
 			const localKey = (await localStorage.makeAvailable()).storageIdentityKey
-			await storage.setActive(localKey)
-			intendedActiveKey = localKey
+			await settleBeforeSwitch()
+			await moveActiveTo(localKey)
 			return
 		}
 
-		const existing = remoteClients.find((c) => c.endpointUrl === target)
-		if (existing) {
-			const settings = existing.getSettings()
-			if (settings?.storageIdentityKey) {
-				await storage.setActive(settings.storageIdentityKey)
-				intendedActiveKey = settings.storageIdentityKey
-			}
-			return
+		const client =
+			remoteClients.find((c) => c.endpointUrl === target) ??
+			(await connectRemote(target))
+		const key = client.getSettings()?.storageIdentityKey
+		if (!key) {
+			throw new Error(`Remote storage ${target} reported no storage identity`)
 		}
-
-		const client = await connectRemote(target)
-		const settings = client.getSettings()
-		if (settings?.storageIdentityKey) {
-			await storage.setActive(settings.storageIdentityKey)
-			intendedActiveKey = settings.storageIdentityKey
-		}
+		await settleBeforeSwitch()
+		// Copies the current active's data into the new store, then moves
+		// every store's user row to it. Other devices follow the row.
+		await moveActiveTo(key)
 	}
 
 	const addRemote = async (url: string): Promise<void> => {
-		const existing = remoteClients.find((c) => c.endpointUrl === url)
-		if (existing) return
-		await connectRemote(url)
-		await storage.setActive(intendedActiveKey)
+		// Already registered (an earlier add connected, then settling
+		// failed): settle again rather than return, so a retry still follows.
+		const known = remoteClients.find((c) => c.endpointUrl === url)
+		if (!known) await connectRemote(url)
+		const movedBefore = movedTo
+		// Re-settle: the added store may be the one another device moved
+		// this wallet to, which is then followed rather than overwritten.
+		await settleActive()
+		// Added to follow a move but not on its path: the wrong store.
+		if (!known && movedBefore && movedTo === movedBefore) {
+			throw new Error(
+				`Storage ${url} is not the one this wallet moved to (${movedBefore})`,
+			)
+		}
 	}
 
 	// 7. Destroy
@@ -495,6 +680,21 @@ export async function createWalletCore(
 		setActiveStorage,
 		addRemote,
 		getActiveStorage: () => storage.getActive(),
+		getStorageStatus: () => {
+			let activeStorageKey: string | undefined
+			try {
+				activeStorageKey = storage.getActiveStore()
+			} catch {
+				// Stores are re-settling (addRemote / setActiveStorage running).
+			}
+			return {
+				activeRemoteUrl: getActiveRemoteUrl(),
+				activeStorageKey,
+				writable:
+					activeStorageKey !== undefined && storage.isActiveEnabled === true,
+				movedTo,
+			}
+		},
 		feeModel,
 	}
 }

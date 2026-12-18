@@ -18,7 +18,7 @@ export interface EnrichedOrdinal extends IndexedOutput {
 }
 
 export interface ScannedAssets
-	extends Omit<ScanResult, 'ordinals' | 'opnsNames'> {
+	extends Omit<ScanResult, 'ordinals' | 'opnsNames' | 'listings'> {
 	ordinals: EnrichedOrdinal[]
 	opnsNames: EnrichedOrdinal[]
 	bsv21Tokens: TokenBalance[]
@@ -96,6 +96,7 @@ function toScannedAssets(result: ScanResult): ScannedAssets {
 		bsv20Tokens: result.bsv20Tokens,
 		locked: result.locked,
 		run: result.run,
+		twetch: result.twetch,
 		totalFundingSats: result.totalFundingSats,
 		totalBsv: result.totalFundingSats,
 	}

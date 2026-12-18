@@ -11,17 +11,16 @@ import {
 	TAG_DOCS,
 	accountPaths,
 	authPaths,
-	hostingPaths,
+	exchangeRatePaths,
 	messageboxPaths,
 	paymailPaths,
-	storagePaths,
-} from './fragments'
+	registrationPaths,
+} from './fragments.js'
 
 export interface OpenApiSurfaces {
-	storage?: boolean
 	accounts?: boolean
-	/** Getter so a live config toggle is reflected without restart. */
-	hosting?: () => boolean
+	/** Account registry (username + profile) mounted. */
+	registration?: boolean
 	paymail?: boolean
 	messagebox?: boolean
 }
@@ -35,19 +34,14 @@ export interface OpenApiOptions {
 }
 
 export function buildOpenApiSpec(options: OpenApiOptions): object {
-	const paths: PathsFragment = { ...authPaths() }
+	const paths: PathsFragment = { ...authPaths(), ...exchangeRatePaths() }
 	const tags = new Set(['auth'])
-	if (options.surfaces.storage) {
-		Object.assign(paths, storagePaths())
-		tags.add('storage')
-	}
-	if (options.surfaces.accounts) {
+	if (options.surfaces.accounts || options.surfaces.registration) {
 		Object.assign(paths, accountPaths())
 		tags.add('account')
 	}
-	if (options.surfaces.hosting?.()) {
-		Object.assign(paths, hostingPaths())
-		tags.add('hosting')
+	if (options.surfaces.registration) {
+		Object.assign(paths, registrationPaths())
 	}
 	if (options.surfaces.paymail) {
 		Object.assign(paths, paymailPaths())
@@ -65,7 +59,7 @@ export function buildOpenApiSpec(options: OpenApiOptions): object {
 			version: options.version ?? '1.0.0',
 			description:
 				options.description ??
-				'BRC-100 wallet storage host. Authenticated surfaces use BRC-103/104 mutual auth (one handshake at POST /.well-known/auth covers all of them); paid surfaces use the BRC-41 402 payment flow.',
+				'1sat wallet host. Authenticated surfaces use BRC-103/104 mutual auth (one handshake at POST /.well-known/auth covers all of them); paid surfaces use the BRC-41 402 payment flow.',
 		},
 		'x-server-identity-key': options.serverIdentityKey,
 		tags: TAG_DOCS.filter((t) => tags.has(t.name)),

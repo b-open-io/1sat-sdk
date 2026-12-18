@@ -1,10 +1,11 @@
 /**
- * Unified host server: wallet storage RPC + hosting + paymail + messagebox
- * in one process with one host identity.
+ * Unified host server: accounts + paymail + messagebox in one process with
+ * one host identity. Wallet storage RPC is a separate process
+ * (`createStorageServer`).
  *
  * Auth zoning:
- * - public: paymail bsvalias, GET /hosting/price
- * - BRC-100: storage RPC, /account/*, /hosting/status|subscribe, messagebox
+ * - public: paymail bsvalias, OpenAPI docs
+ * - BRC-100: /account/*, messagebox
  */
 
 import type { Server } from 'node:http'
@@ -19,29 +20,26 @@ import {
 import type { WalletInterface } from '@bsv/sdk'
 import { createLogger } from 'evlog'
 import { evlog } from 'evlog/express'
-import express, { type Express, Router } from 'express'
-import {
-	type AccountsMiddlewareDeps,
-	accountsCapacityGate,
-	mountPaymentRoute,
-} from './accounts'
+import express, {
+	type Express,
+	type NextFunction,
+	type Request,
+	type Response,
+	Router,
+} from 'express'
 import {
 	type WalletServerAccounts,
-	type WalletServerConfig,
-	corsMiddleware,
-	dispatchHandler,
-	mountStatusRoute,
-} from './createWalletServer'
-import { mountTerminalErrorHandler } from './errorHandler'
-import {
-	type HostingConfigProvider,
-	mountHostingRoutes,
-} from './hosting/routes'
-import { mountOpenApiRoutes } from './openapi'
-import { checkHostingEntitlement } from './paymail/entitlement'
-import { mountPaymailRoutes } from './paymail/routes'
-import type { PaymailDeps } from './paymail/types'
-import { buildAuthMiddleware } from './sessions/redisSessionManager'
+	mountPaymentRoute,
+	mountRegistrationRoutes,
+} from './accounts/index.js'
+import { mountStatusRoute } from './accounts/statusRoute.js'
+import type { AccountStore } from './accounts/store.js'
+import { mountTerminalErrorHandler } from './errorHandler.js'
+import { mountOpenApiRoutes } from './openapi/index.js'
+import { mountPaymailRoutes } from './paymail/routes.js'
+import type { PaymailDeps } from './paymail/types.js'
+import { buildAuthMiddleware } from './sessions/redisSessionManager.js'
+import type { WalletStorageProvider } from './types.js'
 
 export interface HostServerMessageboxConfig {
 	/** Knex instance for message tables */
@@ -52,11 +50,20 @@ export interface HostServerMessageboxConfig {
 
 export interface HostServerConfig {
 	wallet: WalletInterface
-	storage: WalletServerConfig['storage']
+	/** Wallet storage the account routes meter usage against. */
+	storage: WalletStorageProvider
 	serverIdentityKey: string
 	listen: { port: number; host?: string }
 	accounts?: WalletServerAccounts
-	hosting?: { getConfig: HostingConfigProvider }
+	/**
+	 * Host account registry. Enables POST /account/register and
+	 * PUT /account/profile, reports the account on GET /account/status, and
+	 * gates messagebox delivery on the recipient holding an account. Pass the
+	 * same store as `paymail.accountStore` so paymail resolution is gated the
+	 * same way.
+	 */
+	accountStore?: AccountStore
+	handleCertStore?: import('./accounts/certs.js').HandleCertStore
 	paymail?: PaymailDeps
 	messagebox?: HostServerMessageboxConfig
 	/**
@@ -65,6 +72,12 @@ export interface HostServerConfig {
 	 */
 	sessionStore?: { redisUrl: string; ttlSeconds?: number }
 	bodyLimit?: string
+	/** Last BSV/USD quote. Unset = GET /exchange-rate 404s. */
+	getExchangeRate?: () => {
+		bsvUsd: number
+		timestamp: number
+		source: string
+	} | null
 }
 
 export interface HostServerHandle {
@@ -83,93 +96,95 @@ export async function createHostServer(
 	app.use(corsMiddleware)
 
 	const { wallet } = config
-	// One authMiddleware instance for every authed surface (storage, account,
-	// hosting, messagebox), so a single /.well-known/auth handshake authenticates
-	// a client everywhere. With a session store, sessions are mirrored to
-	// Redis and hydrated on demand so any instance can validate any session.
+	// One authMiddleware instance for every authed surface (account,
+	// messagebox), so a single /.well-known/auth handshake authenticates a
+	// client everywhere. With a session store, sessions live in Redis, so any
+	// instance — including a storage server sharing the store — can validate
+	// any session.
 	const authMiddleware = buildAuthMiddleware(wallet, config.sessionStore)
 
+	// One spelling of the user domain everywhere (certs are stored lowercase).
+	const userDomain =
+		config.paymail?.userDomain?.trim().toLowerCase().replace(/\.$/, '') ||
+		undefined
+	const paymailCfg = config.paymail && {
+		...config.paymail,
+		userDomain,
+	}
+
 	// --- public surface -------------------------------------------------------
-	if (config.paymail) {
-		await mountPaymailRoutes(app, config.paymail)
+	if (paymailCfg) {
+		await mountPaymailRoutes(app, paymailCfg)
 	}
-	if (config.hosting) {
-		app.get('/hosting/price', (_req, res) => {
-			const cfg = config.hosting!.getConfig()
-			if (!cfg.enabled)
-				return res.status(404).json({ error: 'hosting disabled' })
-			return res.json({
-				priceSats: cfg.priceSats,
-				...(cfg.priceUsd !== undefined && { priceUsd: cfg.priceUsd }),
-				periodSeconds: cfg.periodSeconds,
-			})
-		})
-	}
+	app.get('/exchange-rate', (_req, res) => {
+		const quote = config.getExchangeRate?.() ?? null
+		if (!quote) {
+			return res.status(404).json({ error: 'no exchange rate' })
+		}
+		res.json(quote)
+	})
 	mountOpenApiRoutes(app, {
 		serverIdentityKey: config.serverIdentityKey,
 		surfaces: {
-			storage: true,
 			accounts: config.accounts != null,
-			hosting: config.hosting
-				? () => config.hosting!.getConfig().enabled
-				: undefined,
+			registration: config.accountStore != null,
 			paymail: config.paymail != null,
 			messagebox: config.messagebox != null,
 		},
 	})
 
 	// --- auth surface ----------------------------------------------------------
-	const accountsDeps: AccountsMiddlewareDeps | undefined = config.accounts
-		? {
-				getConfig: config.accounts.getConfig,
-				walletStorage: config.storage,
-				wallet,
-				serverIdentityKey: config.serverIdentityKey,
-				currentBlock: config.accounts.currentBlock,
-			}
-		: undefined
-
-	// Wallet storage JSON-RPC: auth + optional capacity gate + dispatch
-	const postHandlers: Array<(req: never, res: never, next: never) => unknown> =
-		[]
-	if (accountsDeps) {
-		postHandlers.push(accountsCapacityGate(accountsDeps) as never)
-	}
-	postHandlers.push(
-		dispatchHandler(config as unknown as WalletServerConfig) as never,
-	)
-	app.post('/', authMiddleware as never, ...(postHandlers as never[]))
-
 	// BRC-104 handshake endpoint. The middleware keys on
 	// `req.path === '/.well-known/auth'`, so mount it route-level — an
 	// `app.use('/.well-known/auth', …)` would strip the path and break the
-	// check. Same authMiddleware instance as POST / → shared peer session.
+	// check.
 	app.post('/.well-known/auth', authMiddleware)
+
+	// Handle certs on the user domain: issued at registration, and backfilled
+	// on status for accounts registered before the host could issue them.
+	const handleCerts =
+		paymailCfg?.hostPrivateKey && config.handleCertStore
+			? {
+					store: config.handleCertStore,
+					hostPrivateKey: paymailCfg.hostPrivateKey,
+					userDomain: paymailCfg.userDomain,
+					stackUrl: paymailCfg.stackUrl,
+				}
+			: undefined
+	if (config.accountStore && handleCerts && !handleCerts.userDomain) {
+		console.error(
+			'[host] handle certificates are on but no paymail user domain is set: handle registration is refused until server.paymail.userDomain is configured',
+		)
+	}
 
 	// Account routes need auth; scope it to /account/*
 	app.use('/account', authMiddleware)
-	mountStatusRoute(
-		app,
-		'/',
-		config as unknown as WalletServerConfig,
-		config.serverIdentityKey,
+	mountStatusRoute(app, {
+		storage: config.storage,
+		serverIdentityKey: config.serverIdentityKey,
 		wallet,
-	)
-	if (accountsDeps) {
+		accounts: config.accounts,
+		accountStore: config.accountStore,
+		handleCertStore: config.handleCertStore,
+		...(handleCerts && { handleCerts }),
+	})
+	if (config.accounts) {
 		mountPaymentRoute(app, '/', {
-			getConfig: accountsDeps.getConfig,
-			wallet: accountsDeps.wallet,
-			walletStorage: accountsDeps.walletStorage as never,
-			serverIdentityKey: accountsDeps.serverIdentityKey,
-			currentBlock: accountsDeps.currentBlock,
+			getConfig: config.accounts.getConfig,
+			wallet,
+			walletStorage: config.storage as never,
+			serverIdentityKey: config.serverIdentityKey,
+			currentBlock: config.accounts.currentBlock,
+			accountStore: config.accountStore,
+			handleCertStore: config.handleCertStore,
+			...(handleCerts && { handleCerts }),
 		})
 	}
 
-	if (config.hosting) {
-		mountHostingRoutes(app, '/', {
-			wallet,
-			getConfig: config.hosting.getConfig,
-			authMiddleware,
+	if (config.accountStore) {
+		mountRegistrationRoutes(app, '/', {
+			store: config.accountStore,
+			...(handleCerts && { certs: handleCerts }),
 		})
 	}
 
@@ -184,10 +199,11 @@ export async function createHostServer(
 		const mbRouter = Router()
 		registerMessageBoxPreAuthRoutes(mbRouter)
 
-		// Host pack gate: when hosting is enabled, recipients must hold an active
-		// receipt before this server stores messages for them. Runs before auth —
-		// it only inspects the request body.
-		if (config.hosting?.getConfig().enabled) {
+		// Account gate: recipients must hold an account on this host before it
+		// stores messages for them. Runs before auth — it only inspects the
+		// request body.
+		const accountStore = config.accountStore
+		if (accountStore) {
 			mbRouter.post('/sendMessage', async (req, res, next) => {
 				try {
 					const message = (req.body as { message?: Record<string, unknown> })
@@ -196,13 +212,12 @@ export async function createHostServer(
 					const recipients = Array.isArray(raw) ? raw : raw != null ? [raw] : []
 					for (const recipient of recipients) {
 						if (typeof recipient !== 'string') continue
-						const ent = await checkHostingEntitlement(wallet, recipient)
-						if (!ent.active) {
+						const account = await accountStore.getByIdentity(recipient)
+						if (!account) {
 							return res.status(403).json({
 								status: 'error',
-								code: 'ERR_HOSTING_REQUIRED',
-								description:
-									'Recipient does not have an active hosting subscription',
+								code: 'ERR_ACCOUNT_REQUIRED',
+								description: 'Recipient has no account on this host',
 							})
 						}
 					}
@@ -213,9 +228,9 @@ export async function createHostServer(
 			})
 		}
 
-		// Host owns auth: the same authMiddleware as the wallet-storage RPC, so a
-		// client authenticated at /.well-known/auth is recognized here without a
-		// second handshake.
+		// Host owns auth: the same authMiddleware as /.well-known/auth, so a
+		// client authenticated there is recognized here without a second
+		// handshake.
 		mbRouter.use(authMiddleware)
 		registerMessageBoxPostAuthRoutes(mbRouter, ctx)
 		// Canonical mount. The root mount is a deprecated alias kept for
@@ -282,7 +297,7 @@ function listenWithLog(
 				host: config.listen.host ?? '0.0.0.0',
 				port,
 				paymail: config.paymail != null,
-				hosting: config.hosting != null,
+				registration: config.accountStore != null,
 				messagebox: config.messagebox != null,
 				websockets,
 			})
@@ -290,4 +305,16 @@ function listenWithLog(
 			resolve(port)
 		})
 	})
+}
+
+function corsMiddleware(req: Request, res: Response, next: NextFunction): void {
+	res.header('Access-Control-Allow-Origin', '*')
+	res.header('Access-Control-Allow-Headers', '*')
+	res.header('Access-Control-Allow-Methods', '*')
+	res.header('Access-Control-Expose-Headers', '*')
+	if (req.method === 'OPTIONS') {
+		res.sendStatus(200)
+		return
+	}
+	next()
 }

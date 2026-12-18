@@ -6,7 +6,7 @@ import {
 	type WalletCounterparty,
 	type WalletProtocol,
 } from '@bsv/sdk'
-import type { OneSatContext } from '../types'
+import type { OneSatContext } from '../types.js'
 
 /**
  * Result of resolving a {@link Destination} into a concrete output spec.
@@ -121,7 +121,7 @@ export async function resolveDestination(
 		counterparty: isSelf ? 'self' : counterparty,
 		forSelf: isSelf,
 	})
-	const address = PublicKey.fromString(publicKey).toAddress()
+	const address = PublicKey.fromString(publicKey).toAddress(ctx.chain)
 
 	const extra = destination?.customInstructions ?? {}
 	return {

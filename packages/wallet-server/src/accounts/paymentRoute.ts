@@ -1,5 +1,5 @@
 /**
- * Out-of-band payment delivery for the backup sync case.
+ * Storage capacity payments.
  *
  * Mounts `POST {basePath}/account/payment` with our BRC-41 payment
  * middleware (vendored copy of `@bsv/payment-express-middleware` with an
@@ -8,30 +8,31 @@
  * accounts-ledger labels (`wallet-storage-payment`, `payer:<id>`,
  * `bytes:<n>`, `block:<n>`) so `listPaymentsForPayer` can find the
  * payment at `/account/status` time.
- *
- * Scope: only used for the backup path (sync writes). The active path
- * keeps its inline capacity-gate bypass + auto-internalize in
- * `accountsCapacityGate` because the active case has a structural
- * chicken-and-egg — paying the active with a tx built on the active.
  */
 
 import type { WalletInterface } from '@bsv/sdk'
 import type { Express, NextFunction, Request, Response } from 'express'
-import { nextPaymentDerivation } from './middleware'
-import { createAccountsPaymentMiddleware } from './paymentMiddleware'
-import { quoteRefundedCharge } from './pricing'
+import type { HandleCertStore } from './certs.js'
+import { createAccountsPaymentMiddleware } from './paymentMiddleware.js'
+import { quoteRefundedCharge } from './pricing.js'
 import {
 	PAYMENT_LABEL,
 	blockLabel,
 	bytesLabel,
 	latestActivePaymentForPayer,
+	nextPaymentDerivation,
 	payerLabel,
-} from './queries'
+} from './queries.js'
+import {
+	type RegistrationCertDeps,
+	registrationStatus,
+} from './registrationRoutes.js'
+import type { AccountStore } from './store.js'
 import type {
 	AccountStatusResponse,
 	AccountsConfigProvider,
 	IdentityKey,
-} from './types'
+} from './types.js'
 
 interface StorageWithMeter {
 	findOrInsertUser(identityKey: string): Promise<{ user: { userId: number } }>
@@ -44,6 +45,11 @@ export interface PaymentRouteDeps {
 	walletStorage: StorageWithMeter
 	serverIdentityKey: IdentityKey
 	currentBlock: () => Promise<number>
+	/** Host account registry, for the registration facet of the status body. */
+	accountStore?: AccountStore
+	handleCertStore?: HandleCertStore
+	/** Issues a registered account's missing user-domain cert on status. */
+	handleCerts?: RegistrationCertDeps
 }
 
 type AuthedRequest = Request & { auth?: { identityKey?: string } }
@@ -96,6 +102,12 @@ async function buildAccountStatus(
 	const userId = userResult?.user?.userId
 	const usedBytes =
 		userId == null ? 0 : await deps.walletStorage.measureUsedBytes(userId)
+	const registration = await registrationStatus(
+		deps.accountStore,
+		identityKey,
+		deps.handleCertStore,
+		deps.handleCerts,
+	)
 
 	if (!config.enabled) {
 		return {
@@ -104,6 +116,7 @@ async function buildAccountStatus(
 			accountsEnabled: false,
 			currentBlock,
 			usedBytes,
+			...registration,
 		}
 	}
 
@@ -134,6 +147,7 @@ async function buildAccountStatus(
 			durationBlocks: config.durationBlocks,
 		},
 		nextPayment,
+		...registration,
 	}
 }
 

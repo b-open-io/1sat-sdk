@@ -22,7 +22,9 @@ export function ReceiveView({ onNavigate }: ReceiveViewProps) {
 	const [error, setError] = useState<string | null>(null)
 	const [copied, setCopied] = useState(false)
 	const fetchedRef = useRef(false)
-	const copiedTimerRef = useRef<ReturnType<typeof setTimeout>>()
+	const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+		undefined,
+	)
 
 	// Clear copied timer on unmount
 	useEffect(() => () => clearTimeout(copiedTimerRef.current), [])

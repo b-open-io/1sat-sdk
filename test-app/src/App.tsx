@@ -10,15 +10,11 @@ import { Listings } from './components/Listings'
 import { SignMessage } from './components/SignMessage'
 import { BapProfile } from './components/BapProfile'
 import { LockBsv } from './components/LockBsv'
-import { SendMnee } from './components/SendMnee'
-import { MneeBalance } from './components/MneeBalance'
-import { MneeHistory } from './components/MneeHistory'
 import { OrdinalsList } from './components/OrdinalsList'
 import { TokensList } from './components/TokensList'
 import { UtxosList } from './components/UtxosList'
 import { OpnsPanel } from './components/OpnsPanel'
 import { DepositSync } from './components/DepositSync'
-import { MigrateBaskets } from './components/MigrateBaskets'
 import { EventLog } from './components/EventLog'
 import { LogProvider } from './components/LogContext'
 import { LocalCwiHost } from './localCwi/LocalCwiHost'
@@ -33,10 +29,8 @@ function WalletContent() {
 			<div style={gridStyle}>
 				<div style={colStyle}>
 					<DepositSync />
-					<MigrateBaskets />
 					<OpnsPanel />
 					<SendBsv />
-					<SendMnee />
 					<Inscribe />
 					<SendOrdinals />
 					<TransferToken />
@@ -47,8 +41,6 @@ function WalletContent() {
 					<LockBsv />
 				</div>
 				<div style={colStyle}>
-					<MneeBalance />
-					<MneeHistory />
 					<OrdinalsList />
 					<TokensList />
 					<UtxosList />

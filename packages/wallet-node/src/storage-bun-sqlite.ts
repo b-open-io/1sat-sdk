@@ -1,83 +1,85 @@
 /**
- * StorageBunSqlite — drop-in replacement for StorageKnex that uses bun:sqlite
- * directly, eliminating the knex + better-sqlite3 dependency chain.
+ * StorageBunSqlite — drop-in replacement for StorageKnex on the runtime's
+ * built-in SQLite (`bun:sqlite` under Bun, `node:sqlite` under Node), with
+ * no knex / better-sqlite3 dependency chain. The name is historical.
  *
  * Extends StorageProvider (same as StorageKnex) so it can be used anywhere
  * a WalletStorageProvider is expected.
  */
 
-import { Database } from 'bun:sqlite'
-import { Beef, Transaction as BsvTransaction } from '@bsv/sdk'
+import { type SqliteDb, openSqlite } from './sqlite-driver.js'
+
+/** Driver handle; see ./sqlite-driver.ts. */
+type Database = SqliteDb
 import type { ListActionsResult, ListOutputsResult, Validation } from '@bsv/sdk'
-import { WERR_UNAUTHORIZED } from '@bsv/wallet-toolbox/out/src/sdk/WERR_errors.js'
-import { WERR_INVALID_PARAMETER } from '@bsv/wallet-toolbox/out/src/sdk/WERR_errors.js'
-import { WERR_INTERNAL } from '@bsv/wallet-toolbox/out/src/sdk/WERR_errors.js'
-import { WERR_NOT_IMPLEMENTED } from '@bsv/wallet-toolbox/out/src/sdk/WERR_errors.js'
-import type {
-	AuthId,
-	FindCertificateFieldsArgs,
-	FindCertificatesArgs,
-	FindCommissionsArgs,
-	FindForUserSincePagedArgs,
-	FindMonitorEventsArgs,
-	FindOutputBasketsArgs,
-	FindOutputTagMapsArgs,
-	FindOutputTagsArgs,
-	FindOutputsArgs,
-	FindProvenTxReqsArgs,
-	FindProvenTxsArgs,
-	FindSyncStatesArgs,
-	FindTransactionsArgs,
-	FindTxLabelMapsArgs,
-	FindTxLabelsArgs,
-	FindUsersArgs,
-	ProvenOrRawTx,
-	PurgeParams,
-	PurgeResults,
-	TrxToken,
-} from '@bsv/wallet-toolbox/out/src/sdk/WalletStorage.interfaces.js'
-import type { EntityTimeStamp } from '@bsv/wallet-toolbox/out/src/sdk/types.js'
-import { isListActionsSpecOp } from '@bsv/wallet-toolbox/out/src/sdk/types.js'
 import {
+	type AdminStatsResult,
 	StorageProvider,
 	type StorageProviderOptions,
-} from '@bsv/wallet-toolbox/out/src/storage/StorageProvider.js'
-import type { AdminStatsResult } from '@bsv/wallet-toolbox/out/src/storage/StorageProvider.js'
-import type { DBType } from '@bsv/wallet-toolbox/out/src/storage/StorageReader.js'
-import { getLabelToSpecOp } from '@bsv/wallet-toolbox/out/src/storage/methods/ListActionsSpecOp.js'
-import { getListOutputsSpecOp } from '@bsv/wallet-toolbox/out/src/storage/methods/ListOutputsSpecOp.js'
-import { outputColumnsWithoutLockingScript } from '@bsv/wallet-toolbox/out/src/storage/schema/tables/TableOutput.js'
-import { transactionColumnsWithoutRawTx } from '@bsv/wallet-toolbox/out/src/storage/schema/tables/TableTransaction.js'
-import type {
-	TableCertificate,
-	TableCertificateField,
-	TableCertificateX,
-	TableCommission,
-	TableMonitorEvent,
-	TableOutput,
-	TableOutputBasket,
-	TableOutputTag,
-	TableOutputTagMap,
-	TableProvenTx,
-	TableProvenTxReq,
-	TableSettings,
-	TableSyncState,
-	TableTransaction,
-	TableTxLabel,
-	TableTxLabelMap,
-	TableUser,
-} from '@bsv/wallet-toolbox/out/src/storage/schema/tables/index.js'
-import {
+	type TableActionBatch,
+	type TableCertificate,
+	type TableCertificateField,
+	type TableCertificateX,
+	type TableCommission,
+	type TableMonitorEvent,
+	type TableOutput,
+	type TableOutputBasket,
+	type TableOutputTag,
+	type TableOutputTagMap,
+	type TableProvenTx,
+	type TableProvenTxReq,
+	type TableSettings,
+	type TableSyncState,
+	type TableTransaction,
+	type TableTxLabel,
+	type TableTxLabelMap,
+	type TableUser,
 	applyBrc153ReferenceLabel,
+	asString,
+	getLabelToSpecOp,
+	getListOutputsSpecOp,
 	makeBrc114ActionTimeLabel,
+	outputColumnsWithoutLockingScript,
 	parseBrc114ActionTimeLabels,
-} from '@bsv/wallet-toolbox'
-import {
+	transactionColumnsWithoutRawTx,
 	verifyId,
 	verifyOneOrNone,
 	verifyTruthy,
-} from '@bsv/wallet-toolbox/out/src/utility/utilityHelpers.js'
-import { asString } from '@bsv/wallet-toolbox/out/src/utility/utilityHelpers.noBuffer.js'
+} from '@bsv/wallet-toolbox'
+import {
+	type AuthId,
+	type EntityTimeStamp,
+	type FindCertificateFieldsArgs,
+	type FindCertificatesArgs,
+	type FindCommissionsArgs,
+	type FindForUserSincePagedArgs,
+	type FindMonitorEventsArgs,
+	type FindOutputBasketsArgs,
+	type FindOutputTagMapsArgs,
+	type FindOutputTagsArgs,
+	type FindOutputsArgs,
+	type FindProvenTxReqsArgs,
+	type FindProvenTxsArgs,
+	type FindSyncStatesArgs,
+	type FindTransactionsArgs,
+	type FindTxLabelMapsArgs,
+	type FindTxLabelsArgs,
+	type FindUsersArgs,
+	type ProvenOrRawTx,
+	type PurgeParams,
+	type PurgeResults,
+	type TrxToken,
+	WERR_INTERNAL,
+	WERR_INVALID_PARAMETER,
+	WERR_NOT_IMPLEMENTED,
+	WERR_UNAUTHORIZED,
+	isListActionsSpecOp,
+} from '@bsv/wallet-toolbox/out/src/sdk'
+import { toolboxSdk } from './toolboxSdk.js'
+
+// Beef and Transaction come from the toolbox's SDK build: a Beef passed as
+// mergeToBeef must pass the toolbox's `instanceof Beef`.
+const { Beef, Transaction: BsvTransaction } = toolboxSdk
 
 // ---------------------------------------------------------------------------
 // Types
@@ -179,7 +181,7 @@ export class StorageBunSqlite extends StorageProvider {
 
 	constructor(options: StorageBunSqliteOptions) {
 		super(options)
-		this.db = new Database(options.filename)
+		this.db = openSqlite(options.filename)
 		// Enable WAL mode for better concurrent read performance
 		this.db.run('PRAGMA journal_mode = WAL')
 	}
@@ -733,13 +735,259 @@ export class StorageBunSqlite extends StorageProvider {
 
 		migrations['2026-04-20-002 add outputs userId index'] = {
 			up: (db: Database) => {
-				db.run(
-					'CREATE INDEX IF NOT EXISTS outputs_userId ON outputs(userId)',
-				)
+				db.run('CREATE INDEX IF NOT EXISTS outputs_userId ON outputs(userId)')
 			},
 			down: (db: Database) => {
 				db.run('DROP INDEX IF EXISTS outputs_userId')
 			},
+		}
+
+		// Migrations below match wallet-toolbox KnexMigrations by name.
+
+		const addColumns = (
+			db: Database,
+			table: string,
+			columns: [name: string, definition: string][],
+		) => {
+			const existing = new Set(
+				(
+					db.query(`PRAGMA table_info(${table})`).all() as { name: string }[]
+				).map((c) => c.name),
+			)
+			for (const [name, definition] of columns) {
+				if (!existing.has(name)) {
+					db.run(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`)
+				}
+			}
+		}
+
+		migrations['2026-02-27-001 add listOutputs path indexes'] = {
+			up: (db: Database) => {
+				db.run(
+					'CREATE INDEX IF NOT EXISTS idx_outputs_user_spendable_outputid ON outputs (userId, spendable, outputId)',
+				)
+				db.run(
+					'CREATE INDEX IF NOT EXISTS idx_outputs_user_basket_spendable_outputid ON outputs (userId, basketId, spendable, outputId)',
+				)
+				db.run(
+					'CREATE INDEX IF NOT EXISTS idx_output_tags_map_output_deleted_tag ON output_tags_map (outputId, isDeleted, outputTagId)',
+				)
+				db.run(
+					'CREATE INDEX IF NOT EXISTS idx_tx_labels_map_tx_deleted ON tx_labels_map (transactionId, isDeleted)',
+				)
+			},
+			down: (db: Database) => {
+				db.run('DROP INDEX IF EXISTS idx_outputs_user_spendable_outputid')
+				db.run(
+					'DROP INDEX IF EXISTS idx_outputs_user_basket_spendable_outputid',
+				)
+				db.run('DROP INDEX IF EXISTS idx_output_tags_map_output_deleted_tag')
+				db.run('DROP INDEX IF EXISTS idx_tx_labels_map_tx_deleted')
+			},
+		}
+
+		migrations['2026-02-27-002 add createAction path indexes'] = {
+			up: (db: Database) => {
+				db.run(
+					'CREATE INDEX IF NOT EXISTS idx_outputs_user_basket_spendable_satoshis ON outputs (userId, basketId, spendable, satoshis)',
+				)
+				db.run(
+					'CREATE INDEX IF NOT EXISTS idx_outputs_spentby ON outputs (spentBy)',
+				)
+			},
+			down: (db: Database) => {
+				db.run(
+					'DROP INDEX IF EXISTS idx_outputs_user_basket_spendable_satoshis',
+				)
+				db.run('DROP INDEX IF EXISTS idx_outputs_spentby')
+			},
+		}
+
+		migrations[
+			'2026-04-30-001 add wasBroadcast and rebroadcastAttempts to proven_tx_reqs'
+		] = {
+			up: (db: Database) => {
+				addColumns(db, 'proven_tx_reqs', [
+					['wasBroadcast', 'INTEGER NOT NULL DEFAULT 0'],
+					['rebroadcastAttempts', 'INTEGER NOT NULL DEFAULT 0'],
+				])
+				db.run(
+					`UPDATE proven_tx_reqs SET wasBroadcast = 1
+					 WHERE status IN ('unmined', 'callback', 'unconfirmed', 'completed')`,
+				)
+			},
+			down: (db: Database) => {
+				db.run('ALTER TABLE proven_tx_reqs DROP COLUMN rebroadcastAttempts')
+				db.run('ALTER TABLE proven_tx_reqs DROP COLUMN wasBroadcast')
+			},
+		}
+
+		migrations['2026-07-14-002 add monitor created index'] = {
+			up: (db: Database) => {
+				db.run(
+					'CREATE INDEX IF NOT EXISTS idx_monitor_events_created_at ON monitor_events (created_at)',
+				)
+			},
+			down: (db: Database) => {
+				db.run('DROP INDEX IF EXISTS idx_monitor_events_created_at')
+			},
+		}
+
+		migrations['2026-08-02-001 add createAction funding selection index'] = {
+			up: (db: Database) => {
+				db.run(
+					'CREATE INDEX IF NOT EXISTS idx_outputs_funding_selection ON outputs (userId, basketId, spendable, spentBy, satoshis, outputId)',
+				)
+			},
+			down: (db: Database) => {
+				db.run('DROP INDEX IF EXISTS idx_outputs_funding_selection')
+			},
+		}
+
+		migrations['2026-08-17-001 add wallet sync source indexes'] = {
+			up: (db: Database) => {
+				db.run(
+					'CREATE INDEX IF NOT EXISTS idx_transactions_user_proven_tx ON transactions (userId, provenTxId)',
+				)
+				db.run(
+					'CREATE INDEX IF NOT EXISTS idx_transactions_user_txid ON transactions (userId, txid)',
+				)
+			},
+			down: (db: Database) => {
+				db.run('DROP INDEX IF EXISTS idx_transactions_user_proven_tx')
+				db.run('DROP INDEX IF EXISTS idx_transactions_user_txid')
+			},
+		}
+
+		const noSendExpiryColumns: [string, string][] = [
+			['noSendExpiryMode', 'TEXT'],
+			['noSendExpiryValue', 'INTEGER'],
+			['noSendExpiryDeadline', 'INTEGER'],
+			['noSendExpiryState', 'TEXT'],
+			['noSendExpiryAnchorTxid', 'TEXT'],
+			['noSendExpiryAnchorVout', 'INTEGER'],
+			['noSendExpiryReleasedAt', 'INTEGER'],
+			['noSendExpiryObservedAt', 'INTEGER'],
+			['noSendExpiryReclaimTxid', 'TEXT'],
+			['noSendExpiryReclaimRawTx', 'BLOB'],
+			['noSendExpiryReclaimDerivationPrefix', 'TEXT'],
+			['noSendExpiryReclaimDerivationSuffix', 'TEXT'],
+			['noSendExpiryReclaimSatoshis', 'INTEGER'],
+		]
+
+		migrations['2026-08-30-001 add brc177 nosend expiry state'] = {
+			up: (db: Database) => {
+				addColumns(db, 'transactions', noSendExpiryColumns)
+				db.run(
+					'CREATE INDEX IF NOT EXISTS idx_transactions_nosend_expiry ON transactions (noSendExpiryState, noSendExpiryDeadline)',
+				)
+				db.run(
+					'CREATE INDEX IF NOT EXISTS idx_transactions_nosend_reclaim ON transactions (userId, noSendExpiryReclaimTxid)',
+				)
+			},
+			down: (db: Database) => {
+				db.run('DROP INDEX IF EXISTS idx_transactions_nosend_expiry')
+				db.run('DROP INDEX IF EXISTS idx_transactions_nosend_reclaim')
+				for (const [name] of noSendExpiryColumns) {
+					db.run(`ALTER TABLE transactions DROP COLUMN ${name}`)
+				}
+			},
+		}
+
+		// Not an upstream migration.
+		migrations['2026-09-30-001 unique sync state per storage identity'] = {
+			up: (db: Database) => {
+				db.run('BEGIN IMMEDIATE')
+				try {
+					db.run(`
+						DELETE FROM sync_states
+						WHERE syncStateId IN (
+							SELECT newer.syncStateId FROM sync_states newer
+							JOIN sync_states older
+							  ON newer.userId = older.userId
+							 AND newer.storageIdentityKey = older.storageIdentityKey
+							 AND newer.syncStateId > older.syncStateId
+						)
+					`)
+					db.run(
+						'CREATE UNIQUE INDEX IF NOT EXISTS sync_states_user_storage_identity ON sync_states (userId, storageIdentityKey)',
+					)
+					db.run('COMMIT')
+				} catch (err) {
+					db.run('ROLLBACK')
+					throw err
+				}
+			},
+			down: (db: Database) => {
+				db.run('DROP INDEX IF EXISTS sync_states_user_storage_identity')
+			},
+		}
+
+		// Not an upstream migration.
+		const legacyBaskets: [legacy: string, target: string][] = [
+			['p 1sat ordinals', '1sat'],
+			['ordinals', '1sat'],
+			['p 1sat bsv21', 'bsv21'],
+			['p 1sat opns', 'opns'],
+			['p 1sat lock', 'lock'],
+			['p 1sat sigma', 'sigma'],
+			['p 1sat bsocial', 'bsocial'],
+		]
+		migrations['2026-09-30-002 re-file legacy p 1sat baskets'] = {
+			up: (db: Database) => {
+				const now = new Date().toISOString()
+				db.run('BEGIN IMMEDIATE')
+				try {
+					for (const [legacy, target] of legacyBaskets) {
+						db.run(
+							`UPDATE output_baskets SET isDeleted = 0, updated_at = ?
+							 WHERE name = ? AND isDeleted = 1 AND userId IN (
+							   SELECT lb.userId FROM output_baskets lb
+							   WHERE lb.name = ?
+							     AND EXISTS (SELECT 1 FROM outputs o WHERE o.basketId = lb.basketId)
+							 )`,
+							[now, target, legacy],
+						)
+						db.run(
+							`UPDATE outputs SET updated_at = ?, basketId = (
+							   SELECT tb.basketId FROM output_baskets lb
+							   JOIN output_baskets tb ON tb.userId = lb.userId AND tb.name = ?
+							   WHERE lb.basketId = outputs.basketId
+							 )
+							 WHERE basketId IN (
+							   SELECT lb.basketId FROM output_baskets lb
+							   JOIN output_baskets tb ON tb.userId = lb.userId AND tb.name = ?
+							   WHERE lb.name = ?
+							 )`,
+							[now, target, target, legacy],
+						)
+						db.run(
+							`UPDATE outputs SET updated_at = ?
+							 WHERE basketId IN (
+							   SELECT lb.basketId FROM output_baskets lb
+							   WHERE lb.name = ? AND NOT EXISTS (
+							     SELECT 1 FROM output_baskets tb
+							     WHERE tb.userId = lb.userId AND tb.name = ?
+							   )
+							 )`,
+							[now, legacy, target],
+						)
+						db.run(
+							`UPDATE output_baskets SET name = ?, updated_at = ?
+							 WHERE name = ? AND NOT EXISTS (
+							   SELECT 1 FROM output_baskets tb
+							   WHERE tb.userId = output_baskets.userId AND tb.name = ?
+							 )`,
+							[target, now, legacy, target],
+						)
+					}
+					db.run('COMMIT')
+				} catch (err) {
+					db.run('ROLLBACK')
+					throw err
+				}
+			},
+			down: (_db: Database) => {},
 		}
 
 		// Storage-payment ledger state lives on the server wallet's own
@@ -1032,7 +1280,9 @@ export class StorageBunSqlite extends StorageProvider {
 		// null is preserved and bound as SQL NULL — matches Knex binding
 		// behavior, so schema NOT NULL violations surface instead of being
 		// silently rewritten to DEFAULT.
-		const filteredKeys = Object.keys(scoped).filter((k) => scoped[k] !== undefined)
+		const filteredKeys = Object.keys(scoped).filter(
+			(k) => scoped[k] !== undefined,
+		)
 		if (filteredKeys.length === 0)
 			throw new WERR_INTERNAL(`Cannot insert empty entity into ${table}`)
 
@@ -1096,7 +1346,9 @@ export class StorageBunSqlite extends StorageProvider {
 		const params = [...setParams, ...w.params]
 
 		this.db.run(sql, params as (string | number | null | Buffer)[])
-		const row = this.db.query('SELECT changes() as cnt').get() as { cnt: number } | null
+		const row = this.db.query('SELECT changes() as cnt').get() as {
+			cnt: number
+		} | null
 		return row?.cnt ?? 0
 	}
 
@@ -1104,14 +1356,16 @@ export class StorageBunSqlite extends StorageProvider {
 	// verifyReadyForDatabaseAccess
 	// -----------------------------------------------------------------------
 
-	async verifyReadyForDatabaseAccess(_trx?: TrxToken): Promise<DBType> {
+	async verifyReadyForDatabaseAccess(
+		_trx?: TrxToken,
+	): Promise<TableSettings['dbtype']> {
 		if (!this._settings) {
 			this._settings = await this.readSettings()
 		}
 		// Always ensure foreign keys are enabled
 		this.db.run('PRAGMA foreign_keys = ON')
 		this._verifiedReadyForDatabaseAccess = true
-		return this._settings.dbtype as DBType
+		return this._settings.dbtype as TableSettings['dbtype']
 	}
 
 	// -----------------------------------------------------------------------
@@ -1332,8 +1586,7 @@ export class StorageBunSqlite extends StorageProvider {
 	 * In multi-tenant deployments this over-counts aggregate disk usage
 	 * but reflects each user's standalone storage cost fairly.
 	 *
-	 * The equivalent Postgres impl (forthcoming `StoragePg`) uses
-	 * OCTET_LENGTH(bytea) with the same shape.
+	 * `StorageKnexPg.measureUsedBytes` is the Postgres equivalent.
 	 */
 	async measureUsedBytes(userId: number): Promise<number> {
 		const tx = this.db
@@ -1506,7 +1759,7 @@ export class StorageBunSqlite extends StorageProvider {
 		return this.validateEntities(
 			this.allSql(sql, params) as TableProvenTxReq[],
 			undefined,
-			['notified'],
+			['notified', 'wasBroadcast'],
 		)
 	}
 
@@ -2177,7 +2430,9 @@ export class StorageBunSqlite extends StorageProvider {
 		}
 		const tagClause = buildOutputTagFilterSql(tagIds, isQueryModeAll)
 		if (tagClause) {
-			extraWhere = extraWhere ? `${extraWhere} AND ${tagClause.sql}` : tagClause.sql
+			extraWhere = extraWhere
+				? `${extraWhere} AND ${tagClause.sql}`
+				: tagClause.sql
 			extraParams.push(...tagClause.params)
 		}
 
@@ -2267,7 +2522,7 @@ export class StorageBunSqlite extends StorageProvider {
 				extraParams.length > 0 ? extraParams : undefined,
 			) as TableProvenTxReq[],
 			undefined,
-			['notified'],
+			['notified', 'wasBroadcast'],
 		)
 	}
 
@@ -2329,7 +2584,9 @@ export class StorageBunSqlite extends StorageProvider {
 		}
 		const labelClause = buildTxLabelFilterSql(labelIds, isQueryModeAll)
 		if (labelClause) {
-			extraWhere = extraWhere ? `${extraWhere} AND ${labelClause.sql}` : labelClause.sql
+			extraWhere = extraWhere
+				? `${extraWhere} AND ${labelClause.sql}`
+				: labelClause.sql
 			extraParams.push(...labelClause.params)
 		}
 
@@ -2465,7 +2722,9 @@ export class StorageBunSqlite extends StorageProvider {
 		}
 		const tagClause = buildOutputTagFilterSql(tagIds, isQueryModeAll)
 		if (tagClause) {
-			extraWhere = extraWhere ? `${extraWhere} AND ${tagClause.sql}` : tagClause.sql
+			extraWhere = extraWhere
+				? `${extraWhere} AND ${tagClause.sql}`
+				: tagClause.sql
 			extraParams.push(...tagClause.params)
 		}
 		return this.countQuery(
@@ -2543,7 +2802,9 @@ export class StorageBunSqlite extends StorageProvider {
 		}
 		const labelClause = buildTxLabelFilterSql(labelIds, isQueryModeAll)
 		if (labelClause) {
-			extraWhere = extraWhere ? `${extraWhere} AND ${labelClause.sql}` : labelClause.sql
+			extraWhere = extraWhere
+				? `${extraWhere} AND ${labelClause.sql}`
+				: labelClause.sql
 			extraParams.push(...labelClause.params)
 		}
 		return this.countQuery(
@@ -3027,7 +3288,8 @@ export class StorageBunSqlite extends StorageProvider {
 							const rawTx = await this.getRawTxOfKnownValidTransaction(
 								tx.txid as string,
 							)
-							let bsvTx: BsvTransaction | undefined = undefined
+							let bsvTx: InstanceType<typeof BsvTransaction> | undefined =
+								undefined
 							if (rawTx) bsvTx = BsvTransaction.fromBinary(rawTx)
 							for (const o of inputs) {
 								await this.extendOutput(o, true, true)
@@ -3661,5 +3923,20 @@ export class StorageBunSqlite extends StorageProvider {
 
 	async adminStats(_adminIdentityKey: string): Promise<AdminStatsResult> {
 		throw new WERR_NOT_IMPLEMENTED('adminStats, only MySQL is supported')
+	}
+
+	// -----------------------------------------------------------------------
+	// Action batching — not implemented by this backend.
+	// The base StorageProvider throws NOT_IMPLEMENTED, which makes the
+	// monitor's CleanupActionBatches task fail every cycle. Since these
+	// providers never create action batches, the correct answer is an empty
+	// set — turning the task into a harmless no-op instead of an error.
+	// -----------------------------------------------------------------------
+
+	async findExpiredActionBatches(
+		_now: Date,
+		_trx?: TrxToken,
+	): Promise<TableActionBatch[]> {
+		return []
 	}
 }

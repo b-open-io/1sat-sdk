@@ -16,8 +16,8 @@ import {
 	Utils,
 	type WalletInterface,
 } from '@bsv/sdk'
-import type { OneSatContext } from '../types'
-import { mintCollection, mintCollectionItem } from './index'
+import type { OneSatContext } from '../types.js'
+import { mintCollection, mintCollectionItem } from './index.js'
 
 interface MockState {
 	actions: CreateActionArgs[]
@@ -151,12 +151,20 @@ function expectValidSigma(script: Script, outpoint: string): string {
 }
 
 describe('collection references and SIGMA authorship', () => {
-	it('rejects relative content references before wallet activity', async () => {
+	it('rejects invalid standalone references before wallet activity', async () => {
 		const { ctx } = createMockContext()
 		const keySpy = spyOn(ctx.wallet, 'getPublicKey')
 		const actionSpy = spyOn(ctx.wallet, 'createAction')
 		try {
-			for (const ref of ['_0', '_1']) {
+			const txid = 'a'.repeat(64)
+			for (const ref of [
+				'_0',
+				'_1',
+				`${txid}_01`,
+				`${txid}_4294967296:-1`,
+				`${txid}_1:2junk`,
+				[`${txid}_1`] as unknown as string,
+			]) {
 				const result = await mintCollectionItem.execute(ctx, {
 					name: 'Item',
 					collectionId: `${'b'.repeat(64)}_0`,
@@ -205,8 +213,12 @@ describe('collection references and SIGMA authorship', () => {
 
 	it('normalizes equivalent collection IDs in MAP, tags, and parent bytes', async () => {
 		const { ctx, state } = createMockContext()
-		const canonical = `${'ab'.repeat(32)}_4294967295`
-		for (const collectionId of [canonical, `${'AB'.repeat(32)}.4294967295`]) {
+		const txid = `01${'ab'.repeat(31)}`
+		const canonical = `${txid}_4294967295`
+		for (const collectionId of [
+			canonical,
+			`${txid.toUpperCase()}.4294967295`,
+		]) {
 			const result = await mintCollectionItem.execute(ctx, {
 				name: 'Item',
 				collectionId,
@@ -231,7 +243,8 @@ describe('collection references and SIGMA authorship', () => {
 			})
 			const inscription = Inscription.decode(script)
 			expect(Array.from(inscription?.parent ?? [])).toEqual([
-				...Array(32).fill(0xab),
+				...Array(31).fill(0xab),
+				1,
 				255,
 				255,
 				255,
@@ -284,9 +297,24 @@ describe('collection references and SIGMA authorship', () => {
 		)
 
 		const embeddedMap = MAP.decode(scripts[1])
+		const image = Inscription.decode(scripts[1])
+		expect(image?.file.type).toBe('image/png')
+		expect(Utils.toUTF8(Array.from(image?.file.content ?? []))).toBe('image')
 		const referencedMap = MAP.decode(scripts[2])
 		expect(referencedMap?.data.subType).toBe('collectionItem')
 		expect(referencedMap?.data.subTypeData).toBe(embeddedMap?.data.subTypeData)
+		const { name, ...subTypeData } = metadata
+		const mapHex = MAP.set({
+			app: '1sat-wallet',
+			type: 'ord',
+			name,
+			subType: 'collectionItem',
+			subTypeData: JSON.stringify(subTypeData),
+		}).toHex()
+		// The MAP bytes must be followed immediately by pushes for | and SIGMA.
+		for (const script of scripts.slice(1)) {
+			expect(script.toHex()).toContain(`${mapHex}017c055349474d41`)
+		}
 
 		const inscription = Inscription.decode(scripts[2])
 		expect(inscription?.file.type).toBe('ord-fs/json')

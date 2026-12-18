@@ -693,8 +693,8 @@ function promptCertTrust(): void {
 	Bun.write(SSL_PROMPTED_FLAG, '')
 }
 
-let httpServer: Server | undefined
-let httpsServer: Server | undefined
+let httpServer: Server<undefined> | undefined
+let httpsServer: Server<undefined> | undefined
 
 export async function startWalletServer(): Promise<void> {
 	if (httpServer) return

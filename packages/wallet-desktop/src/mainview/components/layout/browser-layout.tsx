@@ -686,14 +686,6 @@ function IdentityChip({
 		: null
 	const displayName = bapName ?? activeAccount?.displayName ?? null
 
-	const initials = displayName
-		? displayName
-				.split(/\s+/)
-				.slice(0, 2)
-				.map((w) => w[0]?.toUpperCase() ?? '')
-				.join('')
-		: null
-
 	const navigate = useCallback(
 		(url: string) => {
 			setOpen(false)
@@ -706,8 +698,6 @@ function IdentityChip({
 		setOpen(false)
 		await lockWallet()
 	}, [lockWallet, setOpen])
-
-	const isPublished = Boolean(identity?.bapId && displayName)
 
 	return (
 		<Popover open={open} onOpenChange={setOpen}>
@@ -1505,10 +1495,8 @@ export function BrowserLayout() {
 			const tag = (e.target as HTMLElement)?.tagName
 			if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
 
-			const nav = tabNavStates.current[activeTabId]
-			if (!nav) return
-			const parsed = parseUrl(getFullUrl(nav.current))
-			if (parsed.type === 'internal' && parsed.page === 'browser/new') {
+			const route = activeNav.current
+			if (route.type === 'internal' && route.page === 'browser/new') {
 				e.preventDefault()
 				openLauncher(e.key)
 			}
@@ -1516,7 +1504,7 @@ export function BrowserLayout() {
 
 		window.addEventListener('keydown', handleKeyDown)
 		return () => window.removeEventListener('keydown', handleKeyDown)
-	}, [activeTabId, isLauncherOpen, openLauncher])
+	}, [activeNav, isLauncherOpen, openLauncher])
 
 	// ── Native menu actions (Cmd+W, Cmd+T, etc. from Electrobun menus) ───
 	useEffect(() => {

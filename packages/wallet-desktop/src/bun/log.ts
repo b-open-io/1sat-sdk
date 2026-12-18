@@ -10,7 +10,7 @@
  * All bun-side modules use createLogger/createRequestLogger from evlog.
  * This file is imported as a side effect in index.ts before anything else.
  */
-import { createLogger, initLogger } from 'evlog'
+import { createLogger, type DrainContext, initLogger } from 'evlog'
 import { createFsDrain } from 'evlog/fs'
 import { createDrainPipeline } from 'evlog/pipeline'
 import type { SyncEvent } from '../shared/types'
@@ -18,7 +18,7 @@ import { pushLogEvent } from './mcp/tools/logs'
 
 const LOG_DIR = `${process.env.HOME}/.1sat-wallet/logs`
 
-const pipeline = createDrainPipeline({
+const pipeline = createDrainPipeline<DrainContext>({
 	batch: { size: 25, intervalMs: 2000 },
 })
 
@@ -64,7 +64,7 @@ function evlogLevelToSync(ctx: Record<string, unknown>): SyncEvent['level'] {
 	const error = ctx.error as string | undefined
 	const status = ctx.status as number | undefined
 	if (error) return 'error'
-	if (status && status >= 400) return 'warning'
+	if (status && status >= 400) return 'warn'
 	return 'log'
 }
 

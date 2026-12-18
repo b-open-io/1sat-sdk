@@ -20,10 +20,10 @@ import {
 	select,
 	text,
 } from '@clack/prompts'
-import type { GlobalFlags } from '../args'
-import { ensureConfigDir, loadConfig, saveConfig } from '../config'
-import { hasKey, saveKey } from '../keys'
-import { fatal, formatSuccess, formatValue, formatWarning } from '../output'
+import type { GlobalFlags } from '../args.js'
+import { ensureConfigDir, loadConfig, saveConfig } from '../config.js'
+import { hasKey, saveKey } from '../keys.js'
+import { fatal, formatSuccess, formatValue, formatWarning } from '../output.js'
 
 export async function handleInitCommand(
 	_args: string[],
@@ -85,7 +85,9 @@ export async function handleInitCommand(
 	if (keySource === 'generate') {
 		const pk = PrivateKey.fromRandom()
 		wif = pk.toWif()
-		const address = pk.toPublicKey().toAddress()
+		const address = pk
+			.toPublicKey()
+			.toAddress(chain === 'test' ? 'test' : 'main')
 
 		console.log()
 		console.log(formatWarning('  IMPORTANT: Back up your private key!'))
@@ -106,10 +108,13 @@ export async function handleInitCommand(
 		const wifInput = await text({
 			message: 'Enter your WIF-encoded private key:',
 			validate(value) {
+				const invalidWif =
+					'Invalid WIF key. Keys start with 5, K, L (mainnet) or c (testnet).'
+				if (value === undefined) return invalidWif
 				try {
 					PrivateKey.fromWif(value)
 				} catch {
-					return 'Invalid WIF key. Keys start with 5, K, L (mainnet) or c (testnet).'
+					return invalidWif
 				}
 			},
 		})
@@ -124,7 +129,8 @@ export async function handleInitCommand(
 	const pw = await password({
 		message: 'Set a password to encrypt your key:',
 		validate(value) {
-			if (value.length < 8) return 'Password must be at least 8 characters.'
+			if (value === undefined || value.length < 8)
+				return 'Password must be at least 8 characters.'
 		},
 	})
 	if (isCancel(pw)) {
@@ -159,7 +165,7 @@ export async function handleInitCommand(
 	})
 
 	const pk = PrivateKey.fromWif(wif)
-	const address = pk.toPublicKey().toAddress()
+	const address = pk.toPublicKey().toAddress(chain === 'test' ? 'test' : 'main')
 
 	outro(formatSuccess(`Wallet configured! Address: ${address}`))
 

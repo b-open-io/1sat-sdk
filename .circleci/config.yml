@@ -156,6 +156,7 @@ jobs:
           name: Build Vite + ElectroBun
           no_output_timeout: 30m
           command: |
+            bunx electrobun prepare
             bun run vite build
             echo "--- Vite build complete, starting Electrobun ---"
             npx electrobun build --env=stable 2>&1 || {
@@ -163,7 +164,7 @@ jobs:
               echo "=== Electrobun bundle failed (exit $EXIT_CODE) ==="
               echo "--- Diagnostic: standalone bun build of entrypoint ---"
               bun build src/bun/index.ts --outdir /tmp/diag --target bun \
-                --external electrobun/bun --external electrobun \
+                --external electrobun/main --external electrobun \
                 --external pg --external pg-native --external pg-query-stream \
                 --external mysql --external mysql2 --external oracledb \
                 --external tedious --external better-sqlite3 --external sqlite3 \

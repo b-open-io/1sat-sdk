@@ -2,6 +2,7 @@ import type { OneSatServices } from '@1sat/client'
 import {
 	DEFAULT_FEE_MODEL,
 	type TaskStateStore,
+	type WalletStorageStatus,
 	createWalletCore,
 } from '@1sat/wallet'
 import type { PrivateKey } from '@bsv/sdk'
@@ -14,8 +15,9 @@ import {
 	WalletStorageManager,
 	type sdk,
 } from '@bsv/wallet-toolbox'
-import { createFsTaskStateStore } from './fsTaskStateStore'
-import { StorageBunSqlite } from './storage-bun-sqlite'
+import { createFsTaskStateStore } from './fsTaskStateStore.js'
+import { StorageBunSqlite } from './storage-bun-sqlite.js'
+import { toolboxSdk } from './toolboxSdk.js'
 
 const DEFAULT_STORAGE_NAME = 'wallet'
 const DEFAULT_SQLITE_FILENAME = './wallet.db'
@@ -82,6 +84,8 @@ export interface NodeWalletResult {
 	remoteStorage?: StorageClient
 	setActiveStorage: (target: 'local' | string) => Promise<void>
 	addRemote: (url: string) => Promise<void>
+	/** Which store is active, whether it takes writes, and any move to follow. */
+	getStorageStatus: () => WalletStorageStatus
 	/**
 	 * Live getter for the currently active raw storage provider. Use this
 	 * (not `storage`) when wiring the wallet-server RPC — the manager is
@@ -126,6 +130,7 @@ export async function createNodeWallet(
 			Wallet,
 			WalletStorageManager,
 			Monitor,
+			sdk: toolboxSdk,
 		},
 	)
 
@@ -157,8 +162,8 @@ export async function createNodeWallet(
 		remoteStorage: core.remoteClients[0],
 		setActiveStorage: core.setActiveStorage,
 		addRemote: core.addRemote,
-		getActiveStorage:
-			core.getActiveStorage as () => sdk.WalletStorageProvider,
+		getStorageStatus: core.getStorageStatus,
+		getActiveStorage: core.getActiveStorage as () => sdk.WalletStorageProvider,
 	}
 }
 
@@ -175,11 +180,11 @@ async function buildLocalStorage(
 	if (config.provider === 'pg') {
 		// Dynamic import — pg is an optional peer dep so bun-sqlite-only
 		// consumers don't pay for it.
-		const { StoragePg } = await import('./storage-pg')
-		return new StoragePg({
+		const { StorageKnexPg } = await import('./storage-knex-pg.js')
+		return new StorageKnexPg({
 			...baseOptions,
 			dbUrl: config.dbUrl,
-			poolConfig: config.pool,
+			pool: config.pool,
 		})
 	}
 	// Exhaustiveness check

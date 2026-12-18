@@ -29,8 +29,7 @@ export type ServerStorageConfig =
  * Shared repricer engine (`server.repricer`). When enabled, a monitor task
  * fetches the BSV/USD rate on the interval and rewrites each service's sats
  * price toward its own `targetUsd` (`server.accounts.targetUsd` →
- * `satsPerUnit`, `server.hosting.targetUsd` → `priceSats`). Services with no
- * `targetUsd` set are left alone.
+ * `satsPerUnit`). Services with no `targetUsd` set are left alone.
  */
 export interface RepricerConfig {
 	/** Master toggle. Defaults to false. */
@@ -112,30 +111,20 @@ export interface ServerPaymailConfig {
 	 */
 	messageboxUrl?: string
 	/**
-	 * When true, open host wallet storage and require active HOSTING_BASKET
-	 * receipt for the bound identity. Default false until subscribe path ships.
+	 * Domain served from the host accounts table (e.g. "1sat.app").
+	 * Aliases on this domain resolve username→identity key via registered
+	 * accounts; every other domain (e.g. "1sat.name") keeps resolving through
+	 * on-chain OpNS binds. With no user domain, OpNS for all domains. Either way an alias
+	 * only resolves when its identity holds an account on this host.
+	 * Defaults to the host of an https `baseUrl`; with neither set, the host
+	 * refuses handle registration (it could not issue the names' certs).
 	 */
-	requireEntitlement?: boolean
+	userDomain?: string
 	/**
-	 * Wallet storage URL for entitlement listOutputs (and optional later
-	 * subscribe). Defaults to local wallet serve URL like messagebox.
+	 * Require signed P2P metadata on receive-beef / receive-transaction.
+	 * Advertised as Request Sender Validation on well-known. Default false.
 	 */
-	walletStorageUrl?: string
-}
-
-export interface ServerHostingConfig {
-	/** Master toggle. Defaults to false. */
-	enabled?: boolean
-	/** Sats per subscription period. */
-	priceSats?: number
-	/**
-	 * USD price per subscription period. Returned as `priceUsd` on the
-	 * pricing API for display, and maintained as the repricing target for
-	 * `priceSats` when `server.repricer` is enabled.
-	 */
-	targetUsd?: number
-	/** Period length in seconds (e.g. 2592000 ≈ 30 days). */
-	periodSeconds?: number
+	verifySignature?: boolean
 }
 
 export interface ServerSessionStoreConfig {
@@ -167,22 +156,44 @@ export interface ServerConfig {
 	accounts?: ServerAccountsConfig
 	/** Messagebox subcommand settings. */
 	messagebox?: ServerMessageboxConfig
-	/** Paymail subcommand settings. */
+	/**
+	 * Application-facing BRC-100 endpoint (`1sat serve wallet-api`):
+	 * dApp connectivity for the CLI wallet. Defaults to 127.0.0.1:3321.
+	 * Each app origin is limited to the permissions granted to it with
+	 * `1sat permissions grant`; anything else is denied on the spot. The
+	 * endpoint never prompts and there is no setting that approves
+	 * without a grant.
+	 */
+	dapp?: {
+		host?: string
+		port?: number
+	}
+	/** Paymail settings for the unified host. */
 	paymail?: ServerPaymailConfig
-	/** Hosted paymail subscription (wallet serve /hosting/*). */
-	hosting?: ServerHostingConfig
-	/** Shared BSV/USD repricer engine for accounts + hosting prices. */
+	/** Shared BSV/USD repricer engine for the accounts storage price. */
 	repricer?: RepricerConfig
+	/** Last successful BSV/USD quote from the repricer. Served at GET /exchange-rate. */
+	exchangeRate?: {
+		bsvUsd: number
+		timestamp: number
+		source: string
+	}
 	/**
 	 * Redis-shared BRC-104 sessions. Required when multiple serve instances
 	 * run behind one load balancer; unset keeps sessions in-memory.
 	 */
 	sessionStore?: ServerSessionStoreConfig
+	/**
+	 * Express `trust proxy` for `serve storage`, whose IP rate limit keys on
+	 * the client address: a hop count, or an address/subnet list such as
+	 * `"loopback"`. Set it behind a reverse proxy. Unset = the socket address.
+	 */
+	trustProxy?: number | string | string[]
 	/** Background monitor task loop. Defaults to enabled. */
 	monitor?: ServerMonitorConfig
 }
 
-export interface OneSatCliConfig {
+export type OneSatCliConfig = {
 	/** Network: mainnet or testnet */
 	chain: 'main' | 'test'
 	/** Data directory for wallet databases */
@@ -259,7 +270,7 @@ export function updateConfig(patch: Partial<OneSatCliConfig>): OneSatCliConfig {
  */
 export function setConfigPath(path: string, value: unknown): OneSatCliConfig {
 	if (!path) throw new Error('setConfigPath requires a non-empty path')
-	const config = loadConfig() as Record<string, unknown>
+	const config = loadConfig()
 	const segments = path.split('.')
 	let cursor: Record<string, unknown> = config
 	for (let i = 0; i < segments.length - 1; i++) {
@@ -275,8 +286,8 @@ export function setConfigPath(path: string, value: unknown): OneSatCliConfig {
 		cursor = cursor[key] as Record<string, unknown>
 	}
 	cursor[segments[segments.length - 1]] = value
-	saveConfig(config as OneSatCliConfig)
-	return config as OneSatCliConfig
+	saveConfig(config)
+	return config
 }
 
 /**
@@ -285,18 +296,17 @@ export function setConfigPath(path: string, value: unknown): OneSatCliConfig {
  */
 export function unsetConfigPath(path: string): OneSatCliConfig {
 	if (!path) throw new Error('unsetConfigPath requires a non-empty path')
-	const config = loadConfig() as Record<string, unknown>
+	const config = loadConfig()
 	const segments = path.split('.')
 	let cursor: Record<string, unknown> | undefined = config
 	for (let i = 0; i < segments.length - 1; i++) {
 		const next = cursor?.[segments[i]]
-		if (next == null || typeof next !== 'object')
-			return config as OneSatCliConfig
+		if (next == null || typeof next !== 'object') return config
 		cursor = next as Record<string, unknown>
 	}
 	if (cursor) delete cursor[segments[segments.length - 1]]
-	saveConfig(config as OneSatCliConfig)
-	return config as OneSatCliConfig
+	saveConfig(config)
+	return config
 }
 
 /**
@@ -336,4 +346,40 @@ export function ensureDataDir(): string {
 		mkdirSync(dataDir, { recursive: true, mode: 0o700 })
 	}
 	return dataDir
+}
+
+/**
+ * The domain whose usernames come from this host's accounts table, and on
+ * which registration issues handle certs. `server.paymail.userDomain` wins;
+ * otherwise the host of an explicitly configured https `server.paymail.baseUrl`
+ * (the domain the host already serves paymail on). With neither, the host
+ * refuses handle registration rather than claim names it can't certify.
+ */
+export function resolvePaymailUserDomain(
+	paymail: { userDomain?: string; baseUrl?: string } | undefined,
+): { domain: string; source: 'userDomain' | 'baseUrl' } | undefined {
+	const configured = paymail?.userDomain
+		?.trim()
+		.toLowerCase()
+		.replace(/\.$/, '')
+	if (configured) return { domain: configured, source: 'userDomain' }
+	if (!paymail?.baseUrl) return undefined
+	let url: URL
+	try {
+		url = new URL(paymail.baseUrl)
+	} catch {
+		console.error(
+			`[host] server.paymail.baseUrl is not a URL (${paymail.baseUrl}); no paymail user domain`,
+		)
+		return undefined
+	}
+	const host = url.hostname.toLowerCase().replace(/\.$/, '')
+	if (
+		url.protocol !== 'https:' ||
+		!host.includes('.') ||
+		/^[\d.]+$/.test(host)
+	) {
+		return undefined
+	}
+	return { domain: host, source: 'baseUrl' }
 }

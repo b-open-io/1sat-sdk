@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { getDisplayLabel } from '../../shared/url-types'
+import { getDisplayLabel, type InternalPage } from '../../shared/url-types'
 import { parseUrl } from './url-parser'
 
 // ─── Internal pages ─────────────────────────────────────────────────────────
@@ -69,7 +69,7 @@ describe('parseUrl — internal pages', () => {
 	})
 
 	it('parses all internal pages', () => {
-		const pages = [
+		const pages: InternalPage[] = [
 			'wallet/overview',
 			'wallet/send',
 			'wallet/receive',

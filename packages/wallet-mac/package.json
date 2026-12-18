@@ -1,6 +1,6 @@
 {
   "name": "@1sat/wallet-mac",
-  "version": "0.0.7",
+  "version": "0.1.2",
   "description": "macOS wallet runtime with Secure Enclave and native UI",
   "type": "module",
   "main": "./dist/index.js",
@@ -28,10 +28,11 @@
     "@1sat/vault": "workspace:*"
   },
   "peerDependencies": {
-    "@bsv/sdk": "^2.1.9"
+    "@bsv/sdk": "^4.2.1"
   },
   "devDependencies": {
-    "@bsv/sdk": "^2.1.9",
-    "typescript": "^5.9.3"
+    "@bsv/sdk": "^4.2.1",
+    "typescript": "^7.0.2",
+    "@types/bun": "^1.4.5"
   }
 }

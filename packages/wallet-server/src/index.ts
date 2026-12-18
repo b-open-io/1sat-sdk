@@ -1,79 +1,55 @@
-export { createWalletRpcHandler } from './createWalletRpcHandler'
-export type { WalletRpcHandler } from './createWalletRpcHandler'
+export { WalletServerClient } from './client.js'
+export { topUpStorage } from './topUp.js'
+export type { TopUpResult } from './topUp.js'
 
-export { createBearerServer } from './createBearerServer'
-export type {
-	BearerServerConfig,
-	BearerServerHandle,
-} from './createBearerServer'
+export * from './accounts/index.js'
 
-export { createWalletServer } from './createWalletServer'
-export type {
-	WalletServerConfig,
-	WalletServerHandle,
-} from './createWalletServer'
+export type { WalletStorageProvider } from './types.js'
 
-export { WalletServerClient } from './client'
-export { topUpStorage } from './topUp'
-export type { TopUpResult } from './topUp'
-
-export { BILLABLE_METHODS, dispatch, isBillableMethod } from './dispatch'
-export type { DispatchContext, DispatchInput } from './dispatch'
-
-export * from './resolvers'
-export * from './accounts'
-
-export type {
-	IdentityResolver,
-	JsonRpcRequest,
-	JsonRpcResponse,
-	JsonRpcResponseErr,
-	JsonRpcResponseOk,
-	PreDispatchContext,
-	PreDispatchHook,
-	PreDispatchResult,
-	ResolvedIdentity,
-	WalletRpcHandlerConfig,
-	WalletStorageProvider,
-} from './types'
-
-export type { WalletServerAccounts } from './createWalletServer'
-export { createHostServer } from './createHostServer'
+export { createHostServer } from './createHostServer.js'
 export type {
 	HostServerConfig,
 	HostServerHandle,
 	HostServerMessageboxConfig,
-} from './createHostServer'
-export { mountPaymailRoutes } from './paymail/routes'
-export { KnexPendingStore, DEFAULT_TTL_MS } from './paymail/pending'
-export { checkHostingEntitlement } from './paymail/entitlement'
+} from './createHostServer.js'
+export { createStorageServer } from './createStorageServer.js'
+export type { StorageServerConfig } from './createStorageServer.js'
+export { mountPaymailRoutes } from './paymail/routes.js'
+export { KnexPendingStore, DEFAULT_TTL_MS } from './paymail/pending.js'
+export { createAccountResolver } from './paymail/resolvers.js'
 export type {
 	PaymailDeps,
+	PaymailResolver,
 	PendingPayment,
 	PendingStore,
 	ResolvedBind,
-} from './paymail/types'
-export {
-	mountHostingRoutes,
-	type HostingConfig,
-	type HostingConfigProvider,
-} from './hosting/routes'
-export {
-	HostingClient,
-	type HostingPrice,
-	type HostingStatus,
-	type HostingSubscribeResult,
-} from './hosting/client'
-export { buildOpenApiSpec, mountOpenApiRoutes } from './openapi'
-export type { OpenApiOptions, OpenApiSurfaces } from './openapi'
+} from './paymail/types.js'
+export { buildOpenApiSpec, mountOpenApiRoutes } from './openapi/index.js'
+export type { OpenApiOptions, OpenApiSurfaces } from './openapi/index.js'
 export {
 	RedisSessionManager,
 	buildAuthMiddleware,
+	createSessionManager,
 	createSessionRedis,
-	wrapAuthWithSessionHydration,
-} from './sessions/redisSessionManager'
+} from './sessions/redisSessionManager.js'
 export type {
 	RedisSessionManagerOptions,
 	SessionRedis,
 	SessionStoreConfig,
-} from './sessions/redisSessionManager'
+} from './sessions/redisSessionManager.js'
+export {
+	WALLET_METHODS,
+	walletMethodSet,
+	NO_ARG_METHODS,
+} from './brc100/methods.js'
+export type { WalletMethod } from './brc100/methods.js'
+export {
+	createBRC100Router,
+	defaultParseOrigin,
+} from './brc100/router.js'
+export type {
+	BRC100WalletHandle,
+	BRC100RouterConfig,
+} from './brc100/router.js'
+export { startBRC100Server } from './brc100/server.js'
+export type { BRC100ServerHandle } from './brc100/server.js'

@@ -4,7 +4,13 @@
 
 Command-line interface for 1Sat Ordinals on BSV.
 
-Requires the [Bun](https://bun.sh) runtime. Install Bun first:
+Runs on Node ≥ 22.13 or [Bun](https://bun.sh) ≥ 1.2. With Node:
+
+```bash
+npm i -g @1sat/cli      # or: npx @1sat/cli <command>
+```
+
+With Bun (the published bin has a `node` shebang; pass `--bun` to force Bun when both are installed):
 
 ```
 curl -fsSL https://bun.sh/install | bash
@@ -19,7 +25,7 @@ bun add -g @1sat/cli
 Or run without installing:
 
 ```
-bunx @1sat/cli
+bunx --bun @1sat/cli
 ```
 
 ---
@@ -218,7 +224,7 @@ OpNS (Ordinals Name System) binds your BAP identity to an on-chain name inscript
 
 ```bash
 1sat opns lookup                               # List OpNS names in your wallet
-1sat opns register --outpoint <txid.vout>      # Bind your identity to a name
+1sat opns register --id <id> --domain <host>   # Bind your identity to a name
 1sat opns deregister --outpoint <txid.vout>    # Remove the identity binding
 ```
 
@@ -226,14 +232,27 @@ OpNS (Ordinals Name System) binds your BAP identity to an on-chain name inscript
 
 ### Sweep
 
-Import assets from an external private key (e.g., a legacy P2PKH wallet) into your BRC-100 wallet.
+Import assets from an external private key (legacy P2PKH / Yours backup WIF) into the BRC-100 wallet.
 
 ```bash
-1sat sweep scan --wif <key>     # Preview what a key holds (BSV, ordinals, tokens)
-1sat sweep import --wif <key>   # Import everything into your wallet
+1sat sweep scan --wif <key>
+1sat sweep import --wif <key> --dry-run
+1sat sweep import --wif <key>
+1sat sweep import --wif <key> --only opns,bsv20
+1sat sweep import --wif <key> --skip bsv21
 ```
 
-`scan` is non-destructive. `import` broadcasts transactions — confirm when prompted or pass `--yes`.
+`scan` is the full inventory. `import --dry-run` is the same plan after `--only` / `--skip`. `import` with no class flags attempts every class that can move into BRC-100:
+
+| Class | Destination |
+|---|---|
+| `bsv` | Funding |
+| `ordinals` | `1sat` basket |
+| `opns` | `opns` basket |
+| `bsv20` | `bsv20` basket (ticker identity) |
+| `bsv21` | `bsv21` basket (deploy-outpoint identity) |
+
+Listed OrdLocks cancel into the destination in the same transaction. Time-locks and RUN outputs stay as leftover. `--only` and `--skip` take `bsv,ordinals,opns,bsv20,bsv21`. Confirm when prompted, or pass `--yes`.
 
 ---
 
@@ -325,3 +344,23 @@ The CLI is pure Bun with no framework. Arg parsing is manual (`src/args.ts`). Bu
 ## License
 
 MIT
+
+### Authenticated HTTP requests
+
+`1sat authfetch <method> <url> [--body <json|@file> | --body-hex <hex> | --body-file <path>] [--header 'K: V']`
+uses the SDK's BRC-104 AuthFetch with CLI wallet keys. `--body-hex` and
+`--body-file` send raw bytes (Content-Type `application/octet-stream` unless a
+`--header` sets it); only one body option may be given. A response whose
+Content-Type is not text or JSON prints as hex (`bodyHex` with `--json`). If the SDK reports
+missing response authentication headers, only GET and HEAD may retry using
+plain fetch for public reads. Other methods fail with an unknown-outcome
+warning: verify activity before retrying, since the server may already have
+executed the request.
+
+A 402 response requires interactive payment confirmation or explicit `--yes`.
+Without `--yes` and a terminal on both stdin and stdout, the command returns
+`approval_required` with exit status 1 and makes no payment retry. Use `--json`
+for structured output; `satoshis` is included only when the public payment
+header is a nonnegative safe integer of at most 16 decimal digits. Review the
+payment before rerunning with `--yes`; this authorizes the existing SDK payment
+flow. It does not impose a spending cap. `--quiet` suppresses output as usual.

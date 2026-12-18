@@ -268,12 +268,18 @@ const { wallet, services } = await createNodeWallet({
 
 # Ordinals
 1sat ordinals list
-1sat ordinals mint --file image.png
-1sat ordinals sell --outpoint <txid.vout> --price 10000
+1sat ordinals inscribe --file image.png
+1sat ordinals send --id <id> --to <addr>
 
 # BSV21 tokens
-1sat tokens balances
-1sat tokens send --token-id <id> --to <addr> --amount 100
+1sat bsv21 balances
+1sat bsv21 send --token-id <id> --amount 100 --to <addr>
+
+# Sweep a legacy WIF into this wallet
+1sat sweep scan --wif <key>
+1sat sweep import --wif <key> --dry-run
+1sat sweep import --wif <key>
+1sat sweep import --wif <key> --only opns,bsv20
 
 # Identity
 1sat identity create
@@ -281,6 +287,10 @@ const { wallet, services } = await createNodeWallet({
 
 # Run any registered action by name
 1sat action sendBsv '{"requests":[{"address":"1A1z...","satoshis":1000}]}'
+1sat action sendBsv '{"requests":[{"handle":"@alice@example.com","satoshis":1000,"memo":"hi"}]}'
+
+# Pull payment_inbox (PeerPay) and transaction-delivery (1Color tokens, BRC-169 handle payments)
+1sat messagebox sync   # add --overlay <url> to receive 1Color tokens (submitted there first)
 ```
 
 The CLI resolves your key from `PRIVATE_KEY_WIF` (env var, good for CI) or `~/.1sat/keys.bep` (encrypted keyfile created by `1sat init`). Pass `--json` for machine-readable output on any command.
@@ -456,7 +466,7 @@ if (
 | `@1sat/react` | 0.0.7 | React hooks and ConnectButton component |
 | `@1sat/extension` | 0.0.4 | Build browser wallet extensions that implement `window.onesat` |
 | `@1sat/client` | 0.0.16 | API clients for indexer, broadcast (Arcade), and ORDFS |
-| `@1sat/templates` | 0.0.2 | Bitcoin script templates: Inscription, OrdLock, Lock, BSV20, BSV21, AIP, BAP, MAP, Sigma, BSocial |
+| `@1sat/templates` | 0.0.2 | Bitcoin script templates: Inscription, OrdLock, Lock, BSV20, BSV21, OneColor, AIP, BAP, MAP, Sigma, BSocial |
 | `@1sat/types` | 0.0.13 | TypeScript type definitions and protocol constants |
 | `@1sat/utils` | 0.0.11 | Encoding, validation, and key derivation utilities |
 | `@1sat/wallet` | 0.0.24 | BRC-100 wallet engine with indexers, sync, backup, and CWI |
@@ -476,6 +486,9 @@ if (
 | **1Sat Ordinals** | NFT inscriptions on BSV |
 | **BSV20** | Fungible tokens (tick-based, similar to BRC-20) |
 | **BSV21** | Fungible tokens (origin-based, contract-like) |
+| **1Color Tokens (BRC-162)** | Binary encoding of the BSV21 token model, a script prefix in front of any lock (`OneColor` template), held by the wallet's BRC-207 `color` module (`@bsv/color-permission-module`). Actions: `deploy1Color`, `send1Color` (to a BRC-169 handle, delivered per BRC-232 in a signed envelope to the `transaction-delivery` box), the issuer's lifecycle `mint1Color` / `burn1Color` / `endAuthority1Color` / `transferAuthority1Color` and the read `authorities1Color`, `syncTransactionInbox` (receive) |
+| **BRC-169 handle payments** | `sendBsv` with `handle: '@alice@example.com'`: resolve the handle, a BRC-29 output in a protected `noSend` action (BRC-177, the recipient broadcasts), delivered in a signed envelope to the handle's `transaction-delivery` box. `@handle@domain` is BRC-169 only; a bare `handle@domain` (also in the `paymail` field, which is to be deprecated) is tried as BRC-169 first (`https://<domain>/manifest.json` with `metanet.handles`) and falls back to paymail. Receive with `syncTransactionInbox` (run by `1sat messagebox sync`) |
+| **Message boxes** | `transaction-delivery` (BRC-232): 1Color token deliveries and BRC-169 payments (`syncTransactionInbox`). `payment_inbox`: legacy PeerPay / paymail remittances (`syncMessages`) |
 | **MAP** | Magic Attribute Protocol — on-chain metadata |
 | **Sigma** | Transaction data signing and attestation |
 | **OrdLock** | Trustless marketplace listing contract |
@@ -511,6 +524,41 @@ bun run --filter '@1sat/actions' build
 ```
 
 Dependency order for new code: `types` → `utils` → `client` → `templates` → `actions/wallet` → `sdk` → `examples`
+
+## Ecosystem alias lookup
+
+`EcosystemAliasClient` queries `ls_ecosystemalias` at the configured stack host.
+Use `alias`, `domain`, or an empty query (`{}` / skip+limit only). Optional `skip`
+(default 0, maximum 4294967295) and `limit` (default 100, maximum 500).
+
+```ts
+const page = await services.ecosystemAlias.lookup({
+  skip: 100,
+  limit: 100,
+})
+```
+
+Empty query lists every live claim (event `*`). Results preserve HeightScore /
+output-index order and include conflicting claims. Overlay peers still GASP.
+To continue, increase `skip` by the number of returned outputs; an empty page
+ends enumeration. The client does not accept `cursor` or `findAll`.
+
+For a short ecosystem alias, pass that same client to `resolveHandle`:
+
+```ts
+const recipient = await resolveHandle('@alice@sigma', {
+  aliasLookup: services.ecosystemAlias,
+})
+```
+
+The resolver verifies each claim signature and requires the domain's manifest
+to list the alias and publish the matching certifier key. When several domains
+qualify, `EcosystemAliasConflictError.domains` lists them in claim order, oldest
+first. Present those domains for the user to choose, then pass their selection
+as `pinnedAliasDomain`. Apps that surface conflicts through `onAliasConflict`
+can continue with the oldest valid claim. Server callers should supply a
+`fetch` with network egress controls for candidate domains and their
+resolution endpoints.
 
 ## Related
 

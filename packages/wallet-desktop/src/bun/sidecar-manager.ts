@@ -29,7 +29,7 @@ const DEV_SOURCE_DIR = `${process.env.HOME}/code/1sat-stack`
 // Module state
 // ============================================================================
 
-let stackProcess: Subprocess | undefined
+let stackProcess: Subprocess<'ignore', 'pipe', 'pipe'> | undefined
 
 // ============================================================================
 // Config generation

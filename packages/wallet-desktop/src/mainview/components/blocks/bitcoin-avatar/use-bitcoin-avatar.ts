@@ -44,7 +44,6 @@ function getImageProtocols(): ImageProtocols {
 // ---------------------------------------------------------------------------
 
 export function useBitcoinAvatar({
-	address,
 	imageUrl,
 }: UseBitcoinAvatarOptions): UseBitcoinAvatarReturn {
 	const [resolvedUrl, setResolvedUrl] = useState<string | null>(null)
