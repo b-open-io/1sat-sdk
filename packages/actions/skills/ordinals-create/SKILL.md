@@ -170,7 +170,6 @@ const result = await mintCollectionItem.execute(ctx, {
   collectionId: 'collectionTxid_0', // parent collection origin outpoint
   mintNumber: 1,                     // optional
   rank: 1,                           // optional
-  rarityLabel: 'rare',               // optional free-form label
   traits: [],                        // optional CollectionItemTrait[]
   attachments: [],                   // optional CollectionItemAttachment[]
   app: '1sat-wallet',                // optional

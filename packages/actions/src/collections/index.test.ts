@@ -272,7 +272,6 @@ describe('collection references and SIGMA authorship', () => {
 			collectionId: `${'b'.repeat(64)}_1`,
 			mintNumber: 1,
 			rank: 2,
-			rarityLabel: 'rare',
 			traits: [{ name: 'Color', value: 'Blue' }],
 		}
 		const embedded = await mintCollectionItem.execute(ctx, {

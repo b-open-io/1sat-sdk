@@ -362,7 +362,7 @@ export interface CollectionItemSubTypeData {
 	collectionId: string
 	mintNumber?: number
 	rank?: number
-	rarityLabel?: string
+	rarityLabel?: RarityLabels
 	traits?: CollectionItemTrait[]
 	attachments?: CollectionItemAttachment[]
 }

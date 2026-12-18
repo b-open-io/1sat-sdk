@@ -80,8 +80,6 @@ export interface MintCollectionItemInput extends ActionOptions {
 	mintNumber?: number
 	/** Optional rank within the collection */
 	rank?: number
-	/** Optional rarity label for the item */
-	rarityLabel?: string
 	/** Optional item traits */
 	traits?: CollectionItemTrait[]
 	/** Optional file attachments */
@@ -161,9 +159,6 @@ function buildCollectionItemMap(
 		collectionId: input.collectionId,
 		...(input.mintNumber !== undefined && { mintNumber: input.mintNumber }),
 		...(input.rank !== undefined && { rank: input.rank }),
-		...(input.rarityLabel !== undefined && {
-			rarityLabel: input.rarityLabel,
-		}),
 		...(input.traits && input.traits.length > 0 && { traits: input.traits }),
 		...(input.attachments &&
 			input.attachments.length > 0 && { attachments: input.attachments }),
@@ -476,10 +471,6 @@ export const mintCollectionItem: Action<
 				rank: {
 					type: 'integer',
 					description: 'Optional rank within the collection',
-				},
-				rarityLabel: {
-					type: 'string',
-					description: 'Optional rarity label for the item',
 				},
 				traits: {
 					type: 'array',
