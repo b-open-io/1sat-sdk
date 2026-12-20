@@ -145,7 +145,7 @@ const result = await mintCollection.execute(ctx, {
   contentType: 'image/png',
   name: 'My Collection',
   description: 'A series of generative art pieces',
-  quantity: 100,                 // total items in the collection
+  quantity: 100,                 // optional: total items; omit for open-ended
   traits: { background: { /* ... */ } }, // optional CollectionTraits
   rarityLabels: [],              // optional
   royalties: [],                 // optional Royalty[]
@@ -155,7 +155,7 @@ const result = await mintCollection.execute(ctx, {
 console.log('Collection origin:', result.collectionId) // "<txid>_0"
 ```
 
-`MintCollectionInput` requires `base64Content`, `contentType`, `name`, `description`, `quantity` (must be >= 1). Returns `MintCollectionOutput`: `{ txid?, collectionId?, error? }`.
+`MintCollectionInput` requires `base64Content`, `contentType`, `name`, `description`. `quantity` is optional: omit it for an open-ended collection (no `quantity` key is written); when given it must be a positive integer. Returns `MintCollectionOutput`: `{ txid?, collectionId?, error? }`.
 
 ### Create a Collection Item (`mintCollectionItem`)
 
