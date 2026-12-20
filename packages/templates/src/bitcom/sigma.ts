@@ -7,7 +7,6 @@ import {
 	type PrivateKey,
 	type PublicKey,
 	Script,
-	type ScriptChunk,
 	type ScriptTemplate,
 	Signature,
 	SignedMessage,
@@ -100,110 +99,139 @@ function deduceRecovery(
 	return -1
 }
 
-type ScriptOp = { op: number; data: number[]; next: number }
-
-/** Reads one opcode (and its push data) from raw script bytes. */
-function readScriptOp(bytes: number[], at: number): ScriptOp | null {
-	if (at >= bytes.length) return null
-	const op = bytes[at]
-	let start = at + 1
-	let len = 0
-	if (op >= 1 && op <= 75) {
-		len = op
-	} else if (op === 0x4c) {
-		if (start >= bytes.length) return null
-		len = bytes[start]
-		start += 1
-	} else if (op === 0x4d) {
-		if (start + 1 >= bytes.length) return null
-		len = bytes[start] | (bytes[start + 1] << 8)
-		start += 2
-	} else if (op === 0x4e) {
-		if (start + 3 >= bytes.length) return null
-		len =
-			(bytes[start] |
-				(bytes[start + 1] << 8) |
-				(bytes[start + 2] << 16) |
-				(bytes[start + 3] << 24)) >>>
-			0
-		start += 4
-	}
-	const next = start + len
-	if (next > bytes.length) return null
-	return { op, data: bytes.slice(start, next), next }
+type ScriptToken = {
+	op: number
+	start: number
+	end: number
+	/** Present for data pushes (OP_0 through OP_PUSHDATA4), absent for opcodes. */
+	data?: number[]
 }
 
 /**
- * Byte ranges of each SIGMA section, found the way `computeDataHash` finds
- * them: `sigma` is where the `SIGMA` push starts (just after its separator)
- * and `end` is just past its four fields (algorithm, address, signature, vin).
+ * Splits raw script bytes into opcodes and pushes, one token each. Unlike
+ * `Script.fromBinary`, nothing after an OP_RETURN is folded into one chunk.
+ * `complete` is false when a push runs past the end of the script.
  */
-function sigmaSpans(bytes: number[]): { sigma: number; end: number }[] {
-	const spans: { sigma: number; end: number }[] = []
+function tokenize(bytes: number[]): {
+	tokens: ScriptToken[]
+	complete: boolean
+} {
+	const tokens: ScriptToken[] = []
 	let pos = 0
 	while (pos < bytes.length) {
-		const op = readScriptOp(bytes, pos)
-		if (!op) break
-		pos = op.next
-		if (op.op !== OP.OP_RETURN && !(op.op === 1 && op.data[0] === 0x7c)) {
+		const start = pos
+		const op = bytes[pos++]
+		let len = -1
+		if (op === OP.OP_0) {
+			len = 0
+		} else if (op >= 0x01 && op <= 0x4b) {
+			len = op
+		} else if (op === OP.OP_PUSHDATA1) {
+			if (pos + 1 > bytes.length) return { tokens, complete: false }
+			len = bytes[pos]
+			pos += 1
+		} else if (op === OP.OP_PUSHDATA2) {
+			if (pos + 2 > bytes.length) return { tokens, complete: false }
+			len = bytes[pos] | (bytes[pos + 1] << 8)
+			pos += 2
+		} else if (op === OP.OP_PUSHDATA4) {
+			if (pos + 4 > bytes.length) return { tokens, complete: false }
+			len =
+				(bytes[pos] |
+					(bytes[pos + 1] << 8) |
+					(bytes[pos + 2] << 16) |
+					(bytes[pos + 3] << 24)) >>>
+				0
+			pos += 4
+		}
+		if (len === -1) {
+			tokens.push({ op, start, end: pos })
 			continue
 		}
-		const sigma = pos
-		const marker = readScriptOp(bytes, pos)
-		if (!marker) break
-		pos = marker.next
-		if (marker.op !== 5 || toUTF8(marker.data) !== SIGMA_PREFIX) continue
-		let end = pos
-		for (let field = 0; field < 4; field++) {
-			const f = readScriptOp(bytes, end)
-			if (!f) break
-			end = f.next
-		}
-		spans.push({ sigma, end })
-		pos = end
+		if (pos + len > bytes.length) return { tokens, complete: false }
+		tokens.push({
+			op,
+			start,
+			end: pos + len,
+			data: bytes.slice(pos, pos + len),
+		})
+		pos += len
 	}
-	return spans
+	return { tokens, complete: true }
+}
+
+/** OP_RETURN, or exactly `01 7c` (a direct one-byte push of `|`). */
+function isSeparatorToken(t: ScriptToken): boolean {
+	return t.op === OP.OP_RETURN || (t.op === 0x01 && t.data?.[0] === 0x7c)
+}
+
+type SigmaSection = {
+	/** Where the separator starts; the instance signs every byte before it. */
+	separatorStart: number
+	/** Where the `SIGMA` push starts. */
+	sigmaStart: number
+	/** Just past the vin push. */
+	end: number
+	/** Index of the `SIGMA` push among the script's tokens. */
+	sigmaTokenIndex: number
+	/**
+	 * The protocol index `BitCom.decode` gives this section: 0 for the
+	 * protocol right after an OP_RETURN, plus one for each `01 7c` since.
+	 */
+	bitcomIndex: number
+	/** algorithm, address, signature, vin */
+	fields: [number[], number[], number[], number[]]
+}
+
+/**
+ * The one SIGMA scanner. Hashing, counting, parsing, signing and replacing
+ * all read instances from here, so index N names the same section for each.
+ *
+ * A section is a separator (OP_RETURN or `01 7c`), then a push of `SIGMA`,
+ * then four data pushes, none of them a separator. Anything else is not an
+ * instance, and scanning resumes at the token after the rejected separator.
+ */
+function scanSigma(bytes: number[]): SigmaSection[] {
+	const { tokens } = tokenize(bytes)
+	const sections: SigmaSection[] = []
+	let protocolIndex = 0
+	for (let i = 0; i + 5 < tokens.length; i++) {
+		if (tokens[i].op === OP.OP_RETURN) protocolIndex = 0
+		else if (isSeparatorToken(tokens[i])) protocolIndex++
+		if (!isSeparatorToken(tokens[i])) continue
+		const marker = tokens[i + 1]
+		if (!marker.data || toUTF8(marker.data) !== SIGMA_PREFIX) continue
+		const fields = tokens.slice(i + 2, i + 6)
+		if (fields.some((f) => !f.data || isSeparatorToken(f))) continue
+		sections.push({
+			separatorStart: tokens[i].start,
+			sigmaStart: marker.start,
+			end: tokens[i + 5].end,
+			sigmaTokenIndex: i + 1,
+			bitcomIndex: protocolIndex,
+			fields: fields.map((f) => f.data as number[]) as SigmaSection['fields'],
+		})
+		i += 5
+	}
+	return sections
 }
 
 /**
  * Bytes to put between a script and a SIGMA tape appended to it: nothing when
  * the script ends in a bare OP_RETURN (that OP_RETURN is the separator), `|`
- * when it already has an OP_RETURN with data, otherwise OP_RETURN.
+ * when it already has an OP_RETURN, otherwise OP_RETURN. Read from the same
+ * tokens as `scanSigma`. Throws on a script whose last push is truncated:
+ * appended bytes would land inside that push.
  */
 function sigmaSeparator(script: Script): number[] {
-	const last = script.chunks[script.chunks.length - 1]
-	if (last?.op === OP.OP_RETURN && !last.data?.length) return []
-	return script.chunks.some((c) => c.op === OP.OP_RETURN)
-		? [1, 0x7c]
-		: [OP.OP_RETURN]
-}
-
-function isSigmaChunk(chunk: ScriptChunk): boolean {
-	return !!chunk.data && toUTF8(chunk.data) === SIGMA_PREFIX
-}
-
-function isEmbeddedOpReturn(chunk: ScriptChunk): boolean {
-	return chunk.op === OP.OP_RETURN && !!chunk.data && chunk.data.length > 0
-}
-
-function tryParseSigAt(
-	chunks: ScriptChunk[],
-	i: number,
-	targetVout: number,
-): Sig | null {
-	if (i + 4 >= chunks.length) return null
-	const algo = chunks[i + 1]
-	const addr = chunks[i + 2]
-	const sig = chunks[i + 3]
-	const vin = chunks[i + 4]
-	if (!algo?.data || !addr?.data || !sig?.data || !vin?.data) return null
-	return {
-		algorithm: toUTF8(algo.data) as SigmaAlgorithm,
-		address: toUTF8(addr.data),
-		signature: toBase64(sig.data),
-		vin: Number.parseInt(toUTF8(vin.data), 10),
-		targetVout,
+	const { tokens, complete } = tokenize(script.toBinary())
+	if (!complete) {
+		throw new Error(
+			'SIGMA: the script ends in a truncated push, so a SIGMA cannot be appended to it',
+		)
 	}
+	if (tokens[tokens.length - 1]?.op === OP.OP_RETURN) return []
+	return tokens.some((t) => t.op === OP.OP_RETURN) ? [1, 0x7c] : [OP.OP_RETURN]
 }
 
 /**
@@ -256,38 +284,16 @@ export default class Sigma implements ScriptTemplate {
 	 */
 	static computeDataHash(script: Script, sigmaInstance = 0): number[] {
 		const bytes = script.toBinary()
-		const readOp = (at: number) => readScriptOp(bytes, at)
-
-		let occurrences = 0
-		let prevPos = 0
-		let pos = 0
-		while (pos < bytes.length) {
-			const op = readOp(pos)
-			if (!op) break
-			pos = op.next
-			const isSeparator =
-				op.op === OP.OP_RETURN || (op.op === 1 && op.data[0] === 0x7c)
-			if (isSeparator) {
-				const next = readOp(pos)
-				if (!next) {
-					// A trailing bare OP_RETURN is the separator for the next SIGMA
-					// appended after it, so that SIGMA signs the bytes before it.
-					if (op.op === OP.OP_RETURN && occurrences === sigmaInstance) {
-						return Hash.sha256(bytes.slice(0, prevPos))
-					}
-					break
-				}
-				pos = next.next
-				if (next.op === 5 && toUTF8(next.data) === SIGMA_PREFIX) {
-					if (occurrences === sigmaInstance) {
-						return Hash.sha256(bytes.slice(0, prevPos))
-					}
-					occurrences++
-				}
-			}
-			prevPos = pos
+		const section = scanSigma(bytes)[sigmaInstance]
+		if (section) return Hash.sha256(bytes.slice(0, section.separatorStart))
+		// No such instance yet: hash what the next one appended would sign.
+		// After a trailing bare OP_RETURN that is the bytes before it, because
+		// the OP_RETURN is its separator.
+		const { tokens } = tokenize(bytes)
+		const last = tokens[tokens.length - 1]
+		if (last?.op === OP.OP_RETURN && last.end === bytes.length) {
+			return Hash.sha256(bytes.slice(0, last.start))
 		}
-
 		return Hash.sha256(bytes)
 	}
 
@@ -308,64 +314,28 @@ export default class Sigma implements ScriptTemplate {
 	}
 
 	static parseFromScript(script: Script, targetVout = 0): Sig[] {
-		const instances: Sig[] = []
-		const chunks = script.chunks
-
-		for (let i = 0; i < chunks.length; i++) {
-			const chunk = chunks[i]
-
-			if (isSigmaChunk(chunk)) {
-				const parsed = tryParseSigAt(chunks, i, targetVout)
-				if (parsed) {
-					instances.push(parsed)
-					i += 4
-				}
-			} else if (isEmbeddedOpReturn(chunk)) {
-				try {
-					const inner = Script.fromBinary(chunk.data!).chunks
-					for (let j = 0; j < inner.length; j++) {
-						if (isSigmaChunk(inner[j])) {
-							const parsed = tryParseSigAt(inner, j, targetVout)
-							if (parsed) {
-								instances.push(parsed)
-								j += 4
-							}
-						}
-					}
-				} catch {}
-			}
-		}
-
-		return instances
+		return scanSigma(script.toBinary()).map(
+			({ fields: [algo, addr, sig, vin] }) => ({
+				algorithm: toUTF8(algo) as SigmaAlgorithm,
+				address: toUTF8(addr),
+				signature: toBase64(sig),
+				vin: Number.parseInt(toUTF8(vin), 10),
+				targetVout,
+			}),
+		)
 	}
 
 	static countInstances(script: Script): number {
-		return Sigma.parseFromScript(script).length
+		return scanSigma(script.toBinary()).length
 	}
 
+	/**
+	 * Index of instance `instanceIndex`'s `SIGMA` push among the script's
+	 * opcodes and pushes, read from raw bytes (nothing folded after
+	 * OP_RETURN), or -1 when there is no such instance.
+	 */
 	static findPosition(script: Script, instanceIndex: number): number {
-		const chunks = script.chunks
-		let n = 0
-
-		for (let i = 0; i < chunks.length; i++) {
-			const chunk = chunks[i]
-
-			if (isSigmaChunk(chunk)) {
-				if (n === instanceIndex) return i
-				n++
-			} else if (isEmbeddedOpReturn(chunk)) {
-				try {
-					for (const ic of Script.fromBinary(chunk.data!).chunks) {
-						if (isSigmaChunk(ic)) {
-							if (n === instanceIndex) return i
-							n++
-						}
-					}
-				} catch {}
-			}
-		}
-
-		return -1
+		return scanSigma(script.toBinary())[instanceIndex]?.sigmaTokenIndex ?? -1
 	}
 
 	static signTransaction(
@@ -386,9 +356,7 @@ export default class Sigma implements ScriptTemplate {
 		const algorithm = options.algorithm ?? SigmaAlgorithm.BSM
 		const vin = refVin === -1 ? targetVout : refVin
 
-		const existing = sigmaSpans(
-			tx.outputs[targetVout].lockingScript.toBinary(),
-		).length
+		const existing = Sigma.countInstances(tx.outputs[targetVout].lockingScript)
 		if (sigmaInstance > existing) {
 			throw new Error(
 				`SIGMA sign: sigmaInstance ${sigmaInstance} is past the end; output ${targetVout} has ${existing} SIGMA instance(s), so the next one is ${existing}`,
@@ -512,13 +480,13 @@ export default class Sigma implements ScriptTemplate {
 		const sigmaScript = Script.fromASM(signedAsm)
 		const output = tx.outputs[targetVout]
 		const bytes = output.lockingScript.toBinary()
-		const spans = sigmaSpans(bytes)
+		const spans = scanSigma(bytes)
 
 		let lockingScript: Script
 		if (sigmaInstance < spans.length) {
-			const { sigma, end } = spans[sigmaInstance]
+			const { sigmaStart, end } = spans[sigmaInstance]
 			lockingScript = Script.fromBinary([
-				...bytes.slice(0, sigma),
+				...bytes.slice(0, sigmaStart),
 				...sigmaScript.toBinary(),
 				...bytes.slice(end),
 			])
@@ -554,31 +522,48 @@ export default class Sigma implements ScriptTemplate {
 		for (let protoIdx = 0; protoIdx < bitcom.protocols.length; protoIdx++) {
 			const protocol = bitcom.protocols[protoIdx]
 			if (protocol.protocol === SIGMA_PREFIX) {
-				try {
-					const chunks = Script.fromBinary(protocol.script).chunks
-					if (chunks?.length < 4) continue
-
-					sigmas.push(
-						new Sigma({
-							bitcomIndex: protoIdx,
-							algorithm: toUTF8(chunks[0].data ?? []) as SigmaAlgorithm,
-							address: toUTF8(chunks[1].data ?? []),
-							signature: Array.from(chunks[2].data ?? []),
-							vin: Number.parseInt(toUTF8(chunks[3].data ?? []), 10),
-							valid: undefined,
-						}),
-					)
-				} catch {}
+				// Same field rule as scanSigma: four data pushes, none a separator.
+				const fields = tokenize(protocol.script).tokens.slice(0, 4)
+				if (
+					fields.length < 4 ||
+					fields.some((f) => !f.data || isSeparatorToken(f))
+				) {
+					continue
+				}
+				const [algo, addr, sig, vin] = fields.map((f) => f.data as number[])
+				sigmas.push(
+					new Sigma({
+						bitcomIndex: protoIdx,
+						algorithm: toUTF8(algo) as SigmaAlgorithm,
+						address: toUTF8(addr),
+						signature: sig,
+						vin: Number.parseInt(toUTF8(vin), 10),
+						valid: undefined,
+					}),
+				)
 			}
 		}
 
 		return sigmas
 	}
 
+	/**
+	 * Every SIGMA instance in the script, read by the same scanner as
+	 * `parseFromScript` and `verifyTransaction`. `bitcomIndex` is the protocol
+	 * index `BitCom.decode` gives the section.
+	 */
 	static decodeFromScript(script: Script | LockingScript): Sigma[] {
-		const bitcom = BitCom.decode(script)
-		if (bitcom == null) return []
-		return Sigma.decode(bitcom)
+		return scanSigma(script.toBinary()).map(
+			({ bitcomIndex, fields: [algo, addr, sig, vin] }) =>
+				new Sigma({
+					bitcomIndex,
+					algorithm: toUTF8(algo) as SigmaAlgorithm,
+					address: toUTF8(addr),
+					signature: sig,
+					vin: Number.parseInt(toUTF8(vin), 10),
+					valid: undefined,
+				}),
+		)
 	}
 
 	static createSignature(

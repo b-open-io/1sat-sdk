@@ -12,6 +12,7 @@ import {
 	type TransactionOutput,
 	Utils,
 } from '@bsv/sdk'
+import BitCom from './bitcom.js'
 import Sigma, { SigmaAlgorithm } from './sigma.js'
 
 const { toHex, toArray, toBase64 } = Utils
@@ -385,5 +386,101 @@ describe('Sigma Protocol', () => {
 				Sigma.signTransaction(signAll(1), keys[1], { sigmaInstance: 2 }),
 			).toThrow(/sigmaInstance 2 is past the end/)
 		})
+	})
+	describe('malformed SIGMA sections are not instances', () => {
+		const push = (text: string) => [text.length, ...toArray(text, 'utf8')]
+		// OP_0 OP_RETURN "SIGMA" "BSM" <bad field>: a SIGMA header whose
+		// address slot is a separator, or an opcode rather than a push.
+		const cases = [
+			{ name: 'a `|` separator in a field slot', badField: [1, 0x7c] },
+			{ name: 'a non-push opcode in a field slot', badField: [OP.OP_DUP] },
+		]
+		for (const { name, badField } of cases) {
+			it(`skips a section with ${name}; every reader agrees`, () => {
+				const base = Script.fromBinary([
+					OP.OP_0,
+					OP.OP_RETURN,
+					...push('SIGMA'),
+					...push('BSM'),
+					...badField,
+				])
+				const baseBytes = base.toBinary()
+				const tx = new Transaction(
+					1,
+					[],
+					[{ satoshis: 0, lockingScript: base } as TransactionOutput],
+				)
+				expect(Sigma.countInstances(base)).toBe(0)
+
+				const { signedTx } = Sigma.signTransaction(tx, privateKey)
+				const script = signedTx.outputs[0].lockingScript
+				const bytes = script.toBinary()
+				// Appended after a `|` (the base already has an OP_RETURN).
+				expect(bytes.slice(0, baseBytes.length + 2)).toEqual([
+					...baseBytes,
+					1,
+					0x7c,
+				])
+
+				// Parse, count, decode, hash and verify all see one instance:
+				// the appended one.
+				expect(Sigma.countInstances(script)).toBe(1)
+				expect(Sigma.decodeFromScript(script)).toHaveLength(1)
+				const sigs = Sigma.parseFromScript(script)
+				expect(sigs).toHaveLength(1)
+				expect(sigs[0].address).toBe(privateKey.toAddress())
+				// Tokens: OP_0 OP_RETURN SIGMA BSM <bad> | SIGMA ...
+				expect(Sigma.findPosition(script, 0)).toBe(6)
+				expect(Sigma.computeDataHash(script, 0)).toEqual(Hash.sha256(baseBytes))
+				expect(Sigma.computeDataHash(script, 1)).toEqual(Hash.sha256(bytes))
+				expect(Sigma.verifyTransaction(signedTx, 0, 0)).toBe(true)
+
+				// Signing agrees on the count: 1 appends, 2 is past the end.
+				expect(() =>
+					Sigma.signTransaction(signedTx, privateKey2, { sigmaInstance: 2 }),
+				).toThrow(/past the end/)
+				const { signedTx: two } = Sigma.signTransaction(signedTx, privateKey2, {
+					sigmaInstance: 1,
+				})
+				expect(Sigma.verifyTransaction(two, 0, 0)).toBe(true)
+				expect(Sigma.verifyTransaction(two, 0, 1)).toBe(true)
+
+				// Replacing instance 0 rewrites the section the verifier reads,
+				// not the malformed header before it.
+				const { signedTx: replaced } = Sigma.signTransaction(
+					signedTx,
+					privateKey2,
+					{ sigmaInstance: 0 },
+				)
+				const after = replaced.outputs[0].lockingScript
+				expect(after.toBinary().slice(0, baseBytes.length + 2)).toEqual(
+					bytes.slice(0, baseBytes.length + 2),
+				)
+				expect(Sigma.countInstances(after)).toBe(1)
+				expect(Sigma.parseFromScript(after)[0].address).toBe(
+					privateKey2.toAddress(),
+				)
+				expect(Sigma.verifyTransaction(replaced, 0, 0)).toBe(true)
+			})
+		}
+	})
+	it('decodeFromScript keeps the BitCom protocol index', () => {
+		// OP_0 OP_RETURN MAP SET app x, then `|` SIGMA ...: SIGMA is protocol 1.
+		const base = Script.fromASM(
+			`OP_0 OP_RETURN ${['1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5', 'SET', 'app', 'x'].map((t) => toHex(toArray(t))).join(' ')}`,
+		)
+		const tx = new Transaction(
+			1,
+			[],
+			[{ satoshis: 0, lockingScript: base } as TransactionOutput],
+		)
+		const script = Sigma.signTransaction(tx, privateKey).signedTx.outputs[0]
+			.lockingScript
+		const fromBitCom = Sigma.decode(BitCom.decode(script)!)
+		const fromScript = Sigma.decodeFromScript(script)
+		expect(fromBitCom).toHaveLength(1)
+		expect(fromScript).toHaveLength(1)
+		expect(fromBitCom[0].data.bitcomIndex).toBe(1)
+		expect(fromScript[0].data.bitcomIndex).toBe(fromBitCom[0].data.bitcomIndex)
 	})
 })
