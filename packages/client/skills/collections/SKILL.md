@@ -63,7 +63,8 @@ overlay's admission shape.
 
 `mintCollectionItem({ ref })` is supported when the action input exposes
 `ref`; it emits an `ord-fs/json` inscription with `.` pointing at the supplied
-absolute reference, optionally with a version selector. This standalone helper
+absolute reference. Version selectors (`:-1`) are rejected because ORDFS
+directory entries do not resolve them. This standalone helper
 rejects `_N`: it creates no sibling content output and `_0` refers to itself.
 Lower-level multi-output ORDFS builders may use relative references when they
 create those content outputs. Collection IDs accept dot or underscore

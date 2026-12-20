@@ -163,6 +163,8 @@ describe('collection references and SIGMA authorship', () => {
 				`${txid}_01`,
 				`${txid}_4294967296:-1`,
 				`${txid}_1:2junk`,
+				`${txid}_3:-1`,
+				`${txid}_3:0`,
 				[`${txid}_1`] as unknown as string,
 			]) {
 				const result = await mintCollectionItem.execute(ctx, {
@@ -279,7 +281,7 @@ describe('collection references and SIGMA authorship', () => {
 			base64Content: 'aW1hZ2U=',
 			contentType: 'image/png',
 		})
-		const ref = `${'c'.repeat(64)}_3:-1`
+		const ref = `${'c'.repeat(64)}_3`
 		const referenced = await mintCollectionItem.execute(ctx, {
 			...metadata,
 			ref,

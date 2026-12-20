@@ -181,8 +181,8 @@ content source:
 
 - `base64Content` plus `contentType` embeds new content.
 - `ref` creates an `ord-fs/json` body such as `{ ".": "<txid>_<vout>" }`,
-  pointing to existing content. Absolute references may include a version
-  selector such as `:-1`. This standalone helper rejects relative `_N`
+  pointing to existing content. Version selectors such as `:-1` are
+  rejected: ORDFS directory entries do not resolve them. This standalone helper rejects relative `_N`
   references because it creates no sibling content outputs; `_0` would refer
   to the item itself. Lower-level multi-output ORDFS builders can use relative
   references when they create the corresponding content outputs.

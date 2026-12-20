@@ -67,7 +67,11 @@ export interface MintCollectionOutput {
 export interface MintCollectionItemInput extends ActionOptions {
 	/** Base64 encoded item artwork. Mutually exclusive with `ref`. */
 	base64Content?: string
-	/** Existing ORDFS reference used as the item's default content. */
+	/**
+	 * Existing ORDFS reference used as the item's default content: a plain
+	 * "<txid>_<vout>" outpoint. Version selectors (":-1", ":0") are rejected
+	 * because ORDFS directory entries do not resolve them.
+	 */
 	ref?: string
 	/** Content type of embedded artwork. Required with `base64Content`. */
 	contentType?: string
@@ -448,7 +452,7 @@ export const mintCollectionItem: Action<
 				ref: {
 					type: 'string',
 					description:
-						'Existing ORDFS reference used as the item default content',
+						'Existing ORDFS reference "<txid>_<vout>" used as the item default content (no version selector)',
 				},
 				contentType: {
 					type: 'string',
@@ -500,7 +504,7 @@ export const mintCollectionItem: Action<
 			if (hasRef) {
 				const match =
 					typeof input.ref === 'string' &&
-					/^[0-9a-fA-F]{64}_(0|[1-9]\d*)(?::-?\d+)?$/.exec(input.ref)
+					/^[0-9a-fA-F]{64}_(0|[1-9]\d*)$/.exec(input.ref)
 				if (!match || Number(match[1]) > 0xffffffff) {
 					return { error: `invalid-ref: ${input.ref}` }
 				}
