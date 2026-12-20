@@ -100,6 +100,71 @@ function deduceRecovery(
 	return -1
 }
 
+type ScriptOp = { op: number; data: number[]; next: number }
+
+/** Reads one opcode (and its push data) from raw script bytes. */
+function readScriptOp(bytes: number[], at: number): ScriptOp | null {
+	if (at >= bytes.length) return null
+	const op = bytes[at]
+	let start = at + 1
+	let len = 0
+	if (op >= 1 && op <= 75) {
+		len = op
+	} else if (op === 0x4c) {
+		if (start >= bytes.length) return null
+		len = bytes[start]
+		start += 1
+	} else if (op === 0x4d) {
+		if (start + 1 >= bytes.length) return null
+		len = bytes[start] | (bytes[start + 1] << 8)
+		start += 2
+	} else if (op === 0x4e) {
+		if (start + 3 >= bytes.length) return null
+		len =
+			(bytes[start] |
+				(bytes[start + 1] << 8) |
+				(bytes[start + 2] << 16) |
+				(bytes[start + 3] << 24)) >>>
+			0
+		start += 4
+	}
+	const next = start + len
+	if (next > bytes.length) return null
+	return { op, data: bytes.slice(start, next), next }
+}
+
+/**
+ * Byte ranges of each SIGMA section, found the way `computeDataHash` finds
+ * them: `sigma` is where the `SIGMA` push starts (just after its separator)
+ * and `end` is just past its four fields (algorithm, address, signature, vin).
+ */
+function sigmaSpans(bytes: number[]): { sigma: number; end: number }[] {
+	const spans: { sigma: number; end: number }[] = []
+	let pos = 0
+	while (pos < bytes.length) {
+		const op = readScriptOp(bytes, pos)
+		if (!op) break
+		pos = op.next
+		if (op.op !== OP.OP_RETURN && !(op.op === 1 && op.data[0] === 0x7c)) {
+			continue
+		}
+		const sigma = pos
+		const marker = readScriptOp(bytes, pos)
+		if (!marker) break
+		pos = marker.next
+		if (marker.op !== 5 || toUTF8(marker.data) !== SIGMA_PREFIX) continue
+		let end = pos
+		for (let field = 0; field < 4; field++) {
+			const f = readScriptOp(bytes, end)
+			if (!f) break
+			end = f.next
+		}
+		spans.push({ sigma, end })
+		pos = end
+	}
+	return spans
+}
+
 /**
  * Bytes to put between a script and a SIGMA tape appended to it: nothing when
  * the script ends in a bare OP_RETURN (that OP_RETURN is the separator), `|`
@@ -191,37 +256,7 @@ export default class Sigma implements ScriptTemplate {
 	 */
 	static computeDataHash(script: Script, sigmaInstance = 0): number[] {
 		const bytes = script.toBinary()
-		const readOp = (
-			at: number,
-		): { op: number; data: number[]; next: number } | null => {
-			if (at >= bytes.length) return null
-			const op = bytes[at]
-			let start = at + 1
-			let len = 0
-			if (op >= 1 && op <= 75) {
-				len = op
-			} else if (op === 0x4c) {
-				if (start >= bytes.length) return null
-				len = bytes[start]
-				start += 1
-			} else if (op === 0x4d) {
-				if (start + 1 >= bytes.length) return null
-				len = bytes[start] | (bytes[start + 1] << 8)
-				start += 2
-			} else if (op === 0x4e) {
-				if (start + 3 >= bytes.length) return null
-				len =
-					(bytes[start] |
-						(bytes[start + 1] << 8) |
-						(bytes[start + 2] << 16) |
-						(bytes[start + 3] << 24)) >>>
-					0
-				start += 4
-			}
-			const next = start + len
-			if (next > bytes.length) return null
-			return { op, data: bytes.slice(start, next), next }
-		}
+		const readOp = (at: number) => readScriptOp(bytes, at)
 
 		let occurrences = 0
 		let prevPos = 0
@@ -351,6 +386,15 @@ export default class Sigma implements ScriptTemplate {
 		const algorithm = options.algorithm ?? SigmaAlgorithm.BSM
 		const vin = refVin === -1 ? targetVout : refVin
 
+		const existing = sigmaSpans(
+			tx.outputs[targetVout].lockingScript.toBinary(),
+		).length
+		if (sigmaInstance > existing) {
+			throw new Error(
+				`SIGMA sign: sigmaInstance ${sigmaInstance} is past the end; output ${targetVout} has ${existing} SIGMA instance(s), so the next one is ${existing}`,
+			)
+		}
+
 		const inputHash = Sigma.computeInputHash(tx, vin)
 		const dataHash = Sigma.computeDataHash(
 			tx.outputs[targetVout].lockingScript,
@@ -401,7 +445,13 @@ export default class Sigma implements ScriptTemplate {
 			}
 		}
 
-		return Sigma.applyToTransaction(tx, targetVout, signedAsm, sig)
+		return Sigma.applyToTransaction(
+			tx,
+			targetVout,
+			sigmaInstance,
+			signedAsm,
+			sig,
+		)
 	}
 
 	static verifyTransaction(
@@ -438,18 +488,52 @@ export default class Sigma implements ScriptTemplate {
 		)
 	}
 
+	/**
+	 * Writes a signed SIGMA section into `targetVout`, on raw bytes (an ASM
+	 * round trip can re-encode pushes and break the signed data hash).
+	 *
+	 * - `sigmaInstance` equal to the existing count appends a new section
+	 *   after a separator (see `sigmaSeparator`).
+	 * - `sigmaInstance` below the count replaces that section's fields in
+	 *   place; every byte before its separator is kept.
+	 *
+	 * Each instance signs only the bytes before its own separator, so adding
+	 * a later instance keeps earlier ones valid. Replacing an earlier instance
+	 * changes bytes that every later instance signed, so those later
+	 * signatures stop verifying and must be signed again.
+	 */
 	private static applyToTransaction(
 		tx: Transaction,
 		targetVout: number,
+		sigmaInstance: number,
 		signedAsm: string,
 		sig: Sig,
 	): SignResponse {
 		const sigmaScript = Script.fromASM(signedAsm)
 		const output = tx.outputs[targetVout]
+		const bytes = output.lockingScript.toBinary()
+		const spans = sigmaSpans(bytes)
 
-		// Append raw bytes. A toASM/fromASM round trip re-encodes pushes (e.g. a
-		// non-minimal OP_PUSHDATA1), so the bytes on chain would no longer match
-		// the bytes the data hash was computed over.
+		let lockingScript: Script
+		if (sigmaInstance < spans.length) {
+			const { sigma, end } = spans[sigmaInstance]
+			lockingScript = Script.fromBinary([
+				...bytes.slice(0, sigma),
+				...sigmaScript.toBinary(),
+				...bytes.slice(end),
+			])
+		} else if (sigmaInstance === spans.length) {
+			lockingScript = Script.fromBinary([
+				...bytes,
+				...sigmaSeparator(output.lockingScript),
+				...sigmaScript.toBinary(),
+			])
+		} else {
+			throw new Error(
+				`SIGMA sign: sigmaInstance ${sigmaInstance} is past the end; output ${targetVout} has ${spans.length} SIGMA instance(s)`,
+			)
+		}
+
 		const signedTx = new Transaction(
 			tx.version,
 			tx.inputs.map((i) => ({ ...i })),
@@ -457,11 +541,7 @@ export default class Sigma implements ScriptTemplate {
 		)
 		signedTx.outputs[targetVout] = {
 			satoshis: output.satoshis,
-			lockingScript: Script.fromBinary([
-				...output.lockingScript.toBinary(),
-				...sigmaSeparator(output.lockingScript),
-				...sigmaScript.toBinary(),
-			]),
+			lockingScript,
 		} as TransactionOutput
 
 		return { sigmaScript, signedTx, ...sig }

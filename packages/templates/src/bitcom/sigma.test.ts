@@ -301,4 +301,89 @@ describe('Sigma Protocol', () => {
 		expect(Sigma.decodeFromScript(script)).toHaveLength(1)
 		expect(Sigma.verifyTransaction(signedTx)).toBe(true)
 	})
+	describe('several instances on one output', () => {
+		// Throwaway keys.
+		const keys = ['1', '2', '3'].map((k) =>
+			PrivateKey.fromHex(k.padStart(64, '0')),
+		)
+		const anchorTxid =
+			'810755d937913d4228e1a4d192046d96c0642e2678d6a90e1cb794b0c2aeb78c'
+		const freshTx = () =>
+			new Transaction(
+				1,
+				[
+					{
+						sourceTXID: anchorTxid,
+						sourceOutputIndex: 0,
+						unlockingScript: new Script(),
+						sequence: 0xffffffff,
+					} as TransactionInput,
+				],
+				[{ satoshis: 1, lockingScript: script } as TransactionOutput],
+			)
+		const signAll = (n: number) => {
+			let tx = freshTx()
+			for (let i = 0; i < n; i++) {
+				tx = Sigma.signTransaction(tx, keys[i], { sigmaInstance: i }).signedTx
+			}
+			return tx
+		}
+		const expectAllValid = (tx: Transaction, n: number) => {
+			const lockingScript = tx.outputs[0].lockingScript
+			expect(Sigma.countInstances(lockingScript)).toBe(n)
+			const sigs = Sigma.parseFromScript(lockingScript)
+			for (let i = 0; i < n; i++) {
+				expect(sigs[i].address).toBe(keys[i].toAddress())
+				expect(Sigma.verifyTransaction(tx, 0, i)).toBe(true)
+			}
+		}
+
+		for (const n of [2, 3]) {
+			it(`signs and verifies ${n} instances, also after a hex round trip`, () => {
+				const tx = signAll(n)
+				expectAllValid(tx, n)
+				expectAllValid(Transaction.fromHex(tx.toHex()), n)
+			})
+		}
+
+		it('adding an instance leaves the bytes of earlier ones untouched', () => {
+			const two = signAll(2).outputs[0].lockingScript.toBinary()
+			const three = signAll(3).outputs[0].lockingScript.toBinary()
+			expect(three.slice(0, two.length)).toEqual(two)
+		})
+
+		it('replaces instance 0 in place; instance 1 then no longer verifies', () => {
+			const tx = signAll(2)
+			const before = tx.outputs[0].lockingScript.toBinary()
+			// Instance 0 is appended straight after the base, behind a `|` push
+			// (the base already has an OP_RETURN).
+			const sepEnd = script.toBinary().length + 2
+			expect(before.slice(sepEnd - 2, sepEnd)).toEqual([1, 0x7c])
+			const { signedTx } = Sigma.signTransaction(tx, keys[2], {
+				sigmaInstance: 0,
+			})
+			const lockingScript = signedTx.outputs[0].lockingScript
+			const after = lockingScript.toBinary()
+			// Everything before instance 0's separator is unchanged.
+			expect(after.slice(0, sepEnd)).toEqual(before.slice(0, sepEnd))
+			expect(Sigma.countInstances(lockingScript)).toBe(2)
+			const sigs = Sigma.parseFromScript(lockingScript)
+			expect(sigs[0].address).toBe(keys[2].toAddress())
+			expect(sigs[1].address).toBe(keys[1].toAddress())
+			expect(Sigma.verifyTransaction(signedTx, 0, 0)).toBe(true)
+			// Instance 1 signed the old instance 0 bytes: it must be signed again.
+			expect(Sigma.verifyTransaction(signedTx, 0, 1)).toBe(false)
+			const { signedTx: resigned } = Sigma.signTransaction(signedTx, keys[1], {
+				sigmaInstance: 1,
+			})
+			expect(Sigma.verifyTransaction(resigned, 0, 0)).toBe(true)
+			expect(Sigma.verifyTransaction(resigned, 0, 1)).toBe(true)
+		})
+
+		it('refuses an instance past the end', () => {
+			expect(() =>
+				Sigma.signTransaction(signAll(1), keys[1], { sigmaInstance: 2 }),
+			).toThrow(/sigmaInstance 2 is past the end/)
+		})
+	})
 })
