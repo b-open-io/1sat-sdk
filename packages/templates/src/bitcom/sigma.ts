@@ -1,6 +1,6 @@
 import {
-	BSM,
 	BigNumber,
+	BSM,
 	Hash,
 	LockingScript,
 	OP,

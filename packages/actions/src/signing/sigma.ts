@@ -1,7 +1,7 @@
 import { Sigma } from '@1sat/templates'
 import {
-	BSM,
 	BigNumber,
+	BSM,
 	Hash,
 	OP,
 	PublicKey,

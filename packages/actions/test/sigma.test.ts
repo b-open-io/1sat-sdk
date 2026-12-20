@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { Sigma } from '@1sat/templates'
 import {
-	BSM,
 	BigNumber,
+	BSM,
 	ECDSA,
 	Hash,
 	OP,
@@ -13,8 +13,8 @@ import {
 	Utils,
 } from '@bsv/sdk'
 import {
-	SIGMA_COMPACT_SIG_LEN,
 	appendSigmaPlaceholder,
+	SIGMA_COMPACT_SIG_LEN,
 	sealSigma,
 } from '../src/signing/sigma'
 import type { OneSatContext } from '../src/types'
