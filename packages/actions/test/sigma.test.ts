@@ -1,12 +1,25 @@
 import { describe, expect, it } from 'bun:test'
 import { Sigma } from '@1sat/templates'
-import { BigNumber, ECDSA, OP, P2PKH, PrivateKey, Script } from '@bsv/sdk'
+import {
+	BSM,
+	BigNumber,
+	ECDSA,
+	Hash,
+	OP,
+	P2PKH,
+	PrivateKey,
+	Script,
+	Signature,
+	Utils,
+} from '@bsv/sdk'
 import {
 	SIGMA_COMPACT_SIG_LEN,
 	appendSigmaPlaceholder,
 	sealSigma,
 } from '../src/signing/sigma'
 import type { OneSatContext } from '../src/types'
+
+const { toBase64 } = Utils
 
 // Fixed keys, so every run signs the same way. Key 1's address is 34 characters
 // long, the most a P2PKH address can be and what the placeholder reserves; key
@@ -37,14 +50,30 @@ function expectValidSigma(
 	script: Script,
 	inputVout = 0,
 	address = testAddress,
+	instance = 0,
 ): void {
 	const sigmas = Sigma.decodeFromScript(script)
-	expect(sigmas).toHaveLength(1)
-	expect(sigmas[0].data.address).toBe(address)
+	expect(sigmas).toHaveLength(instance + 1)
+	const sigma = sigmas[instance]
+	expect(sigma.data.address).toBe(address)
 	const inputHash = Sigma.computeInputHash(dummyTxid, 0, inputVout)
-	const dataHash = Sigma.computeDataHash(script, 0)
-	const messageHash = Sigma.computeMessageHash(inputHash, dataHash)
-	expect(sigmas[0].verifyWithHashes(messageHash, [])).toBe(true)
+	const dataHash = Sigma.computeDataHash(script, instance)
+	// Protocol: BSM over sha256(inputHash || dataHash), checked independently.
+	const messageHash = Hash.sha256([...inputHash, ...dataHash])
+	const compact = Signature.fromCompact(
+		toBase64(sigma.data.signature),
+		'base64',
+	)
+	expect(
+		BSM.verify(messageHash, compact, testKeyFor(address).toPublicKey()),
+	).toBe(true)
+	expect(sigma.verifyWithHashes(inputHash, dataHash)).toBe(true)
+}
+
+function testKeyFor(address: string): PrivateKey {
+	return [testKey, shortAddressKey].find(
+		(k) => k.toPublicKey().toAddress() === address,
+	) as PrivateKey
 }
 
 describe('SIGMA placeholder and seal', () => {
@@ -118,5 +147,23 @@ describe('SIGMA placeholder and seal', () => {
 		)
 		expect(Sigma.decodeFromScript(sealed)[0].data.vin).toBe(targetVout)
 		expectValidSigma(sealed)
+	})
+	it('signs every prefix byte when the script already carries a SIGMA', async () => {
+		// Second signature on the same output: the verifier for instance 1 hashes
+		// all bytes before its separator, including the first SIGMA tape.
+		const ctx = createMockContext()
+		const once = await sealSigma(
+			ctx,
+			await appendSigmaPlaceholder(ctx, new P2PKH().lock(testAddress)),
+			{ txid: dummyTxid, vout: 0 },
+		)
+		const placeholder = await appendSigmaPlaceholder(ctx, once)
+		const prefix = placeholder.toBinary().slice(0, once.toBinary().length)
+		const twice = await sealSigma(ctx, placeholder, {
+			txid: dummyTxid,
+			vout: 0,
+		})
+		expect(Sigma.computeDataHash(twice, 1)).toEqual(Hash.sha256(prefix))
+		expectValidSigma(twice, 0, testAddress, 1)
 	})
 })

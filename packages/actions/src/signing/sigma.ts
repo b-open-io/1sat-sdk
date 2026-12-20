@@ -2,6 +2,7 @@ import { Sigma } from '@1sat/templates'
 import {
 	BSM,
 	BigNumber,
+	Hash,
 	OP,
 	PublicKey,
 	Script,
@@ -162,7 +163,7 @@ export async function sealSigma(
 
 /**
  * Sign against an anchor outpoint, returning the 65-byte compact signature.
- * `scriptWithTape` is the prefix (no tape); dataHash hashes those bytes.
+ * `scriptPrefix` is the script without this tape; dataHash hashes all its bytes.
  */
 async function signSigma(
 	ctx: OneSatContext,
@@ -176,7 +177,9 @@ async function signSigma(
 		0,
 		inputOutpoint.vout,
 	)
-	const dataHash = Sigma.computeDataHash(scriptPrefix, 0)
+	// The whole prefix is signed: the verifier for this (last) instance hashes
+	// every byte before its separator, including any earlier SIGMA tapes.
+	const dataHash = Hash.sha256(scriptPrefix.toBinary())
 	const messageHash = Sigma.computeMessageHash(inputHash, dataHash)
 	const bsmHash = BSM.magicHash(messageHash)
 

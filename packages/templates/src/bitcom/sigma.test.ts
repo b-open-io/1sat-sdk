@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 import {
+	BSM,
+	Hash,
+	OP,
 	PrivateKey,
 	Script,
+	Signature,
 	Transaction,
 	type TransactionInput,
 	type TransactionOutput,
@@ -9,7 +13,7 @@ import {
 } from '@bsv/sdk'
 import Sigma, { SigmaAlgorithm } from './sigma.js'
 
-const { toHex, toArray } = Utils
+const { toHex, toArray, toBase64 } = Utils
 
 describe('Sigma Protocol', () => {
 	const privateKey = PrivateKey.fromWif(
@@ -188,5 +192,64 @@ describe('Sigma Protocol', () => {
 		})
 		expect(sigma.data.address).toBe('1ACLHVPVnB8AmLCyD5hPQtPCSCccjiUn7H')
 		expect(sigma.verify()).toBe(true)
+	})
+	it('keeps the original script bytes when it signs', () => {
+		// OP_PUSHDATA1 for 3 bytes is non-minimal: an ASM round trip rewrites it
+		// to a direct push, so the signed bytes would differ from the bytes sent.
+		const nonMinimal = Script.fromBinary([
+			OP.OP_FALSE,
+			OP.OP_RETURN,
+			OP.OP_PUSHDATA1,
+			3,
+			1,
+			2,
+			3,
+		])
+		const original = nonMinimal.toBinary()
+		const tx = new Transaction(
+			1,
+			[],
+			[{ satoshis: 0, lockingScript: nonMinimal } as TransactionOutput],
+		)
+		const { signedTx } = Sigma.signTransaction(tx, privateKey)
+		const signed = signedTx.outputs[0].lockingScript.toBinary()
+		expect(signed.slice(0, original.length)).toEqual(original)
+		expect(Sigma.verifyTransaction(signedTx)).toBe(true)
+	})
+
+	it('createSignature signs sha256(inputHash || dataHash) as a BSM message', () => {
+		const inputHash = Hash.sha256(toArray('input', 'utf8'))
+		const dataHash = Hash.sha256(toArray('data', 'utf8'))
+		const sigma = Sigma.createSignature(inputHash, dataHash, privateKey)
+
+		const message = Hash.sha256([...inputHash, ...dataHash])
+		const sig = Signature.fromCompact(toBase64(sigma.data.signature), 'base64')
+		expect(BSM.verify(message, sig, privateKey.toPublicKey())).toBe(true)
+		expect(sigma.verifyWithHashes(inputHash, dataHash)).toBe(true)
+	})
+
+	it('createSignature + lock(base) verifies like a signed transaction', () => {
+		const base = Script.fromASM(`OP_0 OP_RETURN ${toHex(toArray('pushdata1'))}`)
+		const txid =
+			'810755d937913d4228e1a4d192046d96c0642e2678d6a90e1cb794b0c2aeb78c'
+		const tx = new Transaction(
+			1,
+			[{ sourceTXID: txid, sourceOutputIndex: 0 } as TransactionInput],
+			[{ satoshis: 0, lockingScript: base } as TransactionOutput],
+		)
+		const sigma = Sigma.createSignature(
+			Sigma.computeInputHash(tx, 0),
+			Sigma.computeDataHash(base),
+			privateKey,
+		)
+		tx.outputs[0].lockingScript = sigma.lock(base)
+
+		const script = tx.outputs[0].lockingScript
+		expect(script.toBinary().slice(0, base.toBinary().length)).toEqual(
+			base.toBinary(),
+		)
+		expect(script.chunks.filter((c) => c.op === OP.OP_RETURN)).toHaveLength(1)
+		expect(Sigma.decodeFromScript(script)).toHaveLength(1)
+		expect(Sigma.verifyTransaction(tx)).toBe(true)
 	})
 })

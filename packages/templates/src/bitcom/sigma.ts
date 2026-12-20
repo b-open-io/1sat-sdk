@@ -2,7 +2,7 @@ import {
 	BSM,
 	BigNumber,
 	Hash,
-	type LockingScript,
+	LockingScript,
 	OP,
 	type PrivateKey,
 	type PublicKey,
@@ -98,6 +98,13 @@ function deduceRecovery(
 		} catch {}
 	}
 	return -1
+}
+
+/** `|` when the script already has an OP_RETURN, otherwise OP_RETURN. */
+function sigmaSeparator(script: Script): number[] {
+	return script.chunks.some((c) => c.op === OP.OP_RETURN)
+		? [1, 0x7c]
+		: [OP.OP_RETURN]
 }
 
 function isSigmaChunk(chunk: ScriptChunk): boolean {
@@ -372,13 +379,7 @@ export default class Sigma implements ScriptTemplate {
 			}
 		}
 
-		return Sigma.applyToTransaction(
-			tx,
-			targetVout,
-			sigmaInstance,
-			signedAsm,
-			sig,
-		)
+		return Sigma.applyToTransaction(tx, targetVout, signedAsm, sig)
 	}
 
 	static verifyTransaction(
@@ -418,28 +419,15 @@ export default class Sigma implements ScriptTemplate {
 	private static applyToTransaction(
 		tx: Transaction,
 		targetVout: number,
-		sigmaInstance: number,
 		signedAsm: string,
 		sig: Sig,
 	): SignResponse {
 		const sigmaScript = Script.fromASM(signedAsm)
 		const output = tx.outputs[targetVout]
 
-		let existingAsm = output.lockingScript.toASM()
-		const separator = existingAsm.split(' ').includes('OP_RETURN')
-			? '7c'
-			: 'OP_RETURN'
-
-		const existingCount = Sigma.countInstances(output.lockingScript)
-		if (existingCount > 0 && sigmaInstance === existingCount) {
-			const asmTokens = existingAsm.split(' ')
-			const pos = Sigma.findPosition(output.lockingScript, sigmaInstance)
-			if (pos !== -1) {
-				asmTokens.splice(pos, 5, ...signedAsm.split(' '))
-				existingAsm = asmTokens.join(' ')
-			}
-		}
-
+		// Append raw bytes. A toASM/fromASM round trip re-encodes pushes (e.g. a
+		// non-minimal OP_PUSHDATA1), so the bytes on chain would no longer match
+		// the bytes the data hash was computed over.
 		const signedTx = new Transaction(
 			tx.version,
 			tx.inputs.map((i) => ({ ...i })),
@@ -447,7 +435,11 @@ export default class Sigma implements ScriptTemplate {
 		)
 		signedTx.outputs[targetVout] = {
 			satoshis: output.satoshis,
-			lockingScript: Script.fromASM(`${existingAsm} ${separator} ${signedAsm}`),
+			lockingScript: Script.fromBinary([
+				...output.lockingScript.toBinary(),
+				...sigmaSeparator(output.lockingScript),
+				...sigmaScript.toBinary(),
+			]),
 		} as TransactionOutput
 
 		return { sigmaScript, signedTx, ...sig }
@@ -502,7 +494,7 @@ export default class Sigma implements ScriptTemplate {
 					: 'main',
 			)
 			.toString()
-		const messageHash = [...inputHash, ...dataHash]
+		const messageHash = Sigma.computeMessageHash(inputHash, dataHash)
 
 		let signatureArray: number[]
 
@@ -542,7 +534,7 @@ export default class Sigma implements ScriptTemplate {
 		recipientPrivateKey?: PrivateKey,
 	): boolean {
 		try {
-			const messageHash = [...inputHash, ...dataHash]
+			const messageHash = Sigma.computeMessageHash(inputHash, dataHash)
 
 			if (this.data.algorithm === SigmaAlgorithm.BRC77) {
 				this.data.valid = SignedMessage.verify(
@@ -563,15 +555,31 @@ export default class Sigma implements ScriptTemplate {
 		}
 	}
 
-	lock(): LockingScript {
+	/**
+	 * The SIGMA tape as a locking script. With `base`, the tape is appended to
+	 * those bytes, separated by `|` when `base` already has an OP_RETURN (a
+	 * second OP_RETURN would hide the tape from BitCom readers).
+	 */
+	lock(base?: Script): LockingScript {
 		const script = new Script()
 		script.writeBin(toArray(this.data.algorithm, 'utf8'))
 		script.writeBin(toArray(this.data.address, 'utf8'))
 		script.writeBin(this.data.signature)
 		script.writeBin(toArray(this.data.vin.toString(), 'utf8'))
-		return new BitCom([
-			{ protocol: SIGMA_PREFIX, script: script.toBinary(), pos: 0 },
-		]).lock()
+		if (!base) {
+			return new BitCom([
+				{ protocol: SIGMA_PREFIX, script: script.toBinary(), pos: 0 },
+			]).lock()
+		}
+		const tape = new Script().writeBin(toArray(SIGMA_PREFIX, 'utf8'))
+		return new LockingScript(
+			Script.fromBinary([
+				...base.toBinary(),
+				...sigmaSeparator(base),
+				...tape.toBinary(),
+				...script.toBinary(),
+			]).chunks,
+		)
 	}
 
 	unlock(): {
