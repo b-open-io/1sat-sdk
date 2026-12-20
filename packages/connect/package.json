@@ -30,14 +30,14 @@
   "dependencies": {
     "@1sat/wallet": "workspace:*",
     "@sigma-auth/better-auth-plugin": "^0.0.102",
-    "better-auth": "^1.7.29",
+    "better-auth": "^1.7.31",
     "eventemitter3": "^5.0.4"
   },
   "peerDependencies": {
     "@bsv/sdk": "^4.2.1"
   },
   "devDependencies": {
-    "@bsv/sdk": "^4.2.1",
-    "typescript": "^7.0.2"
+    "@bsv/sdk": "^4.3.0",
+    "typescript": "^7.1.2"
   }
 }

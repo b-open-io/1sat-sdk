@@ -31,8 +31,8 @@
     "@bsv/sdk": "^4.2.1"
   },
   "devDependencies": {
-    "@bsv/sdk": "^4.2.1",
-    "typescript": "^7.0.2",
-    "@types/bun": "^1.4.5"
+    "@bsv/sdk": "^4.3.0",
+    "typescript": "^7.1.2",
+    "@types/bun": "^1.5.0"
   }
 }
