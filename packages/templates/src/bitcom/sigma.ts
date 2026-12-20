@@ -1,6 +1,6 @@
 import {
-	BSM,
 	BigNumber,
+	BSM,
 	Hash,
 	type LockingScript,
 	OP,
@@ -157,13 +157,18 @@ export default class Sigma implements ScriptTemplate {
 			])
 		}
 		const txIn = txidOrTx.inputs[voutOrVin]
-		if (txIn?.sourceTXID) {
-			return Hash.sha256([
-				...hexToBytes(txIn.sourceTXID),
-				...writeUint32LE(txIn.sourceOutputIndex),
-			])
+		if (!txIn) return Hash.sha256(EMPTY_OUTPOINT)
+		// @bsv/sdk inputs often carry only the source transaction.
+		const sourceTXID = txIn.sourceTXID || txIn.sourceTransaction?.id('hex')
+		if (!sourceTXID) {
+			throw new Error(
+				`SIGMA input hash: input ${voutOrVin} has neither sourceTXID nor sourceTransaction`,
+			)
 		}
-		return Hash.sha256(EMPTY_OUTPOINT)
+		return Hash.sha256([
+			...hexToBytes(sourceTXID),
+			...writeUint32LE(txIn.sourceOutputIndex),
+		])
 	}
 
 	/**
