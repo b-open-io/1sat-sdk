@@ -1,6 +1,14 @@
 import { StorageKnex, type StorageProviderOptions } from '@bsv/wallet-toolbox'
 import knex from 'knex'
 
+/** Migrations only StoragePg recorded; the conversion script removes them. */
+const STORAGE_PG_ONLY_MIGRATIONS = [
+	'2026-04-20-001 add transactions userId index',
+	'2026-04-20-002 add outputs userId index',
+	'2026-09-30-001 unique sync state per storage identity',
+	'2026-09-30-002 re-file legacy p 1sat baskets',
+]
+
 export interface StorageKnexPgOptions extends StorageProviderOptions {
 	/** Postgres connection URL — e.g. `postgres://user:pass@host/db`. */
 	dbUrl: string
@@ -23,6 +31,32 @@ export class StorageKnexPg extends StorageKnex {
 				pool,
 			}),
 		})
+	}
+
+	/**
+	 * Refuses a database still in the old `StoragePg` (wallet-node 0.0.x)
+	 * layout before knex runs: such a database must be converted with
+	 * `scripts/migrations/2026-10-01-storagepg-to-storageknex.sql` first.
+	 * Without this check knex fails with an opaque "migration directory is
+	 * corrupt" error.
+	 */
+	override async migrate(
+		storageName: string,
+		storageIdentityKey: string,
+	): Promise<string> {
+		if (await this.knex.schema.hasTable('knex_migrations')) {
+			const rows = await this.knex('knex_migrations')
+				.select('name')
+				.whereIn('name', STORAGE_PG_ONLY_MIGRATIONS)
+			if (rows.length > 0) {
+				throw new Error(
+					'This database was created by StoragePg (@1sat/wallet-node 0.0.x) and has not been converted. ' +
+						'Run scripts/migrations/2026-10-01-storagepg-to-storageknex.sql from the 1sat-sdk repository on it first. ' +
+						`StoragePg migrations found: ${rows.map((r: { name: string }) => r.name).join(', ')}`,
+				)
+			}
+		}
+		return super.migrate(storageName, storageIdentityKey)
 	}
 
 	/**
