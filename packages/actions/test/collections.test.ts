@@ -78,5 +78,9 @@ describe('mintCollection quantity', () => {
 	it('does not list quantity as required in the input schema', () => {
 		const schema = mintCollection.meta.inputSchema as { required: string[] }
 		expect(schema.required).not.toContain('quantity')
+		const props = (mintCollection.meta.inputSchema as {
+			properties: Record<string, { minimum?: number }>
+		}).properties
+		expect(props.quantity.minimum).toBe(1)
 	})
 })

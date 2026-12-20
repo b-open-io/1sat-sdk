@@ -291,6 +291,7 @@ export const mintCollection: Action<MintCollectionInput, MintCollectionOutput> =
 					},
 					quantity: {
 						type: 'integer',
+						minimum: 1,
 						description:
 							'Total number of items; omit for an open-ended collection',
 					},

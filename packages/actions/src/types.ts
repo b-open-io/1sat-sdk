@@ -84,6 +84,8 @@ export interface JsonSchemaProperty {
 	description?: string
 	enum?: string[]
 	default?: unknown
+	/** Inclusive lower bound for number and integer properties. */
+	minimum?: number
 	items?: JsonSchemaProperty
 	properties?: Record<string, JsonSchemaProperty>
 	required?: string[]
