@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import {
+	Hash,
+	P2PKH,
 	PrivateKey,
 	Script,
 	Transaction,
@@ -188,5 +190,52 @@ describe('Sigma Protocol', () => {
 		})
 		expect(sigma.data.address).toBe('1ACLHVPVnB8AmLCyD5hPQtPCSCccjiUn7H')
 		expect(sigma.verify()).toBe(true)
+	})
+	it('hashes the outpoint of an input that carries only sourceTransaction', () => {
+		const source = new Transaction(1, [], [
+			{ satoshis: 1, lockingScript: new P2PKH().lock(privateKey.toAddress()) },
+			{ satoshis: 2, lockingScript: new P2PKH().lock(privateKey.toAddress()) },
+		] as TransactionOutput[])
+		const txid = source.id('hex')
+		const tx = new Transaction(
+			1,
+			[
+				{
+					sourceTransaction: source,
+					sourceOutputIndex: 1,
+					sequence: 0xffffffff,
+				} as TransactionInput,
+			],
+			[txOut],
+		)
+
+		const expected = Hash.sha256([...toArray(txid, 'hex'), 1, 0, 0, 0])
+		expect(Sigma.computeInputHash(tx, 0)).toEqual(expected)
+
+		const { signedTx } = Sigma.signTransaction(tx, privateKey)
+		// What a verifier elsewhere sees: the parsed tx has only the txid.
+		const seen = new Transaction(
+			signedTx.version,
+			[
+				{
+					sourceTXID: txid,
+					sourceOutputIndex: 1,
+					sequence: 0xffffffff,
+				} as TransactionInput,
+			],
+			signedTx.outputs,
+		)
+		expect(Sigma.verifyTransaction(seen)).toBe(true)
+	})
+
+	it('refuses an input with neither sourceTXID nor sourceTransaction', () => {
+		const tx = new Transaction(
+			1,
+			[{ sourceOutputIndex: 0, sequence: 0xffffffff } as TransactionInput],
+			[txOut],
+		)
+		expect(() => Sigma.computeInputHash(tx, 0)).toThrow(
+			/neither sourceTXID nor sourceTransaction/,
+		)
 	})
 })
