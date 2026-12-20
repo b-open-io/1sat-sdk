@@ -339,7 +339,8 @@ export type CollectionTraits = {
 
 export interface CollectionSubTypeData {
 	description: string
-	quantity: number
+	/** Total items; omitted for an open-ended collection */
+	quantity?: number
 	rarityLabels: RarityLabels
 	traits: CollectionTraits
 }

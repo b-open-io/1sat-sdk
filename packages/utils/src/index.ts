@@ -167,8 +167,14 @@ export function validateSubTypeData(
 			if (!collectionData.description) {
 				return new Error('Collection description is required')
 			}
-			if (!collectionData.quantity) {
-				return new Error('Collection quantity is required')
+			if (
+				collectionData.quantity !== undefined &&
+				!(
+					Number.isInteger(collectionData.quantity) &&
+					collectionData.quantity > 0
+				)
+			) {
+				return new Error('Collection quantity must be a positive integer')
 			}
 			if (collectionData.rarityLabels) {
 				if (!Array.isArray(collectionData.rarityLabels)) {

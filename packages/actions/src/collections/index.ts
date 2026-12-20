@@ -5,7 +5,8 @@
  *
  * A collection is a regular 1-sat ordinal inscription with MAP metadata
  * where subType="collection" and subTypeData describes the collection
- * (description, quantity, traits, rarity labels).
+ * (description, optional quantity, traits, rarity labels). A collection
+ * without quantity is open-ended: subTypeData has no quantity key.
  *
  * A collection item is a regular 1-sat ordinal inscription with MAP metadata
  * where subType="collectionItem" and subTypeData contains collectionId
@@ -45,8 +46,8 @@ export interface MintCollectionInput extends ActionOptions {
 	name: string
 	/** Collection description */
 	description: string
-	/** Total number of items in the collection */
-	quantity: number
+	/** Total number of items; omit for an open-ended collection */
+	quantity?: number
 	/** Optional trait definitions */
 	traits?: CollectionTraits
 	/** Optional rarity labels */
@@ -116,7 +117,7 @@ function buildCollectionMap(
 ): Record<string, string> {
 	const subTypeData: CollectionSubTypeData = {
 		description: input.description,
-		quantity: input.quantity,
+		...(input.quantity !== undefined && { quantity: input.quantity }),
 		rarityLabels: input.rarityLabels ?? [],
 		traits: input.traits ?? {},
 	}
@@ -290,7 +291,9 @@ export const mintCollection: Action<MintCollectionInput, MintCollectionOutput> =
 					},
 					quantity: {
 						type: 'integer',
-						description: 'Total number of items in the collection',
+						minimum: 1,
+						description:
+							'Total number of items; omit for an open-ended collection',
 					},
 					traits: {
 						type: 'object',
@@ -309,13 +312,7 @@ export const mintCollection: Action<MintCollectionInput, MintCollectionOutput> =
 						description: 'MAP app field (default: "1sat-wallet")',
 					},
 				},
-				required: [
-					'base64Content',
-					'contentType',
-					'name',
-					'description',
-					'quantity',
-				],
+				required: ['base64Content', 'contentType', 'name', 'description'],
 			},
 		},
 		async execute(ctx, input) {
@@ -327,7 +324,10 @@ export const mintCollection: Action<MintCollectionInput, MintCollectionOutput> =
 					}
 				}
 
-				if (input.quantity < 1) {
+				if (
+					input.quantity !== undefined &&
+					!(Number.isInteger(input.quantity) && input.quantity > 0)
+				) {
 					return { error: 'quantity-must-be-positive' }
 				}
 
