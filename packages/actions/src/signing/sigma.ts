@@ -1,7 +1,8 @@
 import { Sigma } from '@1sat/templates'
 import {
-	BSM,
 	BigNumber,
+	BSM,
+	Hash,
 	OP,
 	PublicKey,
 	Script,
@@ -13,10 +14,6 @@ import type { OneSatContext } from '../types.js'
 import { resolveCurrentKeyId } from './aip.js'
 
 const { toArray } = Utils
-
-function hasOpReturn(script: Script): boolean {
-	return script.chunks.some((c) => c.op === OP.OP_RETURN)
-}
 
 /**
  * Compact BSM signatures are always `[recoveryByte, r(32), s(32)]`.
@@ -59,23 +56,18 @@ export async function resolveSigmaAddress(
  * drops anything pushed after it.
  */
 function sigmaTapeBytes(
-	needsSeparator: boolean,
+	separator: number[],
 	address: string | number[],
 	compactSig: number[],
 	vin: number,
 ): number[] {
 	const tail = new Script()
-	if (needsSeparator) {
-		tail.writeBin(toArray('|'))
-	} else {
-		tail.writeOpCode(OP.OP_RETURN)
-	}
 	tail.writeBin(toArray('SIGMA'))
 	tail.writeBin(toArray('BSM'))
 	tail.writeBin(typeof address === 'string' ? toArray(address) : address)
 	tail.writeBin(compactSig)
 	tail.writeBin(toArray(vin.toString()))
-	return tail.toBinary()
+	return [...separator, ...tail.toBinary()]
 }
 
 function concatScript(base: Script, suffix: number[]): Script {
@@ -85,9 +77,13 @@ function concatScript(base: Script, suffix: number[]): Script {
 function placeholderTapes(vin: number): number[][] {
 	const addr = ZERO_ADDRESS()
 	const sig = ZERO_SIG()
+	// Pipe, OP_RETURN, and none (the base ends in a bare OP_RETURN). The
+	// OP_RETURN form also matches the none form, and stripping it leaves a base
+	// whose separator is OP_RETURN again, so both seal to the same bytes.
 	return [
-		sigmaTapeBytes(true, addr, sig, vin),
-		sigmaTapeBytes(false, addr, sig, vin),
+		sigmaTapeBytes([1, 0x7c], addr, sig, vin),
+		sigmaTapeBytes([OP.OP_RETURN], addr, sig, vin),
+		sigmaTapeBytes([], addr, sig, vin),
 	]
 }
 
@@ -129,7 +125,12 @@ export async function appendSigmaPlaceholder(
 ): Promise<Script> {
 	return concatScript(
 		lockingScript,
-		sigmaTapeBytes(hasOpReturn(lockingScript), ZERO_ADDRESS(), ZERO_SIG(), vin),
+		sigmaTapeBytes(
+			Sigma.separatorFor(lockingScript),
+			ZERO_ADDRESS(),
+			ZERO_SIG(),
+			vin,
+		),
 	)
 }
 
@@ -153,20 +154,26 @@ export async function sealSigma(
 
 	const base = Script.fromBinary(bytes.slice(0, bytes.length - tape.length))
 	const { keyID, publicKey, address } = await resolveSigmaAddress(ctx)
-	const compactSig = await signSigma(ctx, base, inputOutpoint, keyID, publicKey)
-	return concatScript(
+	const separator = Sigma.separatorFor(base)
+	const compactSig = await signSigma(
+		ctx,
 		base,
-		sigmaTapeBytes(hasOpReturn(base), address, compactSig, vin),
+		separator,
+		inputOutpoint,
+		keyID,
+		publicKey,
 	)
+	return concatScript(base, sigmaTapeBytes(separator, address, compactSig, vin))
 }
 
 /**
  * Sign against an anchor outpoint, returning the 65-byte compact signature.
- * `scriptWithTape` is the prefix (no tape); dataHash hashes those bytes.
+ * `scriptPrefix` is the script without this tape; dataHash hashes all its bytes.
  */
 async function signSigma(
 	ctx: OneSatContext,
 	scriptPrefix: Script,
+	separator: number[],
 	inputOutpoint: { txid: string; vout: number },
 	keyID: string,
 	publicKey: PublicKey,
@@ -176,7 +183,13 @@ async function signSigma(
 		0,
 		inputOutpoint.vout,
 	)
-	const dataHash = Sigma.computeDataHash(scriptPrefix, 0)
+	// The verifier for this (last) instance hashes every byte before its
+	// separator, including any earlier SIGMA tapes. With no separator written,
+	// the prefix's trailing bare OP_RETURN is the separator and is not signed.
+	const prefixBytes = scriptPrefix.toBinary()
+	const dataHash = Hash.sha256(
+		separator.length === 0 ? prefixBytes.slice(0, -1) : prefixBytes,
+	)
 	const messageHash = Sigma.computeMessageHash(inputHash, dataHash)
 	const bsmHash = BSM.magicHash(messageHash)
 

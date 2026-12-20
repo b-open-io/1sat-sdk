@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'bun:test'
 import {
+	BSM,
+	Hash,
+	OP,
+	P2PKH,
 	PrivateKey,
 	Script,
+	Signature,
 	Transaction,
 	type TransactionInput,
 	type TransactionOutput,
 	Utils,
 } from '@bsv/sdk'
+import BitCom from './bitcom.js'
 import Sigma, { SigmaAlgorithm } from './sigma.js'
 
-const { toHex, toArray } = Utils
+const { toHex, toArray, toBase64 } = Utils
 
 describe('Sigma Protocol', () => {
 	const privateKey = PrivateKey.fromWif(
@@ -188,5 +194,293 @@ describe('Sigma Protocol', () => {
 		})
 		expect(sigma.data.address).toBe('1ACLHVPVnB8AmLCyD5hPQtPCSCccjiUn7H')
 		expect(sigma.verify()).toBe(true)
+	})
+	it('keeps the original script bytes when it signs', () => {
+		// OP_PUSHDATA1 for 3 bytes is non-minimal: an ASM round trip rewrites it
+		// to a direct push, so the signed bytes would differ from the bytes sent.
+		const nonMinimal = Script.fromBinary([
+			OP.OP_FALSE,
+			OP.OP_RETURN,
+			OP.OP_PUSHDATA1,
+			3,
+			1,
+			2,
+			3,
+		])
+		const original = nonMinimal.toBinary()
+		const tx = new Transaction(
+			1,
+			[],
+			[{ satoshis: 0, lockingScript: nonMinimal } as TransactionOutput],
+		)
+		const { signedTx } = Sigma.signTransaction(tx, privateKey)
+		const signed = signedTx.outputs[0].lockingScript.toBinary()
+		expect(signed.slice(0, original.length)).toEqual(original)
+		expect(Sigma.verifyTransaction(signedTx)).toBe(true)
+	})
+
+	it('createSignature signs sha256(inputHash || dataHash) as a BSM message', () => {
+		const inputHash = Hash.sha256(toArray('input', 'utf8'))
+		const dataHash = Hash.sha256(toArray('data', 'utf8'))
+		const sigma = Sigma.createSignature(inputHash, dataHash, privateKey)
+
+		const message = Hash.sha256([...inputHash, ...dataHash])
+		const sig = Signature.fromCompact(toBase64(sigma.data.signature), 'base64')
+		expect(BSM.verify(message, sig, privateKey.toPublicKey())).toBe(true)
+		expect(sigma.verifyWithHashes(inputHash, dataHash)).toBe(true)
+	})
+
+	it('createSignature + lock(base) verifies like a signed transaction', () => {
+		const base = Script.fromASM(`OP_0 OP_RETURN ${toHex(toArray('pushdata1'))}`)
+		const txid =
+			'810755d937913d4228e1a4d192046d96c0642e2678d6a90e1cb794b0c2aeb78c'
+		const tx = new Transaction(
+			1,
+			[{ sourceTXID: txid, sourceOutputIndex: 0 } as TransactionInput],
+			[{ satoshis: 0, lockingScript: base } as TransactionOutput],
+		)
+		const sigma = Sigma.createSignature(
+			Sigma.computeInputHash(tx, 0),
+			Sigma.computeDataHash(base),
+			privateKey,
+		)
+		tx.outputs[0].lockingScript = sigma.lock(base)
+
+		const script = tx.outputs[0].lockingScript
+		expect(script.toBinary().slice(0, base.toBinary().length)).toEqual(
+			base.toBinary(),
+		)
+		expect(script.chunks.filter((c) => c.op === OP.OP_RETURN)).toHaveLength(1)
+		expect(Sigma.decodeFromScript(script)).toHaveLength(1)
+		expect(Sigma.verifyTransaction(tx)).toBe(true)
+	})
+	it('lock(base) uses a trailing bare OP_RETURN as the separator', () => {
+		const base = Script.fromASM('OP_0 OP_RETURN')
+		const txid =
+			'810755d937913d4228e1a4d192046d96c0642e2678d6a90e1cb794b0c2aeb78c'
+		const tx = new Transaction(
+			1,
+			[{ sourceTXID: txid, sourceOutputIndex: 0 } as TransactionInput],
+			[{ satoshis: 0, lockingScript: base } as TransactionOutput],
+		)
+		// Protocol: the data hash covers the bytes before the OP_RETURN.
+		const dataHash = Sigma.computeDataHash(base)
+		expect(dataHash).toEqual(Hash.sha256([OP.OP_0]))
+		const sigma = Sigma.createSignature(
+			Sigma.computeInputHash(tx, 0),
+			dataHash,
+			privateKey,
+		)
+		tx.outputs[0].lockingScript = sigma.lock(base)
+
+		const bytes = tx.outputs[0].lockingScript.toBinary()
+		expect(bytes.slice(0, 3)).toEqual([OP.OP_0, OP.OP_RETURN, 5])
+		expect(Sigma.decodeFromScript(tx.outputs[0].lockingScript)).toHaveLength(1)
+		expect(Sigma.verifyTransaction(tx)).toBe(true)
+	})
+
+	it('signs a P2PKH that ends in a bare OP_RETURN', () => {
+		const base = Script.fromBinary([
+			...new P2PKH().lock(privateKey.toAddress()).toBinary(),
+			OP.OP_RETURN,
+		])
+		const tx = new Transaction(
+			1,
+			[],
+			[{ satoshis: 1, lockingScript: base } as TransactionOutput],
+		)
+		const { signedTx } = Sigma.signTransaction(tx, privateKey)
+		const script = signedTx.outputs[0].lockingScript
+		const baseBytes = base.toBinary()
+		const bytes = script.toBinary()
+		expect(bytes.slice(0, baseBytes.length)).toEqual(baseBytes)
+		// SIGMA follows the OP_RETURN directly, with no `|` push in between.
+		expect(bytes[baseBytes.length]).toBe(5)
+		expect(Sigma.computeDataHash(script)).toEqual(
+			Hash.sha256(baseBytes.slice(0, -1)),
+		)
+		expect(Sigma.decodeFromScript(script)).toHaveLength(1)
+		expect(Sigma.verifyTransaction(signedTx)).toBe(true)
+	})
+	describe('several instances on one output', () => {
+		// Throwaway keys.
+		const keys = ['1', '2', '3'].map((k) =>
+			PrivateKey.fromHex(k.padStart(64, '0')),
+		)
+		const anchorTxid =
+			'810755d937913d4228e1a4d192046d96c0642e2678d6a90e1cb794b0c2aeb78c'
+		const freshTx = () =>
+			new Transaction(
+				1,
+				[
+					{
+						sourceTXID: anchorTxid,
+						sourceOutputIndex: 0,
+						unlockingScript: new Script(),
+						sequence: 0xffffffff,
+					} as TransactionInput,
+				],
+				[{ satoshis: 1, lockingScript: script } as TransactionOutput],
+			)
+		const signAll = (n: number) => {
+			let tx = freshTx()
+			for (let i = 0; i < n; i++) {
+				tx = Sigma.signTransaction(tx, keys[i], { sigmaInstance: i }).signedTx
+			}
+			return tx
+		}
+		const expectAllValid = (tx: Transaction, n: number) => {
+			const lockingScript = tx.outputs[0].lockingScript
+			expect(Sigma.countInstances(lockingScript)).toBe(n)
+			const sigs = Sigma.parseFromScript(lockingScript)
+			for (let i = 0; i < n; i++) {
+				expect(sigs[i].address).toBe(keys[i].toAddress())
+				expect(Sigma.verifyTransaction(tx, 0, i)).toBe(true)
+			}
+		}
+
+		for (const n of [2, 3]) {
+			it(`signs and verifies ${n} instances, also after a hex round trip`, () => {
+				const tx = signAll(n)
+				expectAllValid(tx, n)
+				expectAllValid(Transaction.fromHex(tx.toHex()), n)
+			})
+		}
+
+		it('adding an instance leaves the bytes of earlier ones untouched', () => {
+			const two = signAll(2).outputs[0].lockingScript.toBinary()
+			const three = signAll(3).outputs[0].lockingScript.toBinary()
+			expect(three.slice(0, two.length)).toEqual(two)
+		})
+
+		it('replaces instance 0 in place; instance 1 then no longer verifies', () => {
+			const tx = signAll(2)
+			const before = tx.outputs[0].lockingScript.toBinary()
+			// Instance 0 is appended straight after the base, behind a `|` push
+			// (the base already has an OP_RETURN).
+			const sepEnd = script.toBinary().length + 2
+			expect(before.slice(sepEnd - 2, sepEnd)).toEqual([1, 0x7c])
+			const { signedTx } = Sigma.signTransaction(tx, keys[2], {
+				sigmaInstance: 0,
+			})
+			const lockingScript = signedTx.outputs[0].lockingScript
+			const after = lockingScript.toBinary()
+			// Everything before instance 0's separator is unchanged.
+			expect(after.slice(0, sepEnd)).toEqual(before.slice(0, sepEnd))
+			expect(Sigma.countInstances(lockingScript)).toBe(2)
+			const sigs = Sigma.parseFromScript(lockingScript)
+			expect(sigs[0].address).toBe(keys[2].toAddress())
+			expect(sigs[1].address).toBe(keys[1].toAddress())
+			expect(Sigma.verifyTransaction(signedTx, 0, 0)).toBe(true)
+			// Instance 1 signed the old instance 0 bytes: it must be signed again.
+			expect(Sigma.verifyTransaction(signedTx, 0, 1)).toBe(false)
+			const { signedTx: resigned } = Sigma.signTransaction(signedTx, keys[1], {
+				sigmaInstance: 1,
+			})
+			expect(Sigma.verifyTransaction(resigned, 0, 0)).toBe(true)
+			expect(Sigma.verifyTransaction(resigned, 0, 1)).toBe(true)
+		})
+
+		it('refuses an instance past the end', () => {
+			expect(() =>
+				Sigma.signTransaction(signAll(1), keys[1], { sigmaInstance: 2 }),
+			).toThrow(/sigmaInstance 2 is past the end/)
+		})
+	})
+	describe('malformed SIGMA sections are not instances', () => {
+		const push = (text: string) => [text.length, ...toArray(text, 'utf8')]
+		// OP_0 OP_RETURN "SIGMA" "BSM" <bad field>: a SIGMA header whose
+		// address slot is a separator, or an opcode rather than a push.
+		const cases = [
+			{ name: 'a `|` separator in a field slot', badField: [1, 0x7c] },
+			{ name: 'a non-push opcode in a field slot', badField: [OP.OP_DUP] },
+		]
+		for (const { name, badField } of cases) {
+			it(`skips a section with ${name}; every reader agrees`, () => {
+				const base = Script.fromBinary([
+					OP.OP_0,
+					OP.OP_RETURN,
+					...push('SIGMA'),
+					...push('BSM'),
+					...badField,
+				])
+				const baseBytes = base.toBinary()
+				const tx = new Transaction(
+					1,
+					[],
+					[{ satoshis: 0, lockingScript: base } as TransactionOutput],
+				)
+				expect(Sigma.countInstances(base)).toBe(0)
+
+				const { signedTx } = Sigma.signTransaction(tx, privateKey)
+				const script = signedTx.outputs[0].lockingScript
+				const bytes = script.toBinary()
+				// Appended after a `|` (the base already has an OP_RETURN).
+				expect(bytes.slice(0, baseBytes.length + 2)).toEqual([
+					...baseBytes,
+					1,
+					0x7c,
+				])
+
+				// Parse, count, decode, hash and verify all see one instance:
+				// the appended one.
+				expect(Sigma.countInstances(script)).toBe(1)
+				expect(Sigma.decodeFromScript(script)).toHaveLength(1)
+				const sigs = Sigma.parseFromScript(script)
+				expect(sigs).toHaveLength(1)
+				expect(sigs[0].address).toBe(privateKey.toAddress())
+				// Tokens: OP_0 OP_RETURN SIGMA BSM <bad> | SIGMA ...
+				expect(Sigma.findPosition(script, 0)).toBe(6)
+				expect(Sigma.computeDataHash(script, 0)).toEqual(Hash.sha256(baseBytes))
+				expect(Sigma.computeDataHash(script, 1)).toEqual(Hash.sha256(bytes))
+				expect(Sigma.verifyTransaction(signedTx, 0, 0)).toBe(true)
+
+				// Signing agrees on the count: 1 appends, 2 is past the end.
+				expect(() =>
+					Sigma.signTransaction(signedTx, privateKey2, { sigmaInstance: 2 }),
+				).toThrow(/past the end/)
+				const { signedTx: two } = Sigma.signTransaction(signedTx, privateKey2, {
+					sigmaInstance: 1,
+				})
+				expect(Sigma.verifyTransaction(two, 0, 0)).toBe(true)
+				expect(Sigma.verifyTransaction(two, 0, 1)).toBe(true)
+
+				// Replacing instance 0 rewrites the section the verifier reads,
+				// not the malformed header before it.
+				const { signedTx: replaced } = Sigma.signTransaction(
+					signedTx,
+					privateKey2,
+					{ sigmaInstance: 0 },
+				)
+				const after = replaced.outputs[0].lockingScript
+				expect(after.toBinary().slice(0, baseBytes.length + 2)).toEqual(
+					bytes.slice(0, baseBytes.length + 2),
+				)
+				expect(Sigma.countInstances(after)).toBe(1)
+				expect(Sigma.parseFromScript(after)[0].address).toBe(
+					privateKey2.toAddress(),
+				)
+				expect(Sigma.verifyTransaction(replaced, 0, 0)).toBe(true)
+			})
+		}
+	})
+	it('decodeFromScript keeps the BitCom protocol index', () => {
+		// OP_0 OP_RETURN MAP SET app x, then `|` SIGMA ...: SIGMA is protocol 1.
+		const base = Script.fromASM(
+			`OP_0 OP_RETURN ${['1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5', 'SET', 'app', 'x'].map((t) => toHex(toArray(t))).join(' ')}`,
+		)
+		const tx = new Transaction(
+			1,
+			[],
+			[{ satoshis: 0, lockingScript: base } as TransactionOutput],
+		)
+		const script = Sigma.signTransaction(tx, privateKey).signedTx.outputs[0]
+			.lockingScript
+		const fromBitCom = Sigma.decode(BitCom.decode(script)!)
+		const fromScript = Sigma.decodeFromScript(script)
+		expect(fromBitCom).toHaveLength(1)
+		expect(fromScript).toHaveLength(1)
+		expect(fromBitCom[0].data.bitcomIndex).toBe(1)
+		expect(fromScript[0].data.bitcomIndex).toBe(fromBitCom[0].data.bitcomIndex)
 	})
 })
