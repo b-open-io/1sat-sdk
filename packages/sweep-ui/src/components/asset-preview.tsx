@@ -35,6 +35,8 @@ function OrdinalCard({
 			className={`relative p-2 rounded-lg border cursor-pointer transition-all overflow-hidden ${isSelected ? 'border-blue-500 bg-blue-500/10 ring-1 ring-blue-500/30' : 'border-border/50 hover:border-border bg-muted/30'}`}
 			onClick={onToggle}
 			onKeyDown={(e) => {
+				// Keys pressed on a link or control inside the card are theirs.
+				if (e.target !== e.currentTarget) return
 				if (e.key === 'Enter' || e.key === ' ') {
 					e.preventDefault()
 					onToggle()
