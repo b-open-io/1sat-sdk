@@ -16,15 +16,30 @@ function OrdinalCard({
 	ordinal,
 	isSelected,
 	onToggle,
-}: { ordinal: EnrichedOrdinal; isSelected: boolean; onToggle: () => void }) {
+}: {
+	ordinal: EnrichedOrdinal
+	isSelected: boolean
+	onToggle: () => void
+}) {
 	const ct = ordinal.contentType ?? ''
 	const isImage = isImageType(ct)
 	const subtype = ct.includes('/') ? ct.split('/')[1] : ct
 
 	return (
+		// biome-ignore lint/a11y/useSemanticElements: the selectable card holds an image or iframe preview, which cannot live inside an <input type="checkbox">
 		<div
+			role="checkbox"
+			aria-checked={isSelected}
+			aria-label={ordinal.name || 'Ordinal'}
+			tabIndex={0}
 			className={`relative p-2 rounded-lg border cursor-pointer transition-all overflow-hidden ${isSelected ? 'border-blue-500 bg-blue-500/10 ring-1 ring-blue-500/30' : 'border-border/50 hover:border-border bg-muted/30'}`}
 			onClick={onToggle}
+			onKeyDown={(e) => {
+				if (e.key === 'Enter' || e.key === ' ') {
+					e.preventDefault()
+					onToggle()
+				}
+			}}
 		>
 			<div className="absolute top-1.5 right-1.5 z-10">
 				<div

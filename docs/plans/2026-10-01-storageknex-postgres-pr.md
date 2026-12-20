@@ -180,12 +180,12 @@ under Findings. Changes:
 
 Results (local, Postgres 17.10, MySQL 8.4.11, Node 24.19):
 
-| Run | Command | Result |
-|---|---|---|
-| SQLite only | `npx jest --testPathIgnorePatterns='man.test.ts\|live.test.ts\|bench.test.ts\|client/test\|mobile/test'` | 287 suites passed, 2 skipped (Postgres-only); 3116 tests passed, 8 skipped |
-| SQLite + Postgres | same, with `RUNPOSTGRES=1 POSTGRES_CONNECTION=...` | 289 suites passed; 3123 tests passed, 1 skipped |
-| SQLite + MySQL | same, with `RUNMYSQL=1 MYSQL_CONNECTION=...` | 286 suites passed, 1 failed, 2 skipped; 3094 tests passed, 22 failed, 8 skipped |
-| SQLite + MySQL + Postgres | same, with both | 288 suites passed, 1 failed; 3101 tests passed, 22 failed, 1 skipped |
+| Run                       | Command                                                                                                  | Result                                                                          |
+| ------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| SQLite only               | `npx jest --testPathIgnorePatterns='man.test.ts\|live.test.ts\|bench.test.ts\|client/test\|mobile/test'` | 287 suites passed, 2 skipped (Postgres-only); 3116 tests passed, 8 skipped      |
+| SQLite + Postgres         | same, with `RUNPOSTGRES=1 POSTGRES_CONNECTION=...`                                                       | 289 suites passed; 3123 tests passed, 1 skipped                                 |
+| SQLite + MySQL            | same, with `RUNMYSQL=1 MYSQL_CONNECTION=...`                                                             | 286 suites passed, 1 failed, 2 skipped; 3094 tests passed, 22 failed, 8 skipped |
+| SQLite + MySQL + Postgres | same, with both                                                                                          | 288 suites passed, 1 failed; 3101 tests passed, 22 failed, 1 skipped            |
 
 After the Postgres run no test database has a sequence behind its largest id.
 

@@ -6,8 +6,8 @@
 
 import { Lock } from '@1sat/templates'
 import {
-	P1SAT_PROTOCOL,
 	buildInputAssetLabel,
+	P1SAT_PROTOCOL,
 	readAssetIdTag,
 } from '@1sat/types'
 import {

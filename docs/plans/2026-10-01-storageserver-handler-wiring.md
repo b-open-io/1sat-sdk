@@ -33,12 +33,12 @@ optionally, make `port` optional. Two gaps need decisions on our side:
 
 ## 1. What the handler reads from `req`
 
-| Read | Where |
-|---|---|
-| `req.header('X-BSV-Binary-Encoding')`, `req.header('X-BSV-Binary-Request-Encoding')` | `StorageServer.ts:630-632` |
-| `req.body.{jsonrpc,method,id,params}` (params decoded from binary in place) | `StorageServer.ts:634-635` |
-| `req.auth.identityKey` (must be a non-empty string and not `'unknown'`) | `requiredAuthenticatedIdentityKey` `StorageServer.ts:194-200`. Used by `createRpcLog` :877, `findOrInsertUser` :1047, `authorizeAdminStats` :1080, `authenticatedAuth` :1122, `bindAuthenticatedAuth` :1138, `validateParam0` :1155, `dispatchSyncTransfer` :950, `sendOversizedSyncResponse` :689 |
-| `traceparent` / `X-Cloud-Trace-Context` headers, telemetry carrier `req` | log/telemetry only, `StorageServer.ts:614-626`, `:880-886` |
+| Read                                                                                 | Where                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `req.header('X-BSV-Binary-Encoding')`, `req.header('X-BSV-Binary-Request-Encoding')` | `StorageServer.ts:630-632`                                                                                                                                                                                                                                                                         |
+| `req.body.{jsonrpc,method,id,params}` (params decoded from binary in place)          | `StorageServer.ts:634-635`                                                                                                                                                                                                                                                                         |
+| `req.auth.identityKey` (must be a non-empty string and not `'unknown'`)              | `requiredAuthenticatedIdentityKey` `StorageServer.ts:194-200`. Used by `createRpcLog` :877, `findOrInsertUser` :1047, `authorizeAdminStats` :1080, `authenticatedAuth` :1122, `bindAuthenticatedAuth` :1138, `validateParam0` :1155, `dispatchSyncTransfer` :950, `sendOversizedSyncResponse` :689 |
+| `traceparent` / `X-Cloud-Trace-Context` headers, telemetry carrier `req`             | log/telemetry only, `StorageServer.ts:614-626`, `:880-886`                                                                                                                                                                                                                                         |
 
 It does not read `req.ip`, `req.payment`, rate-limiter state, or concurrency state.
 `dispatchRpcCall`, `dispatchSyncTransfer`, and `authorizeAdminStats` get only `(method, params, req)`, and
@@ -209,22 +209,41 @@ Host wiring sketch:
 
 ```ts
 const storageServer = new StorageServer(storage as StorageKnex, {
-  wallet, port: 0, monetize: false, adminIdentityKeys,
-  logRpcRequests: false, maxRpcResponseBytes: 8 * MiB,
-  maxRpcListLimit: 10_000, maxRpcArrayItems: -1,
+	wallet,
+	port: 0,
+	monetize: false,
+	adminIdentityKeys,
+	logRpcRequests: false,
+	maxRpcResponseBytes: 8 * MiB,
+	maxRpcListLimit: 10_000,
+	maxRpcArrayItems: -1,
 })
-const rpc = storageServer.handlers.rpc               // bound, per upstream change below
+const rpc = storageServer.handlers.rpc // bound, per upstream change below
 const asyncRoute = (h) => (req, res, next) => h(req, res).catch(next)
 
 app.use(evlog())
 app.use(express.json({ limit: '30mb' }))
-app.use(express.raw({ type: 'application/octet-stream', limit: '8mb' }))   // only if PUTs mounted
+app.use(express.raw({ type: 'application/octet-stream', limit: '8mb' })) // only if PUTs mounted
 app.use(corsMiddleware)
 const auth = buildAuthMiddleware(wallet, config.sessionStore)
 app.post('/.well-known/auth', auth)
-app.post('/', auth, capacityGate(deps), omitDbtypeForOlderClients, asyncRoute(rpc))
-app.put('/action-batch/:batchId/pack', auth, asyncRoute(storageServer.handlers.actionBatchPack))
-app.put('/action-batch/:batchId/blob/:digest', auth, asyncRoute(storageServer.handlers.actionBatchBlob))
+app.post(
+	'/',
+	auth,
+	capacityGate(deps),
+	omitDbtypeForOlderClients,
+	asyncRoute(rpc),
+)
+app.put(
+	'/action-batch/:batchId/pack',
+	auth,
+	asyncRoute(storageServer.handlers.actionBatchPack),
+)
+app.put(
+	'/action-batch/:batchId/blob/:digest',
+	auth,
+	asyncRoute(storageServer.handlers.actionBatchBlob),
+)
 // ...account, paymail, messagebox as today...
 mountTerminalErrorHandler(app)
 ```
@@ -260,6 +279,7 @@ mountTerminalErrorHandler(app)
 ## Minimal upstream change (ts-stack wallet-toolbox `StorageServer.ts`)
 
 1. Extract the two inline PUT handlers (`:560-606`) into private methods. Expose bound handlers:
+
    ```ts
    /** Route handlers for hosts that provide their own body parsing and BRC-103/104 authentication (req.auth.identityKey). */
    readonly handlers = {
@@ -268,6 +288,7 @@ mountTerminalErrorHandler(app)
      actionBatchBlob: (req: Request, res: Response) => this.handleActionBatchBlob(req, res)
    }
    ```
+
    `setupRoutes` then uses these handlers, so there is one code path.
 2. Optional: `port?: number`, with `start()` throwing when it is absent. `port: 0` already works without this.
 

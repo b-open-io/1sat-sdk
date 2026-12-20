@@ -1,6 +1,6 @@
+import { useCallback } from 'react'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import { useCallback } from 'react'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -139,7 +139,7 @@ export function MnemonicGridUi({
 
 				return (
 					<WordSlot
-						// Position is the stable identity for mnemonic grids
+						// biome-ignore lint/suspicious/noArrayIndexKey: position is the stable identity for mnemonic grids
 						key={index}
 						position={index + 1}
 						word={displayWord}

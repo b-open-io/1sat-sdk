@@ -6,19 +6,19 @@
  * with the indexer pipeline, and internalizes them into the wallet.
  */
 
+import type { SyncOutput, SyncProgress } from '@1sat/types'
 import {
 	type AddressDerivation,
 	LEGACY_ONESAT_PROTOCOL,
 	ONESAT_PROTOCOL,
 } from '@1sat/types'
-import type { SyncOutput, SyncProgress } from '@1sat/types'
 import { PublicKey, type WalletProtocol } from '@bsv/sdk'
 import { DEFAULT_DEPOSIT_PREFIX } from '../addresses/index.js'
 import { sweepDeposit } from '../sweep/sweepDeposit.js'
 import type { Action, OneSatContext } from '../types.js'
 import {
-	type OutputDerivation,
 	internalizeBeef,
+	type OutputDerivation,
 } from '../utils/internalizeBeef.js'
 import type { ProcessedTxStore } from './ProcessedTxStore.js'
 import { ProcessedTxStoreIdb } from './ProcessedTxStoreIdb.js'
@@ -306,24 +306,21 @@ async function processTxid(
 	})
 }
 
-export { syncMessages }
-export type { SyncMessagesInput, SyncMessagesResult } from './syncMessages.js'
-
-export { syncCosignDeliveries }
-export type {
-	SyncCosignDeliveriesInput,
-	SyncCosignDeliveriesResult,
-} from './syncCosignDeliveries.js'
-
-export {
-	ADDRESS_SYNC_TASK_NAME,
-	DEFAULT_ADDRESS_SYNC_INTERVAL_MS,
-	buildAddressSyncTask,
-} from './addressSyncTask.js'
 export type {
 	AddressSyncMonitorTask,
 	AddressSyncTaskOptions,
 } from './addressSyncTask.js'
+export {
+	ADDRESS_SYNC_TASK_NAME,
+	buildAddressSyncTask,
+	DEFAULT_ADDRESS_SYNC_INTERVAL_MS,
+} from './addressSyncTask.js'
+export type {
+	SyncCosignDeliveriesInput,
+	SyncCosignDeliveriesResult,
+} from './syncCosignDeliveries.js'
+export type { SyncMessagesInput, SyncMessagesResult } from './syncMessages.js'
+export { syncCosignDeliveries, syncMessages }
 
 /** All sync actions for registry */
 export const syncActions = [syncAddresses, syncMessages, syncCosignDeliveries]

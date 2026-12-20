@@ -1,5 +1,9 @@
-import { ORDINALS_BASKET, P1SAT_PROTOCOL, SIGMA_BASKET } from '@1sat/types'
-import { parseOutpoint } from '@1sat/types'
+import {
+	ORDINALS_BASKET,
+	P1SAT_PROTOCOL,
+	parseOutpoint,
+	SIGMA_BASKET,
+} from '@1sat/types'
 import {
 	type CreateActionArgs,
 	P2PKH,

@@ -1,4 +1,4 @@
-import { type OneSatContext, createContext } from '@1sat/actions'
+import { createContext, type OneSatContext } from '@1sat/actions'
 import { PrivateKey, ProtoWallet, type WalletInterface } from '@bsv/sdk'
 
 /**

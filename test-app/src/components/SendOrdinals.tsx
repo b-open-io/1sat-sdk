@@ -1,17 +1,17 @@
 import { sendOrdinals } from '@1sat/actions'
 import { Utils } from '@bsv/sdk'
-import { useState, type CSSProperties } from 'react'
+import { type CSSProperties, useState } from 'react'
+import { useLog } from './LogContext'
 import {
-	card,
-	heading,
-	input,
 	button,
 	buttonDisabled,
-	successText,
+	card,
 	errorText,
+	heading,
+	input,
 	label,
+	successText,
 } from './styles'
-import { useLog } from './LogContext'
 import { useActionFlags } from './useActionFlags'
 import { useOneSatContext } from './useActions'
 
@@ -51,9 +51,7 @@ export function SendOrdinals() {
 			if (file) {
 				const buffer = await file.arrayBuffer()
 				inscription = {
-					base64Content: Utils.toBase64(
-						Array.from(new Uint8Array(buffer)),
-					),
+					base64Content: Utils.toBase64(Array.from(new Uint8Array(buffer))),
 					contentType: file.type || 'application/octet-stream',
 				}
 				log(
@@ -80,9 +78,7 @@ export function SendOrdinals() {
 				transfers: [
 					{
 						id,
-						...(keepSelf
-							? { counterparty: 'self' }
-							: { address: destAddress }),
+						...(keepSelf ? { counterparty: 'self' } : { address: destAddress }),
 						...(inscription && { inscription }),
 						...(signWithBAP && { signWithBAP: true }),
 					},
@@ -113,8 +109,11 @@ export function SendOrdinals() {
 	return (
 		<div style={card}>
 			<div style={heading}>Send Ordinals</div>
-			<label style={label}>Asset id (id: tag value)</label>
+			<label style={label} htmlFor="send-ordinals-asset-id-id-tag-value">
+				Asset id (id: tag value)
+			</label>
 			<input
+				id="send-ordinals-asset-id-id-tag-value"
 				style={input}
 				placeholder="actionId_0"
 				value={id}
@@ -130,8 +129,11 @@ export function SendOrdinals() {
 			</label>
 			{!keepSelf && (
 				<>
-					<label style={label}>Destination Address</label>
+					<label style={label} htmlFor="send-ordinals-destination-address">
+						Destination Address
+					</label>
 					<input
+						id="send-ordinals-destination-address"
 						style={input}
 						placeholder="1A1zP1..."
 						value={destAddress}
@@ -140,15 +142,21 @@ export function SendOrdinals() {
 				</>
 			)}
 
-			<label style={label}>Reinscribe text (optional)</label>
+			<label style={label} htmlFor="send-ordinals-reinscribe-text-optional">
+				Reinscribe text (optional)
+			</label>
 			<textarea
+				id="send-ordinals-reinscribe-text-optional"
 				style={{ ...input, minHeight: '4rem', resize: 'vertical' }}
 				placeholder="New content — leave empty for a plain transfer"
 				value={text}
 				onChange={(e) => setText(e.target.value)}
 			/>
-			<label style={label}>Content Type</label>
+			<label style={label} htmlFor="send-ordinals-content-type">
+				Content Type
+			</label>
 			<select
+				id="send-ordinals-content-type"
 				style={input}
 				value={contentType}
 				onChange={(e) => setContentType(e.target.value)}
@@ -160,8 +168,11 @@ export function SendOrdinals() {
 				<option value="image/jpeg">image/jpeg</option>
 				<option value="image/svg+xml">image/svg+xml</option>
 			</select>
-			<label style={label}>Or upload file to reinscribe</label>
+			<label style={label} htmlFor="send-ordinals-or-upload-file-to-reinscribe">
+				Or upload file to reinscribe
+			</label>
 			<input
+				id="send-ordinals-or-upload-file-to-reinscribe"
 				type="file"
 				style={{ ...input, padding: '0.25rem' }}
 				onChange={(e) => {
@@ -178,6 +189,7 @@ export function SendOrdinals() {
 				Sign with BAP (Sigma)
 			</label>
 			<button
+				type="button"
 				style={disabled ? buttonDisabled : button}
 				disabled={disabled}
 				onClick={handleSend}

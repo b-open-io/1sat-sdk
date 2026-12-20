@@ -1,7 +1,7 @@
 import {
-	ORDLOCK_LISTING_CREATE_DISABLED,
 	ORD_LOCK_PREFIX,
 	ORD_LOCK_SUFFIX,
+	ORDLOCK_LISTING_CREATE_DISABLED,
 } from '@1sat/types'
 import {
 	BigNumber,
@@ -77,6 +77,7 @@ function indexOf(arr: number[], subArr: number[], fromIndex = 0): number {
  * }
  * ```
  */
+// biome-ignore lint/complexity/noStaticOnlyClass: public API of @1sat/templates (exported as OrdLock from the package index); turning it into functions would break consumers
 export default class OrdLock {
 	/**
 	 * Decodes an OrdLock from a script

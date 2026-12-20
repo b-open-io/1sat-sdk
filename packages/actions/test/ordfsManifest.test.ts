@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { Utils } from '@bsv/sdk'
-import { PrivateKey } from '@bsv/sdk'
+import { PrivateKey, Utils } from '@bsv/sdk'
 import { buildOrdfsDirManifest } from '../src/ordfs/manifest'
 import { buildPackageOutputs } from '../src/registry/package-tx'
 import type { PackageFile, PackageMapMetadata } from '../src/registry/types'

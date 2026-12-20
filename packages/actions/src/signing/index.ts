@@ -4,7 +4,7 @@
  * Actions for BSM (Bitcoin Signed Message) signing.
  */
 
-import { BSM, BigNumber, PublicKey, Signature, Utils } from '@bsv/sdk'
+import { BigNumber, BSM, PublicKey, Signature, Utils } from '@bsv/sdk'
 import { MESSAGE_SIGNING_PROTOCOL } from '../constants.js'
 import type { Action } from '../types.js'
 
@@ -143,29 +143,29 @@ export {
 	resolveBapSigner,
 	resolveCurrentKeyId,
 } from './aip.js'
-export { signWithBap, type BapSignature } from './bap.js'
 export {
-	appendSigmaPlaceholder,
-	sealSigma,
-	resolveSigmaAddress,
-	SIGMA_COMPACT_SIG_LEN,
-	SIGMA_ADDRESS_PLACEHOLDER_LEN,
-} from './sigma.js'
-export {
-	getAuthToken,
 	type AuthTokenRequest,
 	type AuthTokenResponse,
+	getAuthToken,
 } from './authToken.js'
+export { type BapSignature, signWithBap } from './bap.js'
 export {
-	getFriendPublicKey,
-	type FriendPubKeyRequest,
-	type FriendPubKeyResponse,
-} from './friendPubKey.js'
-export {
-	encryptForCounterparty,
+	type DecryptRequest,
+	type DecryptResponse,
 	decryptFromCounterparty,
 	type EncryptRequest,
 	type EncryptResponse,
-	type DecryptRequest,
-	type DecryptResponse,
+	encryptForCounterparty,
 } from './counterpartyCrypto.js'
+export {
+	type FriendPubKeyRequest,
+	type FriendPubKeyResponse,
+	getFriendPublicKey,
+} from './friendPubKey.js'
+export {
+	appendSigmaPlaceholder,
+	resolveSigmaAddress,
+	SIGMA_ADDRESS_PLACEHOLDER_LEN,
+	SIGMA_COMPACT_SIG_LEN,
+	sealSigma,
+} from './sigma.js'

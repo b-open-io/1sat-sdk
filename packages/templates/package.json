@@ -1,46 +1,46 @@
 {
-  "name": "@1sat/templates",
-  "version": "0.1.2",
-  "description": "Bitcoin script templates for 1Sat Ordinals SDK",
-  "type": "module",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    },
-    "./sigma": {
-      "types": "./dist/bitcom/sigma.d.ts",
-      "import": "./dist/bitcom/sigma.js"
-    }
-  },
-  "files": [
-    "dist"
-  ],
-  "scripts": {
-    "build": "tsc",
-    "dev": "tsc --watch",
-    "clean": "rm -rf dist"
-  },
-  "keywords": [
-    "1sat",
-    "bsv",
-    "ordinals",
-    "templates",
-    "typescript"
-  ],
-  "license": "MIT",
-  "dependencies": {
-    "@1sat/types": "workspace:*",
-    "@ipld/dag-cbor": "^11.0.0",
-    "cborg": "^7.0.0"
-  },
-  "peerDependencies": {
-    "@bsv/sdk": "^4.2.1"
-  },
-  "devDependencies": {
-    "@bsv/sdk": "^4.2.1",
-    "typescript": "^7.0.2"
-  }
+	"name": "@1sat/templates",
+	"version": "0.1.2",
+	"description": "Bitcoin script templates for 1Sat Ordinals SDK",
+	"type": "module",
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js"
+		},
+		"./sigma": {
+			"types": "./dist/bitcom/sigma.d.ts",
+			"import": "./dist/bitcom/sigma.js"
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"build": "tsc",
+		"dev": "tsc --watch",
+		"clean": "rm -rf dist"
+	},
+	"keywords": [
+		"1sat",
+		"bsv",
+		"ordinals",
+		"templates",
+		"typescript"
+	],
+	"license": "MIT",
+	"dependencies": {
+		"@1sat/types": "workspace:*",
+		"@ipld/dag-cbor": "^11.0.0",
+		"cborg": "^7.0.0"
+	},
+	"peerDependencies": {
+		"@bsv/sdk": "^4.2.1"
+	},
+	"devDependencies": {
+		"@bsv/sdk": "^4.2.1",
+		"typescript": "^7.0.2"
+	}
 }

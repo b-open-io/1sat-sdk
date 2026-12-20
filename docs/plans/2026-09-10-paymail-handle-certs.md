@@ -37,11 +37,11 @@ wallet — BRC-100 only stores certs where subject is this identity).
 
 ### Host surface
 
-| Route | Auth | Purpose |
-|-------|------|---------|
-| `GET /manifest.json` | public | BRC-68 `metanet.trust` only (certifier pubkey). Host-aware like `/.well-known/bsvalias`. **No** `metanet.handles`. |
-| `POST /account/register` | BRC-104 | Unchanged body; **also issues** a handle cert for `{username}@{userDomain}` |
-| `POST /account/certify` | BRC-104 | Prove an OpNS bind; issue the same cert shape for `{name}@{domain}` |
+| Route                    | Auth    | Purpose                                                                                                            |
+| ------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------ |
+| `GET /manifest.json`     | public  | BRC-68 `metanet.trust` only (certifier pubkey). Host-aware like `/.well-known/bsvalias`. **No** `metanet.handles`. |
+| `POST /account/register` | BRC-104 | Unchanged body; **also issues** a handle cert for `{username}@{userDomain}`                                        |
+| `POST /account/certify`  | BRC-104 | Prove an OpNS bind; issue the same cert shape for `{name}@{domain}`                                                |
 
 - Certify is **not** `/opns/register` and **not** stock `/signCertificate`.
   Wallet-toolbox issuance POSTs only `clientNonce`, `type`, encrypted

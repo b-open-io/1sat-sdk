@@ -106,11 +106,11 @@ WIF keys start with `5`, `K`, or `L` on mainnet and `c` on testnet.
 
 All state lives in `~/.1sat/` (mode `0700`):
 
-| File | Purpose |
-|------|---------|
+| File          | Purpose                                   |
+| ------------- | ----------------------------------------- |
 | `config.json` | Network, data directory, storage settings |
-| `keys.bep` | AES-encrypted private key (mode `0600`) |
-| `data/` | Local wallet databases |
+| `keys.bep`    | AES-encrypted private key (mode `0600`)   |
+| `data/`       | Local wallet databases                    |
 
 **View current config:**
 
@@ -244,13 +244,13 @@ Import assets from an external private key (legacy P2PKH / Yours backup WIF) int
 
 `scan` is the full inventory. `import --dry-run` is the same plan after `--only` / `--skip`. `import` with no class flags attempts every class that can move into BRC-100:
 
-| Class | Destination |
-|---|---|
-| `bsv` | Funding |
-| `ordinals` | `1sat` basket |
-| `opns` | `opns` basket |
-| `bsv20` | `bsv20` basket (ticker identity) |
-| `bsv21` | `bsv21` basket (deploy-outpoint identity) |
+| Class      | Destination                               |
+| ---------- | ----------------------------------------- |
+| `bsv`      | Funding                                   |
+| `ordinals` | `1sat` basket                             |
+| `opns`     | `opns` basket                             |
+| `bsv20`    | `bsv20` basket (ticker identity)          |
+| `bsv21`    | `bsv21` basket (deploy-outpoint identity) |
 
 Listed OrdLocks cancel into the destination in the same transaction. Time-locks and RUN outputs stay as leftover. `--only` and `--skip` take `bsv,ordinals,opns,bsv20,bsv21`. Confirm when prompted, or pass `--yes`.
 
@@ -288,14 +288,14 @@ This executor gives scripting access to all 30+ actions without waiting for dedi
 
 These options work with every command:
 
-| Flag | Description |
-|------|-------------|
-| `--json` | Print output as JSON (machine-readable) |
-| `--quiet`, `-q` | Suppress all output |
-| `--yes`, `-y` | Skip confirmation prompts |
-| `--chain <main\|test>` | Network selection (default: `main`) |
-| `--help`, `-h` | Show help |
-| `--version`, `-v` | Show version |
+| Flag                   | Description                             |
+| ---------------------- | --------------------------------------- |
+| `--json`               | Print output as JSON (machine-readable) |
+| `--quiet`, `-q`        | Suppress all output                     |
+| `--yes`, `-y`          | Skip confirmation prompts               |
+| `--chain <main\|test>` | Network selection (default: `main`)     |
+| `--help`, `-h`         | Show help                               |
+| `--version`, `-v`      | Show version                            |
 
 **JSON output example:**
 

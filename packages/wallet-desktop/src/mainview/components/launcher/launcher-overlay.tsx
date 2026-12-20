@@ -87,6 +87,7 @@ export function LauncherOverlay({
 
 	return (
 		<div
+			role="none"
 			className="fixed inset-0 z-50 flex items-start justify-center"
 			onClick={onClose}
 			onKeyDown={(e) => {
@@ -98,6 +99,9 @@ export function LauncherOverlay({
 
 			{/* Dia/Raycast-style panel — centered, generous sizing */}
 			<div
+				role="dialog"
+				aria-modal="true"
+				aria-label="Launcher"
 				className="launcher-overlay relative w-[680px] max-h-[min(520px,75vh)] mt-[15vh] bg-card border border-border/40 rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-[0.97] duration-150"
 				onClick={(e) => e.stopPropagation()}
 				onKeyDown={(e) => e.stopPropagation()}

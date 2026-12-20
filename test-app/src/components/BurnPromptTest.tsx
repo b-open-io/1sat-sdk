@@ -5,11 +5,11 @@
 import { BSV21 } from '@1sat/templates'
 import {
 	BSV21_BASKET,
-	P1SAT_PROTOCOL,
 	buildInputAssetLabel,
+	P1SAT_PROTOCOL,
 	readAssetIdTag,
 } from '@1sat/types'
-import { P2PKH, PublicKey, type CreateActionArgs } from '@bsv/sdk'
+import { type CreateActionArgs, P2PKH, PublicKey } from '@bsv/sdk'
 import { useState } from 'react'
 import { useLog } from './LogContext'
 import { button, buttonDisabled, card, errorText, heading } from './styles'
@@ -95,16 +95,18 @@ export function BurnPromptTest() {
 						tags: [
 							`bsv21:${tokenId}`,
 							`amt:${outAmt}`,
-							...(tag(utxo.tags, 'dec') ? [`dec:${tag(utxo.tags, 'dec')}`] : []),
-							...(tag(utxo.tags, 'sym') ? [`sym:${tag(utxo.tags, 'sym')}`] : []),
+							...(tag(utxo.tags, 'dec')
+								? [`dec:${tag(utxo.tags, 'dec')}`]
+								: []),
+							...(tag(utxo.tags, 'sym')
+								? [`sym:${tag(utxo.tags, 'sym')}`]
+								: []),
 						],
 						customInstructions: JSON.stringify({
 							protocolID: P1SAT_PROTOCOL,
 							keyID,
 							counterparty: 'self',
-							...(tag(utxo.tags, 'sym')
-								? { sym: tag(utxo.tags, 'sym') }
-								: {}),
+							...(tag(utxo.tags, 'sym') ? { sym: tag(utxo.tags, 'sym') } : {}),
 						}),
 					},
 				],
@@ -141,9 +143,7 @@ export function BurnPromptTest() {
 				disabled={disabled}
 				onClick={() => void run('remainder')}
 			>
-				{busy === 'remainder'
-					? '…'
-					: 'Burn remainder (inputs > outputs)'}
+				{busy === 'remainder' ? '…' : 'Burn remainder (inputs > outputs)'}
 			</button>
 			<button
 				type="button"

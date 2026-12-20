@@ -1,20 +1,26 @@
 export {
+	embellishCreateActionArgs,
+	finishCreateAction,
+	type PipelineOptions,
+	runCreateActionPipeline,
+} from './runPipeline.js'
+export {
 	type ArgsWithPendingSpends,
-	type ResolvedSpend,
-	type Spend,
-	PENDING_RESOLVED_SPENDS_KEY,
-	deliveryTargetsFromArgs,
-	labelsFromSpends,
-	mergeResolvedSpends,
-	spendToLabel,
-	spendsFromLabels,
 	// deprecated aliases
 	type BasketSpendTarget,
-	type OutpointSpendTarget,
-	type SpendTarget,
+	deliveryTargetsFromArgs,
+	labelsFromSpends,
 	labelsFromSpendTargets,
-	spendTargetToLabel,
+	mergeResolvedSpends,
+	type OutpointSpendTarget,
+	PENDING_RESOLVED_SPENDS_KEY,
+	type ResolvedSpend,
+	type Spend,
+	type SpendTarget,
+	spendsFromLabels,
 	spendTargetsFromLabels,
+	spendTargetToLabel,
+	spendToLabel,
 } from './spendTargets.js'
 export {
 	buildPurchaseUnlockingScript,
@@ -24,9 +30,3 @@ export {
 	resolveSpendTargets,
 	unlockByScript,
 } from './unlockInput.js'
-export {
-	type PipelineOptions,
-	embellishCreateActionArgs,
-	finishCreateAction,
-	runCreateActionPipeline,
-} from './runPipeline.js'

@@ -1,5 +1,3 @@
-import { Empty } from '@/components/ui/empty'
-import { Skeleton } from '@/components/ui/skeleton'
 import {
 	Activity,
 	ArrowDownLeft,
@@ -10,6 +8,8 @@ import {
 	Timer,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { Empty } from '@/components/ui/empty'
+import { Skeleton } from '@/components/ui/skeleton'
 import type {
 	HistoryEntry,
 	LockDataInfo,
@@ -110,18 +110,21 @@ interface AssetCardProps {
 }
 
 function AssetCard({ icon, iconBg, name, value, onClick }: AssetCardProps) {
+	// Button semantics apply only when the card is clickable.
+	const interactiveProps = onClick
+		? {
+				role: 'button' as const,
+				tabIndex: 0,
+				onClick,
+				onKeyDown: (e: React.KeyboardEvent) => {
+					if (e.key === 'Enter' || e.key === ' ') onClick()
+				},
+			}
+		: {}
 	return (
 		<div
 			className={`border border-border p-4 space-y-3 transition-colors${onClick ? ' cursor-pointer hover:border-primary' : ''}`}
-			onClick={onClick}
-			onKeyDown={
-				onClick
-					? (e) => {
-							if (e.key === 'Enter' || e.key === ' ') onClick()
-						}
-					: undefined
-			}
-			tabIndex={onClick ? 0 : undefined}
+			{...interactiveProps}
 		>
 			<div className="flex items-center gap-2">
 				<div

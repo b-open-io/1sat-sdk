@@ -85,6 +85,7 @@ export function useSyncTerminal(
 	const bottomRef = useRef<HTMLDivElement | null>(null)
 
 	// Scroll to bottom when buffer changes and auto-scroll is on
+	// biome-ignore lint/correctness/useExhaustiveDependencies: buffer is the trigger: scroll to the bottom whenever events are appended
 	useEffect(() => {
 		if (isAutoScroll && bottomRef.current) {
 			bottomRef.current.scrollIntoView({ behavior: 'smooth' })

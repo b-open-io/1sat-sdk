@@ -1,9 +1,9 @@
 'use client'
 
+import { ExternalLink, Heart, MessageCircle } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
-import { ExternalLink, Heart, MessageCircle } from 'lucide-react'
 import type { SocialPost } from './use-social-feed'
 
 // ---------------------------------------------------------------------------
@@ -213,6 +213,7 @@ export function PostCardUI({
 					{/* Like button slot or default */}
 					{likeButtonSlot ?? (
 						<span
+							role="img"
 							className={cn(
 								'inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs text-muted-foreground',
 								'transition-colors duration-150',

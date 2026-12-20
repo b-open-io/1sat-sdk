@@ -54,12 +54,7 @@ export interface SweepResult {
 
 /** Step in the sweep workflow */
 export type SweepStep =
-	| 'input'
-	| 'scanning'
-	| 'preview'
-	| 'sweeping'
-	| 'done'
-	| 'error'
+	'input' | 'scanning' | 'preview' | 'sweeping' | 'done' | 'error'
 
 /** Options for the useSweepWallet hook */
 export interface UseSweepWalletOptions {

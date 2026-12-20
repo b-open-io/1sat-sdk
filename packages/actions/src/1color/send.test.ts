@@ -29,9 +29,9 @@ import {
 } from '@ipld/dag-cbor'
 import { encryptBrc78 } from '../metanet/brc78.js'
 import {
-	type TransactionDelivery,
 	decodeTransactionDelivery,
 	encodeTransactionDeliveryMime,
+	type TransactionDelivery,
 	transactionDeliveryBody,
 } from '../metanet/delivery.js'
 import { signEnvelope } from '../metanet/envelope.js'

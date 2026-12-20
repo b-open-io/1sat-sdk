@@ -29,8 +29,8 @@ import {
 	type WalletInterface,
 } from '@bsv/sdk'
 import {
-	InMemoryCosignSessionStore,
 	finalizeCosignBsv21Transfer,
+	InMemoryCosignSessionStore,
 	prepareCosignBsv21Transfer,
 } from '../src/cosign'
 

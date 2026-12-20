@@ -91,6 +91,7 @@ same files:
   in `AGENTS.md` listing each skill, its path, and when to use it.
 
 Rules to keep bodies portable:
+
 - No Claude-only constructs in skill bodies. Cross-reference sibling skills by relative
   path/name, NOT the `Skill(1sat:…)` plugin namespace (`agents/ordinals.md` currently
   uses this — update it).
@@ -103,4 +104,5 @@ Rules to keep bodies portable:
   (tokens, ordinals-marketplace, sweep, locks). Tracked separately — needs the
   rationale dug from git history first.
 - Root README navigation / package READMEs (human-facing; this PR is agent-facing).
+```
 ```

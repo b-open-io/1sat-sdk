@@ -1,5 +1,8 @@
 'use client'
 
+import { ChevronRightIcon } from 'lucide-react'
+import type { ComponentProps, HTMLAttributes, ReactNode } from 'react'
+import { createContext, useContext, useMemo } from 'react'
 import { Badge } from '@/components/ui/badge'
 import {
 	Collapsible,
@@ -7,9 +10,6 @@ import {
 	CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 import { cn } from '@/lib/utils'
-import { ChevronRightIcon } from 'lucide-react'
-import type { ComponentProps, HTMLAttributes } from 'react'
-import { createContext, useContext, useMemo } from 'react'
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -97,19 +97,26 @@ export const SchemaDisplayPath = ({
 }: SchemaDisplayPathProps) => {
 	const { path } = useContext(SchemaDisplayContext)
 
-	// Highlight path parameters
-	const highlightedPath = path.replaceAll(
-		/\{([^}]+)\}/g,
-		'<span class="text-blue-600 dark:text-blue-400">{$1}</span>',
-	)
+	// Highlight path parameters. Built as React nodes, not an HTML string, so
+	// a path containing markup renders as text instead of being injected.
+	const highlightedPath: ReactNode[] = []
+	let last = 0
+	for (const match of path.matchAll(/\{([^}]+)\}/g)) {
+		const start = match.index ?? 0
+		if (start > last) highlightedPath.push(path.slice(last, start))
+		highlightedPath.push(
+			<span className="text-blue-600 dark:text-blue-400" key={start}>
+				{match[0]}
+			</span>,
+		)
+		last = start + match[0].length
+	}
+	if (last < path.length) highlightedPath.push(path.slice(last))
 
 	return (
-		<span
-			className={cn('font-mono text-sm', className)}
-			// oxlint-disable-next-line eslint-plugin-react(no-danger)
-			dangerouslySetInnerHTML={{ __html: children ?? highlightedPath }}
-			{...props}
-		/>
+		<span className={cn('font-mono text-sm', className)} {...props}>
+			{children ?? highlightedPath}
+		</span>
 	)
 }
 

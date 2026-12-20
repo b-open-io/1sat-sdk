@@ -148,12 +148,22 @@ export function OpnsSection({
 					const isSelected = selectedOpns.has(item.outpoint)
 					const displayName =
 						resolvedNames.get(item.outpoint) ??
-						item.outpoint.substring(0, 8) + '...'
+						`${item.outpoint.substring(0, 8)}...`
 					return (
+						// biome-ignore lint/a11y/useSemanticElements: the selectable row carries name and status badges styled as one card; a native checkbox input cannot hold that content
 						<div
 							key={item.outpoint}
+							role="checkbox"
+							aria-checked={isSelected}
+							tabIndex={0}
 							className={`flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer transition-all ${isSelected ? 'border border-orange-500 bg-orange-500/10 ring-1 ring-orange-500/30' : 'border border-border/50 hover:border-border bg-muted/30'}`}
 							onClick={() => onToggle(item.outpoint)}
+							onKeyDown={(e) => {
+								if (e.key === 'Enter' || e.key === ' ') {
+									e.preventDefault()
+									onToggle(item.outpoint)
+								}
+							}}
 						>
 							<div
 								className={`w-4 h-4 rounded border-2 flex items-center justify-center text-[10px] shrink-0 ${isSelected ? 'bg-orange-500 border-orange-500 text-white' : 'border-muted-foreground/40'}`}

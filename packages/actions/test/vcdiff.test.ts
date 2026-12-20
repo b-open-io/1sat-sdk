@@ -107,53 +107,61 @@ describe('vcdiff strict decode', () => {
 describe('xdelta3 interoperability', () => {
 	const hasXdelta = Bun.which('xdelta3') !== null
 
-	it.skipIf(!hasXdelta)('xdelta3 decodes OUR delta', async () => {
-		const base = enc(
-			'AAAA base content for testing, with enough length to hash',
-		)
-		const target = enc(
-			'AAAA base content for testing, with enough length to hash AND MORE APPENDED CONTENT HERE',
-		)
-		await Bun.write('/tmp/v-base.bin', base)
-		await Bun.write('/tmp/v-delta.bin', await vcdiffEncode(target, base))
-		const res = await xdelta3([
-			'-f',
-			'-d',
-			'-s',
-			'/tmp/v-base.bin',
-			'/tmp/v-delta.bin',
-			'/tmp/v-out.bin',
-		])
-		expect(res.ok).toBe(true)
-		expect(res.out).toEqual(target)
-	}, 15000)
+	it.skipIf(!hasXdelta)(
+		'xdelta3 decodes OUR delta',
+		async () => {
+			const base = enc(
+				'AAAA base content for testing, with enough length to hash',
+			)
+			const target = enc(
+				'AAAA base content for testing, with enough length to hash AND MORE APPENDED CONTENT HERE',
+			)
+			await Bun.write('/tmp/v-base.bin', base)
+			await Bun.write('/tmp/v-delta.bin', await vcdiffEncode(target, base))
+			const res = await xdelta3([
+				'-f',
+				'-d',
+				'-s',
+				'/tmp/v-base.bin',
+				'/tmp/v-delta.bin',
+				'/tmp/v-out.bin',
+			])
+			expect(res.ok).toBe(true)
+			expect(res.out).toEqual(target)
+		},
+		15000,
+	)
 
-	it.skipIf(!hasXdelta)('we decode xdelta3 -e -n -S none -A', async () => {
-		const base = enc(
-			'BBBB base content for testing, with enough length to hash and match',
-		)
-		const target = enc(
-			'BBBB base content for testing, with enough length to hash and match THEN SOME NEW TAIL',
-		)
-		await Bun.write('/tmp/v-base2.bin', base)
-		await Bun.write('/tmp/v-target2.bin', target)
-		const res = await xdelta3([
-			'-f',
-			'-e',
-			'-n',
-			'-S',
-			'none',
-			'-A',
-			'-s',
-			'/tmp/v-base2.bin',
-			'/tmp/v-target2.bin',
-			'/tmp/v-delta2.bin',
-		])
-		expect(res.ok).toBe(true)
-		const delta = new Uint8Array(
-			await Bun.file('/tmp/v-delta2.bin').arrayBuffer(),
-		)
-		expect(delta[4]).toBe(0x00)
-		expect(await vcdiffDecode(delta, base)).toEqual(target)
-	}, 15000)
+	it.skipIf(!hasXdelta)(
+		'we decode xdelta3 -e -n -S none -A',
+		async () => {
+			const base = enc(
+				'BBBB base content for testing, with enough length to hash and match',
+			)
+			const target = enc(
+				'BBBB base content for testing, with enough length to hash and match THEN SOME NEW TAIL',
+			)
+			await Bun.write('/tmp/v-base2.bin', base)
+			await Bun.write('/tmp/v-target2.bin', target)
+			const res = await xdelta3([
+				'-f',
+				'-e',
+				'-n',
+				'-S',
+				'none',
+				'-A',
+				'-s',
+				'/tmp/v-base2.bin',
+				'/tmp/v-target2.bin',
+				'/tmp/v-delta2.bin',
+			])
+			expect(res.ok).toBe(true)
+			const delta = new Uint8Array(
+				await Bun.file('/tmp/v-delta2.bin').arrayBuffer(),
+			)
+			expect(delta[4]).toBe(0x00)
+			expect(await vcdiffDecode(delta, base)).toEqual(target)
+		},
+		15000,
+	)
 })

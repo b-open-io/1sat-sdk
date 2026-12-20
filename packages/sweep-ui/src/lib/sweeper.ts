@@ -1,12 +1,12 @@
 import {
 	type Bsv20Balance,
-	SWEEP_BATCH_SIZE,
 	bsv20SweepBatches,
 	bsv21SweepBatches,
 	createContext,
 	groupBsv20Tokens,
 	isListedOutput,
 	prepareSweepInputs,
+	SWEEP_BATCH_SIZE,
 	sweepBsv,
 	sweepBsv20,
 	sweepBsv21,

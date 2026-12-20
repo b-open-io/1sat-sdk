@@ -14,17 +14,17 @@
 
 ## File Map
 
-| File | Action | Responsibility |
-|------|--------|---------------|
-| `src/mainview/lib/classify-input.ts` | Create | Pure function: text + bookmarks -> InputClassification |
-| `src/mainview/lib/classify-input.test.ts` | Create | Tests for pattern matching priority |
-| `src/mainview/hooks/use-bookmarks.ts` | Modify | Add optional `favicon` field to Bookmark interface |
-| `src/mainview/components/launcher/launcher-overlay.tsx` | Create | Root overlay: backdrop, panel, manages focus |
-| `src/mainview/components/launcher/launcher-input.tsx` | Create | Search input with auto-focus |
-| `src/mainview/components/launcher/app-grid.tsx` | Create | Bookmarked app icon grid (6-col, filterable) |
-| `src/mainview/components/launcher/suggestion-list.tsx` | Create | URL/outpoint/AI suggestion rows |
-| `src/mainview/components/layout/browser-layout.tsx` | Modify | Add `isLauncherOpen` state, wire Cmd+K, intercept address bar focus |
-| `src/mainview/views/home/index.tsx` | Modify | Apps tile opens launcher instead of navigating |
+| File                                                    | Action | Responsibility                                                      |
+| ------------------------------------------------------- | ------ | ------------------------------------------------------------------- |
+| `src/mainview/lib/classify-input.ts`                    | Create | Pure function: text + bookmarks -> InputClassification              |
+| `src/mainview/lib/classify-input.test.ts`               | Create | Tests for pattern matching priority                                 |
+| `src/mainview/hooks/use-bookmarks.ts`                   | Modify | Add optional `favicon` field to Bookmark interface                  |
+| `src/mainview/components/launcher/launcher-overlay.tsx` | Create | Root overlay: backdrop, panel, manages focus                        |
+| `src/mainview/components/launcher/launcher-input.tsx`   | Create | Search input with auto-focus                                        |
+| `src/mainview/components/launcher/app-grid.tsx`         | Create | Bookmarked app icon grid (6-col, filterable)                        |
+| `src/mainview/components/launcher/suggestion-list.tsx`  | Create | URL/outpoint/AI suggestion rows                                     |
+| `src/mainview/components/layout/browser-layout.tsx`     | Modify | Add `isLauncherOpen` state, wire Cmd+K, intercept address bar focus |
+| `src/mainview/views/home/index.tsx`                     | Modify | Apps tile opens launcher instead of navigating                      |
 
 All paths relative to `packages/wallet-desktop/`.
 
@@ -35,6 +35,7 @@ All paths relative to `packages/wallet-desktop/`.
 ### Task 1: classifyInput() — Pattern Matching
 
 **Files:**
+
 - Create: `src/mainview/lib/classify-input.ts`
 - Create: `src/mainview/lib/classify-input.test.ts`
 - Read: `src/mainview/lib/url-parser.ts` (reference for parseUrl patterns)
@@ -52,57 +53,81 @@ import { classifyInput, type InputClassification } from './classify-input'
 import type { Bookmark } from '../hooks/use-bookmarks'
 
 const mockBookmarks: Bookmark[] = [
-  { id: '1', url: 'https://bitchat.app', title: 'BitChat', category: 'web', createdAt: 1 },
-  { id: '2', url: '1sat://abc123_0', title: 'ReactOnChain', category: 'onchain', createdAt: 2 },
-  { id: '3', url: 'https://bitcoin.com', title: 'Bitcoin.com', category: 'web', createdAt: 3 },
+	{
+		id: '1',
+		url: 'https://bitchat.app',
+		title: 'BitChat',
+		category: 'web',
+		createdAt: 1,
+	},
+	{
+		id: '2',
+		url: '1sat://abc123_0',
+		title: 'ReactOnChain',
+		category: 'onchain',
+		createdAt: 2,
+	},
+	{
+		id: '3',
+		url: 'https://bitcoin.com',
+		title: 'Bitcoin.com',
+		category: 'web',
+		createdAt: 3,
+	},
 ]
 
 describe('classifyInput', () => {
-  it('returns app-match for fuzzy bookmark match', () => {
-    const result = classifyInput('bitc', mockBookmarks)
-    expect(result.type).toBe('app-match')
-    if (result.type === 'app-match') {
-      expect(result.apps.length).toBeGreaterThan(0)
-      expect(result.apps[0].title).toBe('BitChat')
-    }
-  })
+	it('returns app-match for fuzzy bookmark match', () => {
+		const result = classifyInput('bitc', mockBookmarks)
+		expect(result.type).toBe('app-match')
+		if (result.type === 'app-match') {
+			expect(result.apps.length).toBeGreaterThan(0)
+			expect(result.apps[0].title).toBe('BitChat')
+		}
+	})
 
-  it('returns url for scheme URLs', () => {
-    const result = classifyInput('https://example.com', mockBookmarks)
-    expect(result).toEqual({ type: 'url', url: 'https://example.com' })
-  })
+	it('returns url for scheme URLs', () => {
+		const result = classifyInput('https://example.com', mockBookmarks)
+		expect(result).toEqual({ type: 'url', url: 'https://example.com' })
+	})
 
-  it('returns url for 1sat:// internal pages', () => {
-    const result = classifyInput('1sat://settings', mockBookmarks)
-    expect(result).toEqual({ type: 'internal', page: 'settings' })
-  })
+	it('returns url for 1sat:// internal pages', () => {
+		const result = classifyInput('1sat://settings', mockBookmarks)
+		expect(result).toEqual({ type: 'internal', page: 'settings' })
+	})
 
-  it('returns outpoint for 64-hex_N pattern', () => {
-    const txid = 'a'.repeat(64)
-    const result = classifyInput(`${txid}_0`, mockBookmarks)
-    expect(result).toEqual({ type: 'outpoint', txid, vout: 0 })
-  })
+	it('returns outpoint for 64-hex_N pattern', () => {
+		const txid = 'a'.repeat(64)
+		const result = classifyInput(`${txid}_0`, mockBookmarks)
+		expect(result).toEqual({ type: 'outpoint', txid, vout: 0 })
+	})
 
-  it('returns url for hostname-like input', () => {
-    const result = classifyInput('whatsonchain.com', mockBookmarks)
-    expect(result).toEqual({ type: 'url', url: 'https://whatsonchain.com' })
-  })
+	it('returns url for hostname-like input', () => {
+		const result = classifyInput('whatsonchain.com', mockBookmarks)
+		expect(result).toEqual({ type: 'url', url: 'https://whatsonchain.com' })
+	})
 
-  it('returns ai-query for natural language', () => {
-    const result = classifyInput('explain how ordinal locks work', mockBookmarks)
-    expect(result).toEqual({ type: 'ai-query', text: 'explain how ordinal locks work' })
-  })
+	it('returns ai-query for natural language', () => {
+		const result = classifyInput(
+			'explain how ordinal locks work',
+			mockBookmarks,
+		)
+		expect(result).toEqual({
+			type: 'ai-query',
+			text: 'explain how ordinal locks work',
+		})
+	})
 
-  it('returns app-match over url when bookmark matches hostname input', () => {
-    const result = classifyInput('bitcoin.com', mockBookmarks)
-    // Bookmark match takes priority, but the input also looks like a URL
-    expect(result.type).toBe('app-match')
-  })
+	it('returns app-match over url when bookmark matches hostname input', () => {
+		const result = classifyInput('bitcoin.com', mockBookmarks)
+		// Bookmark match takes priority, but the input also looks like a URL
+		expect(result.type).toBe('app-match')
+	})
 
-  it('returns ai-query for empty input', () => {
-    const result = classifyInput('', mockBookmarks)
-    expect(result).toEqual({ type: 'ai-query', text: '' })
-  })
+	it('returns ai-query for empty input', () => {
+		const result = classifyInput('', mockBookmarks)
+		expect(result).toEqual({ type: 'ai-query', text: '' })
+	})
 })
 ```
 
@@ -120,11 +145,11 @@ Create `src/mainview/lib/classify-input.ts`:
 import type { Bookmark } from '../hooks/use-bookmarks'
 
 export type InputClassification =
-  | { type: 'app-match'; apps: Bookmark[] }
-  | { type: 'url'; url: string }
-  | { type: 'outpoint'; txid: string; vout: number }
-  | { type: 'internal'; page: string }
-  | { type: 'ai-query'; text: string }
+	| { type: 'app-match'; apps: Bookmark[] }
+	| { type: 'url'; url: string }
+	| { type: 'outpoint'; txid: string; vout: number }
+	| { type: 'internal'; page: string }
+	| { type: 'ai-query'; text: string }
 
 const OUTPOINT_RE = /^([0-9a-f]{64})_(\d+)$/i
 const SCHEME_RE = /^(https?|ordfs):\/\//
@@ -132,44 +157,56 @@ const INTERNAL_RE = /^1sat:\/\/(.+)$/
 const AI_SCHEME_RE = /^ai:\/\//
 
 function fuzzyMatch(query: string, bookmark: Bookmark): boolean {
-  const q = query.toLowerCase()
-  const title = bookmark.title.toLowerCase()
-  const domain = bookmark.url.replace(/^https?:\/\//, '').replace(/\/.*$/, '').toLowerCase()
-  return title.includes(q) || domain.includes(q)
+	const q = query.toLowerCase()
+	const title = bookmark.title.toLowerCase()
+	const domain = bookmark.url
+		.replace(/^https?:\/\//, '')
+		.replace(/\/.*$/, '')
+		.toLowerCase()
+	return title.includes(q) || domain.includes(q)
 }
 
 function looksLikeHostname(text: string): boolean {
-  return /^[^\s]+\.[a-z]{2,}$/i.test(text) && !text.includes(' ')
+	return /^[^\s]+\.[a-z]{2,}$/i.test(text) && !text.includes(' ')
 }
 
-export function classifyInput(text: string, bookmarks: Bookmark[]): InputClassification {
-  const trimmed = text.trim()
+export function classifyInput(
+	text: string,
+	bookmarks: Bookmark[],
+): InputClassification {
+	const trimmed = text.trim()
 
-  if (!trimmed) return { type: 'ai-query', text: '' }
+	if (!trimmed) return { type: 'ai-query', text: '' }
 
-  // 1. Check bookmark fuzzy matches first
-  const matches = bookmarks.filter((b) => fuzzyMatch(trimmed, b))
-  if (matches.length > 0) return { type: 'app-match', apps: matches }
+	// 1. Check bookmark fuzzy matches first
+	const matches = bookmarks.filter((b) => fuzzyMatch(trimmed, b))
+	if (matches.length > 0) return { type: 'app-match', apps: matches }
 
-  // 2. Scheme URLs (https://, http://, ordfs://)
-  if (SCHEME_RE.test(trimmed)) return { type: 'url', url: trimmed }
+	// 2. Scheme URLs (https://, http://, ordfs://)
+	if (SCHEME_RE.test(trimmed)) return { type: 'url', url: trimmed }
 
-  // 3. AI scheme
-  if (AI_SCHEME_RE.test(trimmed)) return { type: 'url', url: trimmed }
+	// 3. AI scheme
+	if (AI_SCHEME_RE.test(trimmed)) return { type: 'url', url: trimmed }
 
-  // 4. Internal pages (1sat://)
-  const internalMatch = trimmed.match(INTERNAL_RE)
-  if (internalMatch) return { type: 'internal', page: internalMatch[1] }
+	// 4. Internal pages (1sat://)
+	const internalMatch = trimmed.match(INTERNAL_RE)
+	if (internalMatch) return { type: 'internal', page: internalMatch[1] }
 
-  // 5. Outpoint (64 hex _ number)
-  const outpointMatch = trimmed.match(OUTPOINT_RE)
-  if (outpointMatch) return { type: 'outpoint', txid: outpointMatch[1], vout: Number(outpointMatch[2]) }
+	// 5. Outpoint (64 hex _ number)
+	const outpointMatch = trimmed.match(OUTPOINT_RE)
+	if (outpointMatch)
+		return {
+			type: 'outpoint',
+			txid: outpointMatch[1],
+			vout: Number(outpointMatch[2]),
+		}
 
-  // 6. Hostname-like (contains dot, no spaces)
-  if (looksLikeHostname(trimmed)) return { type: 'url', url: `https://${trimmed}` }
+	// 6. Hostname-like (contains dot, no spaces)
+	if (looksLikeHostname(trimmed))
+		return { type: 'url', url: `https://${trimmed}` }
 
-  // 7. Natural language fallback
-  return { type: 'ai-query', text: trimmed }
+	// 7. Natural language fallback
+	return { type: 'ai-query', text: trimmed }
 }
 ```
 
@@ -191,6 +228,7 @@ git commit -m "feat(wallet-desktop): add classifyInput() for universal launcher 
 ### Task 2: Add favicon field to Bookmark
 
 **Files:**
+
 - Modify: `src/mainview/hooks/use-bookmarks.ts`
 
 Small schema change — add optional `favicon` to the Bookmark interface.
@@ -201,12 +239,12 @@ In `src/mainview/hooks/use-bookmarks.ts`, add to the `Bookmark` interface:
 
 ```typescript
 export interface Bookmark {
-  id: string
-  url: string
-  title: string
-  category: 'onchain' | 'web'
-  favicon?: string  // URL to favicon image
-  createdAt: number
+	id: string
+	url: string
+	title: string
+	category: 'onchain' | 'web'
+	favicon?: string // URL to favicon image
+	createdAt: number
 }
 ```
 
@@ -216,19 +254,19 @@ Update `addBookmark` to try fetching a favicon:
 
 ```typescript
 const addBookmark = useCallback((url: string, title: string) => {
-  setBookmarks((prev) => {
-    if (prev.some((b) => b.url === url)) return prev
-    const domain = url.replace(/^https?:\/\//, '').split('/')[0]
-    const bookmark: Bookmark = {
-      id: `bm-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      url,
-      title: title.trim() || url,
-      category: detectCategory(url),
-      favicon: domain ? `https://${domain}/favicon.ico` : undefined,
-      createdAt: Date.now(),
-    }
-    return [...prev, bookmark]
-  })
+	setBookmarks((prev) => {
+		if (prev.some((b) => b.url === url)) return prev
+		const domain = url.replace(/^https?:\/\//, '').split('/')[0]
+		const bookmark: Bookmark = {
+			id: `bm-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+			url,
+			title: title.trim() || url,
+			category: detectCategory(url),
+			favicon: domain ? `https://${domain}/favicon.ico` : undefined,
+			createdAt: Date.now(),
+		}
+		return [...prev, bookmark]
+	})
 }, [])
 ```
 
@@ -248,6 +286,7 @@ These components can be built in parallel — they have no dependencies on each 
 ### Task 3: AppGrid Component
 
 **Files:**
+
 - Create: `src/mainview/components/launcher/app-grid.tsx`
 - Read: `src/mainview/hooks/use-bookmarks.ts` (Bookmark type)
 
@@ -392,6 +431,7 @@ git commit -m "feat(wallet-desktop): add AppGrid component for launcher overlay"
 ### Task 4: SuggestionList Component
 
 **Files:**
+
 - Create: `src/mainview/components/launcher/suggestion-list.tsx`
 - Read: `src/mainview/lib/classify-input.ts` (InputClassification type)
 
@@ -481,6 +521,7 @@ git commit -m "feat(wallet-desktop): add SuggestionList component for launcher o
 ### Task 5: LauncherInput Component
 
 **Files:**
+
 - Create: `src/mainview/components/launcher/launcher-input.tsx`
 
 Thin wrapper around an input element — auto-focuses, handles Escape key, forwards onChange.
@@ -550,6 +591,7 @@ git commit -m "feat(wallet-desktop): add LauncherInput component for launcher ov
 ### Task 6: LauncherOverlay — Compose All Parts
 
 **Files:**
+
 - Create: `src/mainview/components/launcher/launcher-overlay.tsx`
 - Read: All Wave 2 components
 - Read: `src/mainview/hooks/use-bookmarks.ts`
@@ -708,6 +750,7 @@ git commit -m "feat(wallet-desktop): add LauncherOverlay composing all launcher 
 ### Task 7: Integrate Launcher Into BrowserLayout
 
 **Files:**
+
 - Modify: `src/mainview/components/layout/browser-layout.tsx`
 - Modify: `src/mainview/views/home/index.tsx`
 
@@ -733,7 +776,7 @@ Replace the existing `focusAddressBar` (line ~1393):
 
 ```typescript
 const focusAddressBar = useCallback(() => {
-  setIsLauncherOpen(true)
+	setIsLauncherOpen(true)
 }, [])
 ```
 
@@ -742,9 +785,12 @@ This means Cmd+K and Cmd+L now open the launcher overlay instead of focusing the
 - [ ] **Step 3: Add AI navigation handler**
 
 ```typescript
-const handleLauncherAi = useCallback((query: string) => {
-  navigate(`ai://${encodeURIComponent(query)}`)
-}, [navigate])
+const handleLauncherAi = useCallback(
+	(query: string) => {
+		navigate(`ai://${encodeURIComponent(query)}`)
+	},
+	[navigate],
+)
 ```
 
 - [ ] **Step 4: Render the LauncherOverlay**
@@ -752,17 +798,19 @@ const handleLauncherAi = useCallback((query: string) => {
 In the JSX return, add the overlay right before the closing wrapper div:
 
 ```tsx
-{isLauncherOpen && (
-  <LauncherOverlay
-    bookmarks={bookmarksApi.bookmarks}
-    onClose={closeLauncher}
-    onNavigate={(url) => {
-      closeLauncher()
-      navigate(url)
-    }}
-    onOpenAi={handleLauncherAi}
-  />
-)}
+{
+	isLauncherOpen && (
+		<LauncherOverlay
+			bookmarks={bookmarksApi.bookmarks}
+			onClose={closeLauncher}
+			onNavigate={(url) => {
+				closeLauncher()
+				navigate(url)
+			}}
+			onOpenAi={handleLauncherAi}
+		/>
+	)
+}
 ```
 
 - [ ] **Step 5: Pass openLauncher to HomeView**
@@ -771,9 +819,9 @@ Update the `HomeViewProps` interface in `src/mainview/views/home/index.tsx`:
 
 ```typescript
 export interface HomeViewProps {
-  onNavigate?: (url: string) => void
-  onOpenLauncher?: () => void
-  params?: Record<string, string>
+	onNavigate?: (url: string) => void
+	onOpenLauncher?: () => void
+	params?: Record<string, string>
 }
 ```
 
@@ -782,14 +830,14 @@ Change the "Apps" shortcut to call the launcher:
 ```typescript
 // In HomeView component:
 const handleShortcut = useCallback(
-  (shortcut: Shortcut) => {
-    if (shortcut.url === '1sat://apps' && onOpenLauncher) {
-      onOpenLauncher()
-    } else {
-      onNavigate?.(shortcut.url)
-    }
-  },
-  [onNavigate, onOpenLauncher],
+	(shortcut: Shortcut) => {
+		if (shortcut.url === '1sat://apps' && onOpenLauncher) {
+			onOpenLauncher()
+		} else {
+			onNavigate?.(shortcut.url)
+		}
+	},
+	[onNavigate, onOpenLauncher],
 )
 ```
 
@@ -802,6 +850,7 @@ bun run --filter '@1sat/wallet-desktop' dev
 ```
 
 Test:
+
 1. Press Cmd+K — launcher overlay appears
 2. Click address bar — launcher overlay appears
 3. Type "bit" — filters to matching bookmarks

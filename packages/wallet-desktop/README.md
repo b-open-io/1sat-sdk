@@ -112,15 +112,15 @@ The server includes CORS headers and private network access headers for browser-
 
 ## Key Dependencies
 
-| Package | Role |
-|---------|------|
-| `@1sat/wallet-node` | BRC-100 wallet engine (SQLite storage) |
-| `@1sat/wallet-mac` | macOS Secure Enclave provider |
-| `@1sat/vault` | Platform-agnostic vault interface |
-| `@1sat/actions` | Wallet actions (inscribe, send, tokens) |
-| `@1sat/client` | Indexer API and broadcast |
-| `@1sat/types` | Shared type definitions and constants |
-| `electrobun` | Desktop runtime (native Bun + system WebView) |
+| Package             | Role                                          |
+| ------------------- | --------------------------------------------- |
+| `@1sat/wallet-node` | BRC-100 wallet engine (SQLite storage)        |
+| `@1sat/wallet-mac`  | macOS Secure Enclave provider                 |
+| `@1sat/vault`       | Platform-agnostic vault interface             |
+| `@1sat/actions`     | Wallet actions (inscribe, send, tokens)       |
+| `@1sat/client`      | Indexer API and broadcast                     |
+| `@1sat/types`       | Shared type definitions and constants         |
+| `electrobun`        | Desktop runtime (native Bun + system WebView) |
 
 ## Platform Support
 

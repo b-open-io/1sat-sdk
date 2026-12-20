@@ -121,7 +121,7 @@ describe('bsv21FieldsFromOutput', () => {
 			customInstructions: buildBsv21CustomInstructions({
 				token: { amt: '1000000', op: 'deploy+mint', sym: 'X' },
 			}),
-			outpoint: 'aa'.repeat(32) + '.0',
+			outpoint: `${'aa'.repeat(32)}.0`,
 		})
 		expect(f.isDeploy).toBe(true)
 		expect(f.amt).toBe('1000000')

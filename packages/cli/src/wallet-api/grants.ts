@@ -15,8 +15,8 @@
  */
 
 import {
-	type PermissionKey,
 	normalizeOriginator,
+	type PermissionKey,
 	permissionKeyToString,
 } from '@1sat/wallet'
 

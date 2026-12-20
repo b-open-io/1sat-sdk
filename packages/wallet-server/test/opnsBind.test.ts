@@ -1,14 +1,14 @@
 import { describe, expect, test } from 'bun:test'
 import {
 	IDENTITY_FIELD,
-	OPNS_REGISTER_COUNTERPARTY,
-	P1SAT_PROTOCOL,
-	PROFILE_FIELD,
 	normalizeOutpoint,
+	OPNS_REGISTER_COUNTERPARTY,
 	opnsRegisterKeyId,
 	outpointToWire,
+	P1SAT_PROTOCOL,
+	PROFILE_FIELD,
 } from '@1sat/types'
-import { type Profile, encodeProfile } from '@1sat/utils'
+import { encodeProfile, type Profile } from '@1sat/utils'
 import {
 	type LockingScript,
 	PrivateKey,

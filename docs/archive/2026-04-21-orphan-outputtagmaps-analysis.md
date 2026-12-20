@@ -9,15 +9,15 @@
 
 ### 1. Dan's IDB matches Postgres 1:1 for every entity EXCEPT output_tags_map
 
-| Entity | IDB | Postgres (Dan, live) | Match |
-|---|---|---|---|
-| transactions | 125 | 125 | ✓ |
-| outputs | 296 | 296 | ✓ (all 262 with txids cross-verified by (txid, vout)) |
-| outputTags | 147 | 147 | ✓ |
-| outputBaskets | 8 | 8 (user-scoped) | ✓ |
-| txLabels | 7 | 7 | ✓ |
-| txLabelMaps | 227 | 227 | ✓ |
-| **outputTagMaps** | **536** | **474** (470 live) | **+62 in IDB** |
+| Entity            | IDB     | Postgres (Dan, live) | Match                                                 |
+| ----------------- | ------- | -------------------- | ----------------------------------------------------- |
+| transactions      | 125     | 125                  | ✓                                                     |
+| outputs           | 296     | 296                  | ✓ (all 262 with txids cross-verified by (txid, vout)) |
+| outputTags        | 147     | 147                  | ✓                                                     |
+| outputBaskets     | 8       | 8 (user-scoped)      | ✓                                                     |
+| txLabels          | 7       | 7                    | ✓                                                     |
+| txLabelMaps       | 227     | 227                  | ✓                                                     |
+| **outputTagMaps** | **536** | **474** (470 live)   | **+62 in IDB**                                        |
 
 All IDB IDs are contiguous starting at 1 (transactionIds 1–125, outputIds 1–296, outputTagIds 1–147). No gaps, no duplicates — standard IDB auto-increment behavior.
 
@@ -40,6 +40,7 @@ All IDB IDs are contiguous starting at 1 (transactionIds 1–125, outputIds 1–
 - Some of these Postgres outputs share a txid with Dan's own outputs (different vouts on the same transaction — e.g., txid `cbabb0366a...` has user 21's output at vout 1 and user 24's outputs at vouts 0, 1, 2).
 
 **outputTagIds:** Checked against `bsv_numeric_id_lookups` (Go server's synthetic numeric id table). Only **8 of 45** map to anything; those 8 are:
+
 - 165 = `21.originator localhost:5173`
 - 166 = `21.privileged false`
 - 167 = `21.protocolname identity key retrieval`
@@ -112,6 +113,7 @@ Checked: current `label_tag_map_commons.go` and `numeric_id.go` haven't been tou
 ### B. A separate ingestion path we haven't found yet
 
 Something is writing to IDB's `output_tags_map` store **without** going through `EntityOutputTagMap.mergeNew`. Could be:
+
 - A restore/import that bypasses the normal sync path.
 - A dev/test tool that wrote raw Postgres-sourced data.
 - A bug in a RPC method that stores chunk entities directly.
@@ -123,6 +125,7 @@ Worth looking at: any path in yours-wallet's `WalletBackupService.ts` that INGES
 User 24's output IDs showing up in Dan's outputTagMap rows is the hardest thing to explain. Go's `FindTagsMapForSync` filters by `tag_user_id = userID`, so user 24's output_tags should never have been sent to Dan. And Postgres confirms: no cross-user `bsv_output_tags` rows exist (`tag_user_id` always equals output's `user_id`).
 
 But IDB has 7 such rows. Either:
+
 - A previous deployment of go-wallet-toolbox didn't have the `relationUserIDColumn = userID` filter, or had a different scope.
 - Dan's IDB at some point contained user 24's data entirely and got partially cleaned.
 
@@ -172,6 +175,7 @@ Proper fix (not yet landed per user instruction): add a guard in `mergeFind` to 
 ## What this doesn't yet explain
 
 The mechanism that wrote the 62 orphan rows into Dan's IDB. All current-tree code paths we've inspected either:
+
 - Translate IDs correctly (mergeNew),
 - Use local IDs only (createAction, findOrInsertOutputTagMap via tagOutput),
 - Would reject undefined keypath values at IDB-insert time.
@@ -200,6 +204,7 @@ So these 62 rows are **synthetic combinations** that never existed anywhere. Som
 ### go-wallet-toolbox history — no bug found in sync scope
 
 Traced full history of:
+
 - `pkg/internal/storage/repo/syncrepo/label_tag_map_commons.go` (5 revisions, original: abf9c6e8, Jul 2025)
 - `pkg/internal/storage/repo/syncrepo/numeric_id.go` (6 revisions)
 - `pkg/internal/storage/repo/syncrepo/sync_tag_map.go`
@@ -208,7 +213,7 @@ All revisions since inception filter the numeric_id_lookup JOIN by `num.table_na
 
 ### RESOLVED — multi-account IDB + broken user filter
 
-Dan's yours-wallet had **multiple accounts in the same IndexedDB database**. IndexedDB auto-increment is **global per object store** — it does *not* restart per-user. So with Account A at userId=1 and Account B at a different userId in the same IDB:
+Dan's yours-wallet had **multiple accounts in the same IndexedDB database**. IndexedDB auto-increment is **global per object store** — it does _not_ restart per-user. So with Account A at userId=1 and Account B at a different userId in the same IDB:
 
 - `output_tags` object store assigns IDs continuing past Account A's max: Account A gets 1–147, Account B continues at 148+.
 - `outputs` object store does the same: Account A gets 1–296, Account B continues at 297+.
@@ -229,6 +234,7 @@ if (userId !== undefined && r.txid) {
 Consequence: `getOutputTagMapsForUser` returns **all** output_tags_map rows across **all** accounts in the IDB, even when called with a specific userId.
 
 Evidence from the data:
+
 - IDB valid outputTagMap rows = 474 (matches Dan's Postgres bsv_output_tags count on ovh-n0001).
 - IDB total outputTagMap rows = 536 (includes 62 from Account B).
 - 62 orphans reference outputTagIds 148–192 (contiguous — Account B's outputTag auto-increment continuation) and outputIds 297+ (Account B's output auto-increment continuation).
@@ -260,6 +266,7 @@ Tertiary (already landed this session): storage-bun-sqlite schema whitelist. Thi
 ### Remaining candidate mechanism (now resolved above, kept for history)
 
 Given none of:
+
 - Current code paths
 - Restoration paths
 - go-wallet-toolbox git history
@@ -292,9 +299,8 @@ WHERE tag_user_id = 21
   AND deleted_at IS NOT NULL;
 ```
 
-If Postgres has *soft-deleted* bsv_output_tags rows, `FindChunk` *does* return them (`.Unscoped()`), and they arrive at yours-wallet. If those soft-deleted rows include combinations that don't exist as hard rows, *that* could seed the orphan pattern — combined with some downstream TS issue where the soft-deleted flag gets lost in transit.
+If Postgres has _soft-deleted_ bsv_output_tags rows, `FindChunk` _does_ return them (`.Unscoped()`), and they arrive at yours-wallet. If those soft-deleted rows include combinations that don't exist as hard rows, _that_ could seed the orphan pattern — combined with some downstream TS issue where the soft-deleted flag gets lost in transit.
 
 Also worth: grep Dan's IDB `sync_states` entries (should be in chunk-0000 under settings/syncStates) to see all storages Dan has ever synced with. If there's a second server beyond ovh-n0001, the orphans may have come from it.
 
 Time-bounded conclusion: the orphans are real, they're extras not missing data, and they did not come through any currently-reviewed code path with idMap translation intact. Fixing the symptom (via a whitelist or diagnostic throw in mergeFind) unblocks sync, but finding the generator requires more context than we have in this session.
-

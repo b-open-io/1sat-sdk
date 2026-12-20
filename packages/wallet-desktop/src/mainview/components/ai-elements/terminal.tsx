@@ -1,7 +1,5 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import Ansi from 'ansi-to-react'
 import { CheckIcon, CopyIcon, TerminalIcon, Trash2Icon } from 'lucide-react'
 import type { ComponentProps, HTMLAttributes } from 'react'
@@ -14,6 +12,8 @@ import {
 	useRef,
 	useState,
 } from 'react'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 interface TerminalContextType {
 	output: string
@@ -195,6 +195,7 @@ export const TerminalContent = ({
 	const { output, isStreaming, autoScroll } = useContext(TerminalContext)
 	const containerRef = useRef<HTMLDivElement>(null)
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: output is the trigger: scroll to the bottom whenever new output arrives
 	useEffect(() => {
 		if (autoScroll && containerRef.current) {
 			containerRef.current.scrollTop = containerRef.current.scrollHeight

@@ -12,17 +12,17 @@
  * the app's next call — no restart.
  */
 
-import { normalizeOriginator } from '@1sat/wallet'
 import type { StoredGrant } from '@1sat/wallet'
+import { normalizeOriginator } from '@1sat/wallet'
 import type { GlobalFlags } from '../args.js'
 import { extractFlag, hasFlag } from '../args.js'
 import { ensureDataDir } from '../config.js'
 import { printCommandHelp } from '../help.js'
 import { fatal, formatLabel, formatValue, output } from '../output.js'
 import {
+	describeKey,
 	type GrantFlags,
 	type GrantSpec,
-	describeKey,
 	grantCommand,
 	specId,
 	specsFromFlags,

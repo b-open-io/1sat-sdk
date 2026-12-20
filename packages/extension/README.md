@@ -49,72 +49,74 @@ createContentBridge()
 import { createBackgroundHandler, openApprovalPopup } from '@1sat/extension'
 
 createBackgroundHandler({
-  // Called for every request - return true to auto-approve, false to show popup
-  shouldAutoApprove: (request) => {
-    // Auto-approve read-only methods
-    return ['getBalance', 'getOrdinals', 'getUtxos'].includes(request.method)
-  },
+	// Called for every request - return true to auto-approve, false to show popup
+	shouldAutoApprove: (request) => {
+		// Auto-approve read-only methods
+		return ['getBalance', 'getOrdinals', 'getUtxos'].includes(request.method)
+	},
 
-  // Your wallet implementation
-  handlers: {
-    async connect(request, sender) {
-      // Show connection approval popup
-      const approved = await openApprovalPopup('/popup/connect.html', {
-        origin: sender.origin,
-        favIconUrl: sender.tab?.favIconUrl,
-      })
+	// Your wallet implementation
+	handlers: {
+		async connect(request, sender) {
+			// Show connection approval popup
+			const approved = await openApprovalPopup('/popup/connect.html', {
+				origin: sender.origin,
+				favIconUrl: sender.tab?.favIconUrl,
+			})
 
-      if (!approved) {
-        throw new Error('User rejected connection')
-      }
+			if (!approved) {
+				throw new Error('User rejected connection')
+			}
 
-      // Return your wallet's addresses
-      return {
-        paymentAddress: await getPaymentAddress(),
-        ordinalAddress: await getOrdinalAddress(),
-        identityPubKey: await getIdentityPubKey(),
-      }
-    },
+			// Return your wallet's addresses
+			return {
+				paymentAddress: await getPaymentAddress(),
+				ordinalAddress: await getOrdinalAddress(),
+				identityPubKey: await getIdentityPubKey(),
+			}
+		},
 
-    async signMessage(request) {
-      const { message } = request.params
+		async signMessage(request) {
+			const { message } = request.params
 
-      // Show signing approval
-      const approved = await openApprovalPopup('/popup/sign.html', { message })
-      if (!approved) throw new Error('User rejected')
+			// Show signing approval
+			const approved = await openApprovalPopup('/popup/sign.html', { message })
+			if (!approved) throw new Error('User rejected')
 
-      // Sign with your wallet
-      return signBsm(message)
-    },
+			// Sign with your wallet
+			return signBsm(message)
+		},
 
-    async signTransaction(request) {
-      const { rawtx, broadcast } = request.params
+		async signTransaction(request) {
+			const { rawtx, broadcast } = request.params
 
-      // Show transaction approval
-      const approved = await openApprovalPopup('/popup/transaction.html', { rawtx })
-      if (!approved) throw new Error('User rejected')
+			// Show transaction approval
+			const approved = await openApprovalPopup('/popup/transaction.html', {
+				rawtx,
+			})
+			if (!approved) throw new Error('User rejected')
 
-      // Sign the transaction
-      const signed = await signTx(rawtx)
+			// Sign the transaction
+			const signed = await signTx(rawtx)
 
-      // Optionally broadcast
-      if (broadcast) {
-        await broadcastTx(signed)
-      }
+			// Optionally broadcast
+			if (broadcast) {
+				await broadcastTx(signed)
+			}
 
-      return {
-        rawtx: signed.toHex(),
-        txid: signed.id('hex'),
-      }
-    },
+			return {
+				rawtx: signed.toHex(),
+				txid: signed.id('hex'),
+			}
+		},
 
-    async getBalance() {
-      // No approval needed - just return data
-      return { satoshis: await fetchBalance() }
-    },
+		async getBalance() {
+			// No approval needed - just return data
+			return { satoshis: await fetchBalance() }
+		},
 
-    // ... implement other methods
-  },
+		// ... implement other methods
+	},
 })
 ```
 
@@ -122,31 +124,35 @@ createBackgroundHandler({
 
 ```json
 {
-  "manifest_version": 3,
-  "name": "My Wallet",
-  "version": "1.0.0",
-  "permissions": ["storage", "activeTab"],
-  "host_permissions": ["<all_urls>"],
+	"manifest_version": 3,
+	"name": "My Wallet",
+	"version": "1.0.0",
+	"permissions": ["storage", "activeTab"],
+	"host_permissions": ["<all_urls>"],
 
-  "background": {
-    "service_worker": "dist/background.js",
-    "type": "module"
-  },
+	"background": {
+		"service_worker": "dist/background.js",
+		"type": "module"
+	},
 
-  "content_scripts": [{
-    "matches": ["<all_urls>"],
-    "js": ["dist/content.js"],
-    "run_at": "document_start"
-  }],
+	"content_scripts": [
+		{
+			"matches": ["<all_urls>"],
+			"js": ["dist/content.js"],
+			"run_at": "document_start"
+		}
+	],
 
-  "web_accessible_resources": [{
-    "resources": ["dist/inject.js"],
-    "matches": ["<all_urls>"]
-  }],
+	"web_accessible_resources": [
+		{
+			"resources": ["dist/inject.js"],
+			"matches": ["<all_urls>"]
+		}
+	],
 
-  "action": {
-    "default_popup": "popup/index.html"
-  }
+	"action": {
+		"default_popup": "popup/index.html"
+	}
 }
 ```
 
@@ -205,9 +211,9 @@ Injects `window.onesat` into the page. Call this from your inject script.
 import { injectOneSatProvider } from '@1sat/extension'
 
 injectOneSatProvider({
-  // Optional: Add custom properties to the provider
-  walletName: 'My Wallet',
-  walletVersion: '1.0.0',
+	// Optional: Add custom properties to the provider
+	walletName: 'My Wallet',
+	walletVersion: '1.0.0',
 })
 ```
 
@@ -215,42 +221,44 @@ The injected provider implements the full `OneSatProvider` interface:
 
 ```typescript
 interface OneSatProvider {
-  readonly isOneSat: true
+	readonly isOneSat: true
 
-  // Connection
-  connect(): Promise<ConnectResult>
-  disconnect(): Promise<void>
-  isConnected(): boolean
+	// Connection
+	connect(): Promise<ConnectResult>
+	disconnect(): Promise<void>
+	isConnected(): boolean
 
-  // Signing
-  signTransaction(request: SignTransactionRequest): Promise<SignTransactionResult>
-  signMessage(message: string): Promise<SignMessageResult>
+	// Signing
+	signTransaction(
+		request: SignTransactionRequest,
+	): Promise<SignTransactionResult>
+	signMessage(message: string): Promise<SignMessageResult>
 
-  // Ordinals
-  inscribe(request: InscribeRequest): Promise<InscribeResult>
-  sendOrdinals(request: SendOrdinalsRequest): Promise<SendResult>
+	// Ordinals
+	inscribe(request: InscribeRequest): Promise<InscribeResult>
+	sendOrdinals(request: SendOrdinalsRequest): Promise<SendResult>
 
-  // Tokens
-  transferToken(request: TransferTokenRequest): Promise<SendResult>
+	// Tokens
+	transferToken(request: TransferTokenRequest): Promise<SendResult>
 
-  // Listings (optional)
-  createListing(request: CreateListingRequest): Promise<ListingResult>
-  purchaseListing(request: PurchaseListingRequest): Promise<SendResult>
-  cancelListing(request: CancelListingRequest): Promise<SendResult>
+	// Listings (optional)
+	createListing(request: CreateListingRequest): Promise<ListingResult>
+	purchaseListing(request: PurchaseListingRequest): Promise<SendResult>
+	cancelListing(request: CancelListingRequest): Promise<SendResult>
 
-  // Read-only
-  getBalance(): Promise<BalanceResult>
-  getOrdinals(options?: ListOptions): Promise<OrdinalOutput[]>
-  getTokens(options?: ListOptions): Promise<TokenOutput[]>
-  getUtxos(): Promise<Utxo[]>
+	// Read-only
+	getBalance(): Promise<BalanceResult>
+	getOrdinals(options?: ListOptions): Promise<OrdinalOutput[]>
+	getTokens(options?: ListOptions): Promise<TokenOutput[]>
+	getUtxos(): Promise<Utxo[]>
 
-  // Events
-  on(event: OneSatEvent, handler: EventHandler): void
-  off(event: OneSatEvent, handler: EventHandler): void
+	// Events
+	on(event: OneSatEvent, handler: EventHandler): void
+	off(event: OneSatEvent, handler: EventHandler): void
 
-  // Utility
-  getAddresses(): { paymentAddress: string; ordinalAddress: string } | null
-  getIdentityPubKey(): string | null
+	// Utility
+	getAddresses(): { paymentAddress: string; ordinalAddress: string } | null
+	getIdentityPubKey(): string | null
 }
 ```
 
@@ -262,11 +270,11 @@ Creates the content script bridge. Handles all message routing automatically.
 import { createContentBridge } from '@1sat/extension'
 
 createContentBridge({
-  // Optional: Filter which origins can communicate
-  allowedOrigins: ['https://1sat.market', 'https://myapp.com'],
+	// Optional: Filter which origins can communicate
+	allowedOrigins: ['https://1sat.market', 'https://myapp.com'],
 
-  // Optional: Log messages for debugging
-  debug: process.env.NODE_ENV === 'development',
+	// Optional: Log messages for debugging
+	debug: process.env.NODE_ENV === 'development',
 })
 ```
 
@@ -336,7 +344,11 @@ async signMessage(request) {
 In your popup HTML/React:
 
 ```typescript
-import { getApprovalData, approveRequest, rejectRequest } from '@1sat/extension/popup'
+import {
+	getApprovalData,
+	approveRequest,
+	rejectRequest,
+} from '@1sat/extension/popup'
 
 // Get the data passed to the popup
 const data = await getApprovalData()
@@ -354,15 +366,12 @@ document.getElementById('reject').onclick = () => rejectRequest()
 Utilities for managing connected sites and wallet state. Uses `chrome.storage.local` for persistence across service worker restarts.
 
 ```typescript
-import {
-  ConnectedSites,
-  WalletState,
-} from '@1sat/extension/storage'
+import { ConnectedSites, WalletState } from '@1sat/extension/storage'
 
 // Manage connected sites - persisted across sessions
 await ConnectedSites.add(origin, { permissions: ['sign'] })
 await ConnectedSites.remove(origin)
-await ConnectedSites.isConnected(origin)  // Check before auto-approving
+await ConnectedSites.isConnected(origin) // Check before auto-approving
 await ConnectedSites.getAll()
 
 // Wallet state (you manage the actual keys)
@@ -440,31 +449,31 @@ The provider emits events that dApps can listen to. Your background script shoul
 
 ### Provider Events
 
-| Event | When to Emit | Data |
-|-------|-------------|------|
-| `connect` | After user approves connection | `{ paymentAddress, ordinalAddress, identityPubKey }` |
-| `disconnect` | After disconnect() or user revokes in wallet UI | `{}` |
-| `accountChange` | When user switches account in wallet UI | `{ paymentAddress, ordinalAddress }` |
+| Event           | When to Emit                                    | Data                                                 |
+| --------------- | ----------------------------------------------- | ---------------------------------------------------- |
+| `connect`       | After user approves connection                  | `{ paymentAddress, ordinalAddress, identityPubKey }` |
+| `disconnect`    | After disconnect() or user revokes in wallet UI | `{}`                                                 |
+| `accountChange` | When user switches account in wallet UI         | `{ paymentAddress, ordinalAddress }`                 |
 
 ### Emitting Events
 
 ```typescript
 const { broadcast } = createBackgroundHandler({
-  handlers: {
-    async connect(request, sender) {
-      // ... approval logic ...
-      const result = { paymentAddress, ordinalAddress, identityPubKey }
+	handlers: {
+		async connect(request, sender) {
+			// ... approval logic ...
+			const result = { paymentAddress, ordinalAddress, identityPubKey }
 
-      // Event is emitted automatically on successful connect
-      return result
-    },
-  },
+			// Event is emitted automatically on successful connect
+			return result
+		},
+	},
 })
 
 // When user switches account in your wallet UI:
 broadcast('accountChange', {
-  paymentAddress: newPaymentAddress,
-  ordinalAddress: newOrdinalAddress,
+	paymentAddress: newPaymentAddress,
+	ordinalAddress: newOrdinalAddress,
 })
 
 // When user disconnects via your wallet UI:
@@ -478,17 +487,17 @@ The inject script dispatches a `onesat:ready` event after initial state sync:
 ```typescript
 // In your dApp
 if (window.onesat) {
-  // Provider already available
-  startApp()
+	// Provider already available
+	startApp()
 } else {
-  // Wait for provider
-  window.addEventListener('onesat:ready', startApp)
+	// Wait for provider
+	window.addEventListener('onesat:ready', startApp)
 }
 
 function startApp() {
-  // Safe to use window.onesat
-  const connected = window.onesat.isConnected()
-  const addresses = window.onesat.getAddresses()
+	// Safe to use window.onesat
+	const connected = window.onesat.isConnected()
+	const addresses = window.onesat.getAddresses()
 }
 ```
 
@@ -529,11 +538,11 @@ Errors are automatically serialized and sent back to the dApp:
 ```typescript
 // In the dApp
 try {
-  await onesat.signMessage('hello')
+	await onesat.signMessage('hello')
 } catch (err) {
-  if (err.code === 4001) {
-    console.log('User rejected')
-  }
+	if (err.code === 4001) {
+		console.log('User rejected')
+	}
 }
 ```
 
@@ -560,7 +569,7 @@ import { crx } from '@crxjs/vite-plugin'
 import manifest from './manifest.json'
 
 export default defineConfig({
-  plugins: [crx({ manifest })],
+	plugins: [crx({ manifest })],
 })
 ```
 
@@ -591,51 +600,54 @@ import { PrivateKey } from '@bsv/sdk'
 let privateKey: PrivateKey | null = null
 
 createBackgroundHandler({
-  shouldAutoApprove: (req) => ['getBalance', 'getAddresses'].includes(req.method),
+	shouldAutoApprove: (req) =>
+		['getBalance', 'getAddresses'].includes(req.method),
 
-  handlers: {
-    async connect(request, sender) {
-      if (!privateKey) {
-        // First time - generate or import key
-        const approved = await openApprovalPopup('/popup/setup.html')
-        if (!approved) throw new Error('Setup cancelled')
-        privateKey = PrivateKey.fromRandom()
-      }
+	handlers: {
+		async connect(request, sender) {
+			if (!privateKey) {
+				// First time - generate or import key
+				const approved = await openApprovalPopup('/popup/setup.html')
+				if (!approved) throw new Error('Setup cancelled')
+				privateKey = PrivateKey.fromRandom()
+			}
 
-      const address = privateKey.toAddress().toString()
-      return {
-        paymentAddress: address,
-        ordinalAddress: address,
-        identityPubKey: privateKey.toPublicKey().toString(),
-      }
-    },
+			const address = privateKey.toAddress().toString()
+			return {
+				paymentAddress: address,
+				ordinalAddress: address,
+				identityPubKey: privateKey.toPublicKey().toString(),
+			}
+		},
 
-    async signMessage(request) {
-      if (!privateKey) throw new Error('Not connected')
+		async signMessage(request) {
+			if (!privateKey) throw new Error('Not connected')
 
-      const approved = await openApprovalPopup('/popup/sign.html', {
-        message: request.params.message,
-      })
-      if (!approved) throw new Error('Rejected')
+			const approved = await openApprovalPopup('/popup/sign.html', {
+				message: request.params.message,
+			})
+			if (!approved) throw new Error('Rejected')
 
-      const sig = privateKey.sign(request.params.message)
-      return {
-        message: request.params.message,
-        signature: sig.toString(),
-        address: privateKey.toAddress().toString(),
-      }
-    },
+			const sig = privateKey.sign(request.params.message)
+			return {
+				message: request.params.message,
+				signature: sig.toString(),
+				address: privateKey.toAddress().toString(),
+			}
+		},
 
-    async getBalance() {
-      // Fetch from indexer
-      const address = privateKey?.toAddress().toString()
-      const res = await fetch(`https://api.whatsonchain.com/v1/bsv/main/address/${address}/balance`)
-      const data = await res.json()
-      return { satoshis: data.confirmed + data.unconfirmed }
-    },
+		async getBalance() {
+			// Fetch from indexer
+			const address = privateKey?.toAddress().toString()
+			const res = await fetch(
+				`https://api.whatsonchain.com/v1/bsv/main/address/${address}/balance`,
+			)
+			const data = await res.json()
+			return { satoshis: data.confirmed + data.unconfirmed }
+		},
 
-    // ... other handlers
-  },
+		// ... other handlers
+	},
 })
 ```
 
@@ -661,22 +673,22 @@ Full TypeScript support included. Import types as needed:
 
 ```typescript
 import type {
-  OneSatProvider,
-  ConnectResult,
-  SignTransactionRequest,
-  SignTransactionResult,
-  SignMessageResult,
-  InscribeRequest,
-  InscribeResult,
-  SendOrdinalsRequest,
-  SendResult,
-  BalanceResult,
-  OrdinalOutput,
-  TokenOutput,
-  Utxo,
-  OneSatEvent,
-  ExtensionRequest,
-  ExtensionResponse,
+	OneSatProvider,
+	ConnectResult,
+	SignTransactionRequest,
+	SignTransactionResult,
+	SignMessageResult,
+	InscribeRequest,
+	InscribeResult,
+	SendOrdinalsRequest,
+	SendResult,
+	BalanceResult,
+	OrdinalOutput,
+	TokenOutput,
+	Utxo,
+	OneSatEvent,
+	ExtensionRequest,
+	ExtensionResponse,
 } from '@1sat/extension'
 ```
 

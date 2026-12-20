@@ -1,4 +1,4 @@
-import { type VariantProps, cva } from 'class-variance-authority'
+import { cva, type VariantProps } from 'class-variance-authority'
 import type * as React from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 
 function InputGroup({ className, ...props }: React.ComponentProps<'div'>) {
 	return (
+		// biome-ignore lint/a11y/useSemanticElements: a generic role=group container is the intended ARIA pattern; <fieldset> implies a form-control group and brings UA styles (min-inline-size, border, padding) that would change layout
 		<div
 			data-slot="input-group"
 			role="group"
@@ -61,6 +62,8 @@ function InputGroupAddon({
 	...props
 }: React.ComponentProps<'div'> & VariantProps<typeof inputGroupAddonVariants>) {
 	return (
+		// biome-ignore lint/a11y/useKeyWithClickEvents: the click only forwards focus to the group's input, which keyboard users reach directly with Tab
+		// biome-ignore lint/a11y/useSemanticElements: a generic role=group container is the intended ARIA pattern; <fieldset> implies a form-control group and brings UA styles (min-inline-size, border, padding) that would change layout
 		<div
 			role="group"
 			data-slot="input-group-addon"
@@ -162,7 +165,7 @@ export {
 	InputGroup,
 	InputGroupAddon,
 	InputGroupButton,
-	InputGroupText,
 	InputGroupInput,
+	InputGroupText,
 	InputGroupTextarea,
 }

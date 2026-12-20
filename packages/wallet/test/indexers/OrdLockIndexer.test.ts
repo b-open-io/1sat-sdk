@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 import { OrdLock, OrdLockV2 } from '@1sat/templates'
 import {
-	ORDLOCK_V2_TAG,
 	ORD_LOCK_PREFIX,
 	ORD_LOCK_SUFFIX,
+	ORDLOCK_V2_TAG,
 	type ParseContext,
 	type Txo,
 } from '@1sat/types'

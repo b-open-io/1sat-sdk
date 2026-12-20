@@ -1,9 +1,9 @@
 import type { OneSatServices } from '@1sat/client'
 import {
+	createWalletCore,
 	DEFAULT_FEE_MODEL,
 	type TaskStateStore,
 	type WalletStorageStatus,
-	createWalletCore,
 } from '@1sat/wallet'
 import type { PrivateKey } from '@bsv/sdk'
 import {
@@ -11,9 +11,9 @@ import {
 	Services,
 	StorageClient,
 	StorageProvider,
+	type sdk,
 	Wallet,
 	WalletStorageManager,
-	type sdk,
 } from '@bsv/wallet-toolbox'
 import { createFsTaskStateStore } from './fsTaskStateStore.js'
 import { StorageBunSqlite } from './storage-bun-sqlite.js'

@@ -29,11 +29,11 @@
 import { OrdLockV2 } from '@1sat/templates'
 import {
 	DEPOSIT_BASKET,
+	depositHoldTag,
+	isDepositHeld,
 	ORDLOCK_FUNDING_KEY_PREFIX,
 	ORDLOCK_FUNDING_TAG,
 	P1SAT_PROTOCOL,
-	depositHoldTag,
-	isDepositHeld,
 } from '@1sat/types'
 import {
 	Beef,

@@ -121,65 +121,70 @@ import { Utils } from '@bsv/sdk'
 const { toArray, toBase64 } = Utils
 
 const onesat = createOneSat({
-  appName: 'My dApp',
+	appName: 'My dApp',
 })
 
 // Connect — opens wallet popup if no extension is installed
 try {
-  const { paymentAddress, ordinalAddress } = await onesat.connect()
-  console.log('Connected:', paymentAddress)
+	const { paymentAddress, ordinalAddress } = await onesat.connect()
+	console.log('Connected:', paymentAddress)
 } catch (err) {
-  if (err instanceof UserRejectedError) {
-    console.log('User closed the popup')
-  }
+	if (err instanceof UserRejectedError) {
+		console.log('User closed the popup')
+	}
 }
 
 // Inscribe
 await onesat.inscribe({
-  dataB64: toBase64(toArray('Hello, Ordinals!', 'utf8')),
-  contentType: 'text/plain',
+	dataB64: toBase64(toArray('Hello, Ordinals!', 'utf8')),
+	contentType: 'text/plain',
 })
 
 // Transfer ordinals
 await onesat.sendOrdinals({
-  outpoints: ['txid_vout'],
-  destination: 'recipient-address',
+	outpoints: ['txid_vout'],
+	destination: 'recipient-address',
 })
 
 // Transfer tokens
 await onesat.transferToken({
-  tokenId: 'token-origin',
-  amount: '100',
-  destinationAddress: 'recipient-address',
+	tokenId: 'token-origin',
+	amount: '100',
+	destinationAddress: 'recipient-address',
 })
 ```
 
 ### React
 
 ```tsx
-import { OneSatProvider, ConnectButton, useOneSatContext, useBalance } from '@1sat/react'
+import {
+	OneSatProvider,
+	ConnectButton,
+	useOneSatContext,
+	useBalance,
+} from '@1sat/react'
 
 function App() {
-  return (
-    <OneSatProvider appName="My dApp">
-      <ConnectButton />
-      <WalletInfo />
-    </OneSatProvider>
-  )
+	return (
+		<OneSatProvider appName="My dApp">
+			<ConnectButton />
+			<WalletInfo />
+		</OneSatProvider>
+	)
 }
 
 function WalletInfo() {
-  const { isConnected, paymentAddress } = useOneSatContext()
-  const { satoshis, isLoading } = useBalance()
+	const { isConnected, paymentAddress } = useOneSatContext()
+	const { satoshis, isLoading } = useBalance()
 
-  if (!isConnected) return null
+	if (!isConnected) return null
 
-  return (
-    <div>
-      <p>Address: {paymentAddress}</p>
-      <p>Balance: {satoshis} sats</p>
-    </div>
-  )
+	return (
+		<div>
+			<p>Address: {paymentAddress}</p>
+			<p>Balance: {satoshis} sats</p>
+		</div>
+	)
 }
 ```
 
@@ -204,16 +209,18 @@ const utxos = await fetchPayUtxos(address)
 
 // Create an inscription
 const result = await createOrdinals({
-  utxos,
-  destinations: [{
-    address,
-    inscription: {
-      dataB64: toBase64(toArray('Hello, Ordinals!', 'utf8')),
-      contentType: 'text/plain',
-    },
-  }],
-  paymentPk: privateKey,
-  changeAddress: address,
+	utxos,
+	destinations: [
+		{
+			address,
+			inscription: {
+				dataB64: toBase64(toArray('Hello, Ordinals!', 'utf8')),
+				contentType: 'text/plain',
+			},
+		},
+	],
+	paymentPk: privateKey,
+	changeAddress: address,
 })
 
 // Broadcast to network
@@ -221,12 +228,12 @@ const arcade = new ArcadeClient(ONESAT_MAINNET_URL)
 const broadcastResult = await arcade.submitTransactionHex(result.tx.toHex())
 
 if (
-  broadcastResult.txStatus === 'MINED' ||
-  broadcastResult.txStatus === 'SEEN_ON_NETWORK' ||
-  broadcastResult.txStatus === 'ACCEPTED_BY_NETWORK' ||
-  broadcastResult.txStatus === 'IMMUTABLE'
+	broadcastResult.txStatus === 'MINED' ||
+	broadcastResult.txStatus === 'SEEN_ON_NETWORK' ||
+	broadcastResult.txStatus === 'ACCEPTED_BY_NETWORK' ||
+	broadcastResult.txStatus === 'IMMUTABLE'
 ) {
-  console.log('Inscribed:', result.tx.id('hex'))
+	console.log('Inscribed:', result.tx.id('hex'))
 }
 ```
 
@@ -238,8 +245,8 @@ Browser (IndexedDB):
 import { createWebWallet } from '@1sat/wallet-browser'
 
 const { wallet, services } = await createWebWallet({
-  rootKey: privateKeyHex,
-  chain: 'main',
+	rootKey: privateKeyHex,
+	chain: 'main',
 })
 ```
 
@@ -249,9 +256,9 @@ Node/Bun (SQLite):
 import { createNodeWallet } from '@1sat/wallet-node'
 
 const { wallet, services } = await createNodeWallet({
-  rootKey: privateKeyHex,
-  chain: 'main',
-  dbFilename: 'wallet.sqlite',
+	rootKey: privateKeyHex,
+	chain: 'main',
+	dbFilename: 'wallet.sqlite',
 })
 ```
 
@@ -301,9 +308,9 @@ The CLI resolves your key from `PRIVATE_KEY_WIF` (env var, good for CI) or `~/.1
 
 ```typescript
 const onesat = createOneSat({
-  appName: 'My dApp',              // Required: your app name
-  popupUrl: 'https://1sat.market', // Optional: wallet popup URL (default: 1sat.market)
-  timeout: 300000,                 // Optional: request timeout in ms (default: 5 min)
+	appName: 'My dApp', // Required: your app name
+	popupUrl: 'https://1sat.market', // Optional: wallet popup URL (default: 1sat.market)
+	timeout: 300000, // Optional: request timeout in ms (default: 5 min)
 })
 ```
 
@@ -311,37 +318,37 @@ const onesat = createOneSat({
 
 ### Provider Methods
 
-| Method | Description |
-|--------|-------------|
-| `connect()` | Connect to wallet, returns `{ paymentAddress, ordinalAddress }` |
-| `disconnect()` | Disconnect current session |
-| `isConnected()` | Check if wallet is connected |
-| `signTransaction(request)` | Sign a raw transaction |
-| `signMessage(message)` | Sign a message (BSM) |
-| `inscribe(request)` | Create an inscription |
-| `sendOrdinals(request)` | Transfer ordinals |
-| `transferToken(request)` | Transfer BSV20/21 tokens |
-| `createListing(request)` | List ordinal for sale |
-| `purchaseListing(request)` | Buy a listed ordinal |
-| `cancelListing(request)` | Cancel a listing |
-| `getBalance()` | Get wallet balance |
-| `getOrdinals(options?)` | List owned ordinals |
-| `getTokens(options?)` | List owned tokens |
-| `getUtxos()` | Get payment UTXOs |
+| Method                     | Description                                                     |
+| -------------------------- | --------------------------------------------------------------- |
+| `connect()`                | Connect to wallet, returns `{ paymentAddress, ordinalAddress }` |
+| `disconnect()`             | Disconnect current session                                      |
+| `isConnected()`            | Check if wallet is connected                                    |
+| `signTransaction(request)` | Sign a raw transaction                                          |
+| `signMessage(message)`     | Sign a message (BSM)                                            |
+| `inscribe(request)`        | Create an inscription                                           |
+| `sendOrdinals(request)`    | Transfer ordinals                                               |
+| `transferToken(request)`   | Transfer BSV20/21 tokens                                        |
+| `createListing(request)`   | List ordinal for sale                                           |
+| `purchaseListing(request)` | Buy a listed ordinal                                            |
+| `cancelListing(request)`   | Cancel a listing                                                |
+| `getBalance()`             | Get wallet balance                                              |
+| `getOrdinals(options?)`    | List owned ordinals                                             |
+| `getTokens(options?)`      | List owned tokens                                               |
+| `getUtxos()`               | Get payment UTXOs                                               |
 
 ### Events
 
 ```typescript
 onesat.on('connect', ({ paymentAddress, ordinalAddress }) => {
-  console.log('Connected:', paymentAddress)
+	console.log('Connected:', paymentAddress)
 })
 
 onesat.on('disconnect', () => {
-  console.log('Disconnected')
+	console.log('Disconnected')
 })
 
 onesat.on('accountChange', ({ paymentAddress, ordinalAddress }) => {
-  console.log('Account changed:', paymentAddress)
+	console.log('Account changed:', paymentAddress)
 })
 ```
 
@@ -349,31 +356,39 @@ onesat.on('accountChange', ({ paymentAddress, ordinalAddress }) => {
 
 ```typescript
 import {
-  UserRejectedError,
-  TimeoutError,
-  InsufficientFundsError,
-  PopupBlockedError,
+	UserRejectedError,
+	TimeoutError,
+	InsufficientFundsError,
+	PopupBlockedError,
 } from '@1sat/connect'
 
 try {
-  await onesat.connect()
+	await onesat.connect()
 } catch (err) {
-  if (err instanceof UserRejectedError) {
-    console.log('User rejected the request')
-  } else if (err instanceof TimeoutError) {
-    console.log('Request timed out')
-  } else if (err instanceof InsufficientFundsError) {
-    console.log('Not enough funds')
-  } else if (err instanceof PopupBlockedError) {
-    console.log('Browser blocked the popup — call connect() from a user gesture')
-  }
+	if (err instanceof UserRejectedError) {
+		console.log('User rejected the request')
+	} else if (err instanceof TimeoutError) {
+		console.log('Request timed out')
+	} else if (err instanceof InsufficientFundsError) {
+		console.log('Not enough funds')
+	} else if (err instanceof PopupBlockedError) {
+		console.log(
+			'Browser blocked the popup — call connect() from a user gesture',
+		)
+	}
 }
 ```
 
 ## Token Transfers (Server-Side)
 
 ```typescript
-import { fetchPayUtxos, fetchTokenUtxos, selectTokenUtxos, transferOrdTokens, TokenType } from '@1sat/actions'
+import {
+	fetchPayUtxos,
+	fetchTokenUtxos,
+	selectTokenUtxos,
+	transferOrdTokens,
+	TokenType,
+} from '@1sat/actions'
 import { ArcadeClient } from '@1sat/client'
 import { ONESAT_MAINNET_URL } from '@1sat/types'
 import { PrivateKey } from '@bsv/sdk'
@@ -394,28 +409,28 @@ if (!isEnough) throw new Error('Insufficient token balance')
 
 // Build and broadcast
 const result = await transferOrdTokens({
-  protocol: TokenType.BSV21,
-  tokenID: tokenId,
-  decimals,
-  utxos,
-  inputTokens: selectedUtxos,
-  distributions: [{ address: 'recipient-address', tokens: 100 }],
-  paymentPk,
-  ordPk,
-  changeAddress: address,
-  tokenChangeAddress: address,
+	protocol: TokenType.BSV21,
+	tokenID: tokenId,
+	decimals,
+	utxos,
+	inputTokens: selectedUtxos,
+	distributions: [{ address: 'recipient-address', tokens: 100 }],
+	paymentPk,
+	ordPk,
+	changeAddress: address,
+	tokenChangeAddress: address,
 })
 
 const arcade = new ArcadeClient(ONESAT_MAINNET_URL)
 const broadcastResult = await arcade.submitTransactionHex(result.tx.toHex())
 
 if (
-  broadcastResult.txStatus === 'MINED' ||
-  broadcastResult.txStatus === 'SEEN_ON_NETWORK' ||
-  broadcastResult.txStatus === 'ACCEPTED_BY_NETWORK' ||
-  broadcastResult.txStatus === 'IMMUTABLE'
+	broadcastResult.txStatus === 'MINED' ||
+	broadcastResult.txStatus === 'SEEN_ON_NETWORK' ||
+	broadcastResult.txStatus === 'ACCEPTED_BY_NETWORK' ||
+	broadcastResult.txStatus === 'IMMUTABLE'
 ) {
-  console.log('Transferred:', result.tx.id('hex'))
+	console.log('Transferred:', result.tx.id('hex'))
 }
 ```
 
@@ -460,43 +475,48 @@ if (
 
 ## Packages
 
-| Package | Version | Description |
-|---------|---------|-------------|
-| `@1sat/connect` | 0.0.9 | Popup wallet connection, postMessage protocol, session management |
-| `@1sat/react` | 0.0.7 | React hooks and ConnectButton component |
-| `@1sat/extension` | 0.0.4 | Build browser wallet extensions that implement `window.onesat` |
-| `@1sat/client` | 0.0.16 | API clients for indexer, broadcast (Arcade), and ORDFS |
-| `@1sat/templates` | 0.0.2 | Bitcoin script templates: Inscription, OrdLock, Lock, BSV20, BSV21, OneColor, AIP, BAP, MAP, Sigma, BSocial |
-| `@1sat/types` | 0.0.13 | TypeScript type definitions and protocol constants |
-| `@1sat/utils` | 0.0.11 | Encoding, validation, and key derivation utilities |
-| `@1sat/wallet` | 0.0.24 | BRC-100 wallet engine with indexers, sync, backup, and CWI |
-| `@1sat/wallet-browser` | 0.0.18 | Browser wallet factory (IndexedDB storage) |
-| `@1sat/wallet-node` | 0.0.13 | Node/Bun wallet factory (SQLite storage) |
-| `@1sat/actions` | 0.0.54 | Self-describing wallet actions for agents and tooling |
-| `@1sat/cli` | 0.0.11 | Command-line interface (`1sat` binary) with 30+ commands |
-| `@1sat/wallet-remote` | 0.0.11 | Remote-only wallet factory (no local storage) |
-| `@1sat/vault` | 0.0.3 | Platform-agnostic vault interface (VaultProvider, VaultStorage) |
-| `@1sat/wallet-mac` | 0.0.1 | macOS Secure Enclave provider + native deposit window |
-| `@1sat/wallet-desktop` | 0.0.1 | Native desktop wallet app (Electrobun + Bun + system WebView) |
+| Package                | Version | Description                                                                                                 |
+| ---------------------- | ------- | ----------------------------------------------------------------------------------------------------------- |
+| `@1sat/connect`        | 0.0.9   | Popup wallet connection, postMessage protocol, session management                                           |
+| `@1sat/react`          | 0.0.7   | React hooks and ConnectButton component                                                                     |
+| `@1sat/extension`      | 0.0.4   | Build browser wallet extensions that implement `window.onesat`                                              |
+| `@1sat/client`         | 0.0.16  | API clients for indexer, broadcast (Arcade), and ORDFS                                                      |
+| `@1sat/templates`      | 0.0.2   | Bitcoin script templates: Inscription, OrdLock, Lock, BSV20, BSV21, OneColor, AIP, BAP, MAP, Sigma, BSocial |
+| `@1sat/types`          | 0.0.13  | TypeScript type definitions and protocol constants                                                          |
+| `@1sat/utils`          | 0.0.11  | Encoding, validation, and key derivation utilities                                                          |
+| `@1sat/wallet`         | 0.0.24  | BRC-100 wallet engine with indexers, sync, backup, and CWI                                                  |
+| `@1sat/wallet-browser` | 0.0.18  | Browser wallet factory (IndexedDB storage)                                                                  |
+| `@1sat/wallet-node`    | 0.0.13  | Node/Bun wallet factory (SQLite storage)                                                                    |
+| `@1sat/actions`        | 0.0.54  | Self-describing wallet actions for agents and tooling                                                       |
+| `@1sat/cli`            | 0.0.11  | Command-line interface (`1sat` binary) with 30+ commands                                                    |
+| `@1sat/wallet-remote`  | 0.0.11  | Remote-only wallet factory (no local storage)                                                               |
+| `@1sat/vault`          | 0.0.3   | Platform-agnostic vault interface (VaultProvider, VaultStorage)                                             |
+| `@1sat/wallet-mac`     | 0.0.1   | macOS Secure Enclave provider + native deposit window                                                       |
+| `@1sat/wallet-desktop` | 0.0.1   | Native desktop wallet app (Electrobun + Bun + system WebView)                                               |
 
 ## Protocols
 
-| Protocol | Description |
-|----------|-------------|
-| **1Sat Ordinals** | NFT inscriptions on BSV |
-| **BSV20** | Fungible tokens (tick-based, similar to BRC-20) |
-| **BSV21** | Fungible tokens (origin-based, contract-like) |
-| **1Color Tokens (BRC-162)** | Binary encoding of the BSV21 token model, a script prefix in front of any lock (`OneColor` template), held by the wallet's BRC-207 `color` module (`@bsv/color-permission-module`). Actions: `deploy1Color`, `send1Color` (to a BRC-169 handle, delivered per BRC-232 in a signed envelope to the `transaction-delivery` box), the issuer's lifecycle `mint1Color` / `burn1Color` / `endAuthority1Color` / `transferAuthority1Color` and the read `authorities1Color`, `syncTransactionInbox` (receive) |
+| Protocol                    | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1Sat Ordinals**           | NFT inscriptions on BSV                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| **BSV20**                   | Fungible tokens (tick-based, similar to BRC-20)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| **BSV21**                   | Fungible tokens (origin-based, contract-like)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| **1Color Tokens (BRC-162)** | Binary encoding of the BSV21 token model, a script prefix in front of any lock (`OneColor` template), held by the wallet's BRC-207 `color` module (`@bsv/color-permission-module`). Actions: `deploy1Color`, `send1Color` (to a BRC-169 handle, delivered per BRC-232 in a signed envelope to the `transaction-delivery` box), the issuer's lifecycle `mint1Color` / `burn1Color` / `endAuthority1Color` / `transferAuthority1Color` and the read `authorities1Color`, `syncTransactionInbox` (receive)                                |
 | **BRC-169 handle payments** | `sendBsv` with `handle: '@alice@example.com'`: resolve the handle, a BRC-29 output in a protected `noSend` action (BRC-177, the recipient broadcasts), delivered in a signed envelope to the handle's `transaction-delivery` box. `@handle@domain` is BRC-169 only; a bare `handle@domain` (also in the `paymail` field, which is to be deprecated) is tried as BRC-169 first (`https://<domain>/manifest.json` with `metanet.handles`) and falls back to paymail. Receive with `syncTransactionInbox` (run by `1sat messagebox sync`) |
-| **Message boxes** | `transaction-delivery` (BRC-232): 1Color token deliveries and BRC-169 payments (`syncTransactionInbox`). `payment_inbox`: legacy PeerPay / paymail remittances (`syncMessages`) |
-| **MAP** | Magic Attribute Protocol — on-chain metadata |
-| **Sigma** | Transaction data signing and attestation |
-| **OrdLock** | Trustless marketplace listing contract |
+| **Message boxes**           | `transaction-delivery` (BRC-232): 1Color token deliveries and BRC-169 payments (`syncTransactionInbox`). `payment_inbox`: legacy PeerPay / paymail remittances (`syncMessages`)                                                                                                                                                                                                                                                                                                                                                        |
+| **MAP**                     | Magic Attribute Protocol — on-chain metadata                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| **Sigma**                   | Transaction data signing and attestation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| **OrdLock**                 | Trustless marketplace listing contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ## Network Constants
 
 ```typescript
-import { API_HOST, API_HOST_TESTNET, ORDFS_HOST, ONESAT_MAINNET_URL } from '@1sat/types'
+import {
+	API_HOST,
+	API_HOST_TESTNET,
+	ORDFS_HOST,
+	ONESAT_MAINNET_URL,
+} from '@1sat/types'
 
 // API_HOST: https://ordinals.gorillapool.io/api (mainnet)
 // API_HOST_TESTNET: https://testnet.ordinals.gorillapool.io/api (testnet)
@@ -533,8 +553,8 @@ Use `alias`, `domain`, or an empty query (`{}` / skip+limit only). Optional `ski
 
 ```ts
 const page = await services.ecosystemAlias.lookup({
-  skip: 100,
-  limit: 100,
+	skip: 100,
+	limit: 100,
 })
 ```
 
@@ -547,7 +567,7 @@ For a short ecosystem alias, pass that same client to `resolveHandle`:
 
 ```ts
 const recipient = await resolveHandle('@alice@sigma', {
-  aliasLookup: services.ecosystemAlias,
+	aliasLookup: services.ecosystemAlias,
 })
 ```
 

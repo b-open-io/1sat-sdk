@@ -1,5 +1,3 @@
-import { Button } from '@/components/ui/button'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import {
 	AlertCircle,
 	ArrowUp,
@@ -10,6 +8,8 @@ import {
 	X,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import type { ChatMessage } from '../../../shared/types'
 import { useChat } from '../../hooks/use-chat'
 import { cn } from '../../lib/utils'
@@ -166,11 +166,11 @@ function JoinChannelDialog({
 
 	return (
 		<>
-			<div
+			<button
+				type="button"
 				className="absolute inset-0 z-40 bg-background/60"
 				onClick={onClose}
 				onKeyDown={(e) => e.key === 'Escape' && onClose()}
-				role="button"
 				tabIndex={-1}
 				aria-label="Close dialog"
 			/>

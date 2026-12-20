@@ -21,6 +21,7 @@ syncAddresses.execute(ctx, {
 ```
 
 Internally:
+
 1. Derive addresses via BRC-29 (same logic as `deriveDepositAddresses`)
 2. Get identity key for storage namespace
 3. Open processed-tx store (SQLite or IDB based on environment)
@@ -43,19 +44,21 @@ Simple interface — replaces the full queue:
 
 ```typescript
 interface ProcessedTxStore {
-  has(txid: string): Promise<boolean>
-  add(txid: string): Promise<void>
-  getLastScore(): Promise<number>
-  setLastScore(score: number): Promise<void>
-  close(): Promise<void>
+	has(txid: string): Promise<boolean>
+	add(txid: string): Promise<void>
+	getLastScore(): Promise<number>
+	setLastScore(score: number): Promise<void>
+	close(): Promise<void>
 }
 ```
 
 Two implementations:
+
 - `ProcessedTxStoreIdb` — browser (IndexedDB)
 - `ProcessedTxStoreSqlite` — Node/Bun (SQLite)
 
 Storage location:
+
 - `ctx.dataDir` set → SQLite at `${ctx.dataDir}/sync-${identityKey}.db`
 - `ctx.dataDir` not set + browser → IDB keyed by identity key
 - `ctx.dataDir` not set + Node/Bun → SQLite at `${process.cwd()}/sync-${identityKey}.db`
@@ -66,8 +69,8 @@ Add optional `dataDir` field for actions that need local persistence:
 
 ```typescript
 export interface OneSatContext {
-  // ... existing fields
-  dataDir?: string
+	// ... existing fields
+	dataDir?: string
 }
 ```
 
@@ -84,6 +87,7 @@ The 7 indexers (Fund, Inscription, Bsv21, Origin, OpNS, Sigma, Map) move from `A
 ## Files changed
 
 ### `@1sat/actions` (packages/actions/)
+
 - `src/types.ts` — add `dataDir?: string` to `OneSatContext`, add `'sync'` to `ActionCategory`
 - `src/sync/index.ts` — new `syncAddresses` action
 - `src/sync/ProcessedTxStore.ts` — store interface
@@ -93,9 +97,11 @@ The 7 indexers (Fund, Inscription, Bsv21, Origin, OpNS, Sigma, Map) move from `A
 - `src/index.ts` — export new action
 
 ### `@1sat/client` (packages/client/)
+
 - `src/services/OwnerClient.ts` — replace `sync()` EventSource with `fetch` streaming, add `onProgress` callback
 
 ### `@1sat/wallet` (packages/wallet/)
+
 - Delete `src/address-sync/AddressSyncFetcher.ts` (logic moves to action)
 - Delete `src/address-sync/AddressSyncProcessor.ts` (logic moves to action)
 - Delete `src/address-sync/AddressSyncManager.ts` (replaced by action)
@@ -106,14 +112,17 @@ The 7 indexers (Fund, Inscription, Bsv21, Origin, OpNS, Sigma, Map) move from `A
 - Keep indexers in `src/indexers/` — imported by the action
 
 ### `yours-wallet`
+
 - `src/initWallet.ts` — remove AddressSyncProcessor, call `syncAddresses.execute()` from service worker
 - `src/initSyncContext.ts` — simplify or remove (address derivation now inside the action)
 - `src/contexts/providers/ServiceProvider.tsx` — remove AddressSyncFetcher, send message to service worker to trigger sync
 
 ### `1sat-website`
+
 - `providers/hooks/use-sync-engine.ts` — replace fetcher+processor with `syncAddresses.execute()` on mount + optional `setInterval`
 
 ### `bsv-mcp`
+
 - `tools/wallet/refreshUtxos.ts` — call `syncAddresses.execute(ctx, { prefix: 'mcp', count: 1 })`
 - `tools/wallet/getAddress.ts` — call `deriveDepositAddresses.execute(ctx, { prefix: 'mcp' })` and return address
 
@@ -125,12 +134,12 @@ Note: `@1sat/core` is dead code — duplicate script templates with old-pattern 
 
 ## Consumer migration summary
 
-| Consumer | Before | After |
-|----------|--------|-------|
-| yours-wallet (service worker) | `AddressSyncProcessor.start()` loop | `syncAddresses.execute(ctx, { prefix: 'yours', count: 5 })` |
-| yours-wallet (popup) | `AddressSyncFetcher.fetch()` via SSE | Send message to service worker |
-| 1sat-website | `AddressSyncFetcher` + `AddressSyncProcessor` in React hook | `syncAddresses.execute()` in hook + `setInterval` |
-| bsv-mcp | Not wired | `syncAddresses.execute(ctx, { prefix: 'mcp', count: 1 })` in `refreshUtxos` |
+| Consumer                      | Before                                                      | After                                                                       |
+| ----------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------- |
+| yours-wallet (service worker) | `AddressSyncProcessor.start()` loop                         | `syncAddresses.execute(ctx, { prefix: 'yours', count: 5 })`                 |
+| yours-wallet (popup)          | `AddressSyncFetcher.fetch()` via SSE                        | Send message to service worker                                              |
+| 1sat-website                  | `AddressSyncFetcher` + `AddressSyncProcessor` in React hook | `syncAddresses.execute()` in hook + `setInterval`                           |
+| bsv-mcp                       | Not wired                                                   | `syncAddresses.execute(ctx, { prefix: 'mcp', count: 1 })` in `refreshUtxos` |
 
 ## Not changing
 

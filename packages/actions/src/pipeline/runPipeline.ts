@@ -11,11 +11,11 @@ import {
 } from '../utils/completeSignedAction.js'
 import {
 	type ArgsWithPendingSpends,
+	deliveryTargetsFromArgs,
+	mergeResolvedSpends,
 	PENDING_RESOLVED_SPENDS_KEY,
 	type ResolvedSpend,
 	type Spend,
-	deliveryTargetsFromArgs,
-	mergeResolvedSpends,
 } from './spendTargets.js'
 import { buildSpendsForResolved, materializeSpends } from './unlockInput.js'
 

@@ -14,8 +14,8 @@ import type {
 	EventHandler,
 	InscribeRequest,
 	InscribeResult,
-	ListOptions,
 	ListingResult,
+	ListOptions,
 	OneSatEvent,
 	OneSatProvider,
 	OrdinalOutput,
@@ -67,7 +67,7 @@ function createMethod<TParams, TResult>(method: RpcMethodValue) {
 			function handleResponse(event: MessageEvent) {
 				// Only handle messages from content script
 				if (event.source !== window) return
-				if (!event.data || event.data.source !== 'onesat-content') return
+				if (event.data?.source !== 'onesat-content') return
 
 				const response = event.data.payload as ExtensionResponse<TResult>
 				if (response.type !== MessageType.RESPONSE) return
@@ -209,7 +209,7 @@ export function injectOneSatProvider(options: InjectOptions = {}): void {
 	// Listen for events from content script
 	window.addEventListener('message', (event: MessageEvent) => {
 		if (event.source !== window) return
-		if (!event.data || event.data.source !== 'onesat-content') return
+		if (event.data?.source !== 'onesat-content') return
 
 		const message = event.data.payload as ExtensionEvent
 		if (message.type !== MessageType.EVENT) return

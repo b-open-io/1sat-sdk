@@ -11,6 +11,13 @@
  */
 
 export {
+	type BuildCosignDestinationInput,
+	type BuildCosignDestinationResult,
+	buildCosignDestination,
+} from './buildDestination.js'
+export { finalizeCosignBsv21Transfer } from './finalize.js'
+export { prepareCosignBsv21Transfer } from './prepare.js'
+export {
 	COSIGN_DEFAULT_SIGHASH,
 	COSIGN_PROTOCOL_ID,
 	type CosignOwnerSig,
@@ -28,10 +35,3 @@ export {
 	type PrepareCosignBsv21TransferInput,
 	type PrepareCosignBsv21TransferResult,
 } from './types.js'
-export { prepareCosignBsv21Transfer } from './prepare.js'
-export { finalizeCosignBsv21Transfer } from './finalize.js'
-export {
-	buildCosignDestination,
-	type BuildCosignDestinationInput,
-	type BuildCosignDestinationResult,
-} from './buildDestination.js'

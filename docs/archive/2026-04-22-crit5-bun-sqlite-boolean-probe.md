@@ -15,15 +15,15 @@ The audit could not verify which side of the fence `bun:sqlite` sits on. Probe w
 
 ## Results
 
-| Bound value | Stored value | Outcome |
-|---|---|---|
-| `true` | `1` | coerced to integer |
-| `false` | `0` | coerced to integer |
-| `1` | `1` | passthrough |
-| `0` | `0` | passthrough |
-| `"true"` | `"true"` | stored as TEXT |
-| `"false"` | `"false"` | stored as TEXT |
-| `null` | `null` | passthrough |
+| Bound value | Stored value | Outcome            |
+| ----------- | ------------ | ------------------ |
+| `true`      | `1`          | coerced to integer |
+| `false`     | `0`          | coerced to integer |
+| `1`         | `1`          | passthrough        |
+| `0`         | `0`          | passthrough        |
+| `"true"`    | `"true"`     | stored as TEXT     |
+| `"false"`   | `"false"`    | stored as TEXT     |
+| `null`      | `null`       | passthrough        |
 
 ## Interpretation
 

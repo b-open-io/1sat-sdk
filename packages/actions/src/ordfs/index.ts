@@ -40,36 +40,9 @@ import { appendSigmaPlaceholder } from '../signing/sigma.js'
 import type { Action, ActionOptions, OneSatContext } from '../types.js'
 import { executeTrackedAction } from '../utils/createTrackedAction.js'
 import { resolveDestination } from '../utils/resolveDestination.js'
-import { buildOrdFsDirOutputs } from './outputs.js'
 import type { OrdfsDirFile, OrdfsDirWriteMode } from './outputs.js'
+import { buildOrdFsDirOutputs } from './outputs.js'
 
-export { buildOrdfsDirManifest, MAX_ORDFS_DIRECTORY_DEPTH } from './manifest.js'
-export type {
-	OrdfsDirManifest,
-	OrdfsSubdirManifest,
-} from './manifest.js'
-export { buildDataScript, buildOrdFsDirOutputs } from './outputs.js'
-export type {
-	BuildOrdFsDirOutputsOptions,
-	BuildOrdFsDirOutputsResult,
-	OrdfsDirFile,
-	OrdfsDirOutput,
-	OrdfsDirWriteMode,
-	OrdfsLocking,
-} from './outputs.js'
-export {
-	DIR_CONTENT_TYPE,
-	DIR_VERSION,
-	JSON_MANIFEST_CONTENT_TYPE_LEGACY,
-	MAX_DIR_ENTRIES,
-	DirFormatError,
-	dirDefault,
-	dirDecode,
-	dirEncode,
-	dirEntryNameCompare,
-	dirName,
-	dirNameString,
-} from './dir.js'
 export type {
 	DirEntry,
 	DirManifest,
@@ -78,12 +51,33 @@ export type {
 	SameTxRef,
 } from './dir.js'
 export {
-	assertPlainRfc,
-	VcdiffError,
-	vcdiffDecode,
-	vcdiffEncode,
-	vcdiffReady,
-} from './vcdiff.js'
+	DIR_CONTENT_TYPE,
+	DIR_VERSION,
+	DirFormatError,
+	dirDecode,
+	dirDefault,
+	dirEncode,
+	dirEntryNameCompare,
+	dirName,
+	dirNameString,
+	JSON_MANIFEST_CONTENT_TYPE_LEGACY,
+	MAX_DIR_ENTRIES,
+} from './dir.js'
+export type {
+	OrdfsDirManifest,
+	OrdfsSubdirManifest,
+} from './manifest.js'
+export { buildOrdfsDirManifest, MAX_ORDFS_DIRECTORY_DEPTH } from './manifest.js'
+export type {
+	BuildOrdFsDirOutputsOptions,
+	BuildOrdFsDirOutputsResult,
+	OrdfsDirFile,
+	OrdfsDirOutput,
+	OrdfsDirWriteMode,
+	OrdfsLocking,
+} from './outputs.js'
+export { buildDataScript, buildOrdFsDirOutputs } from './outputs.js'
+export type { PatchOutpoint, PatchRecord } from './patch.js'
 export {
 	PATCH_CONTENT_TYPE,
 	PATCH_VERSION,
@@ -93,7 +87,13 @@ export {
 	patchEncode,
 	patchFromContent,
 } from './patch.js'
-export type { PatchOutpoint, PatchRecord } from './patch.js'
+export {
+	assertPlainRfc,
+	VcdiffError,
+	vcdiffDecode,
+	vcdiffEncode,
+	vcdiffReady,
+} from './vcdiff.js'
 
 // ============================================================================
 // Types

@@ -4,35 +4,35 @@ Tracks the `@1sat/actions` ecosystem: what's done, what's next, and how skills/M
 
 ## Current Action Inventory (25 actions)
 
-| Action | Category | Cost | Read-only? |
-|--------|----------|------|------------|
-| `sendBsv` | payments | Variable | No |
-| `sendAllBsv` | payments | All funds | No |
-| `getOrdinals` | ordinals | Free | Yes |
-| `deriveCancelAddress` | ordinals | Free | Yes |
-| `transferOrdinals` | ordinals | 1 sat + fees | No |
-| `listOrdinal` | ordinals | 1 sat + fees | No |
-| `cancelListing` | ordinals | 1 sat + fees | No |
-| `purchaseOrdinal` | ordinals | price + fees | No |
-| `listTokens` | tokens | Free | Yes |
-| `getBsv21Balances` | tokens | Free | Yes |
-| `sendBsv21` | tokens | 1 + 1000 sat overlay fee | No |
-| `purchaseBsv21` | tokens | price + 1000 sat overlay fee | No |
-| `inscribe` | inscriptions | 1 sat + fees | No |
-| `getLockData` | locks | Free | Yes |
-| `lockBsv` | locks | Configurable (recoverable) | No |
-| `unlockBsv` | locks | Min 1500 sat threshold | No |
-| `signBsm` | signing | Free | Yes |
-| `opnsRegister` | opns | 1 sat + fees | No |
-| `opnsDeregister` | opns | 1 sat + fees | No |
-| `sweepBsv` | sweep | Free (external WIF) | No |
-| `sweepOrdinals` | sweep | Free (external WIF) | No |
-| `sweepBsv21` | sweep | 1000 sat overlay fee | No |
-| `createSocialPost` | social | Fees only | No |
-| `publishIdentity` | identity | Fees only | No |
-| `attest` | identity | Fees only | No |
-| `updateProfile` | identity | Fees only | No |
-| `getProfile` | identity | Free | Yes |
+| Action                | Category     | Cost                         | Read-only? |
+| --------------------- | ------------ | ---------------------------- | ---------- |
+| `sendBsv`             | payments     | Variable                     | No         |
+| `sendAllBsv`          | payments     | All funds                    | No         |
+| `getOrdinals`         | ordinals     | Free                         | Yes        |
+| `deriveCancelAddress` | ordinals     | Free                         | Yes        |
+| `transferOrdinals`    | ordinals     | 1 sat + fees                 | No         |
+| `listOrdinal`         | ordinals     | 1 sat + fees                 | No         |
+| `cancelListing`       | ordinals     | 1 sat + fees                 | No         |
+| `purchaseOrdinal`     | ordinals     | price + fees                 | No         |
+| `listTokens`          | tokens       | Free                         | Yes        |
+| `getBsv21Balances`    | tokens       | Free                         | Yes        |
+| `sendBsv21`           | tokens       | 1 + 1000 sat overlay fee     | No         |
+| `purchaseBsv21`       | tokens       | price + 1000 sat overlay fee | No         |
+| `inscribe`            | inscriptions | 1 sat + fees                 | No         |
+| `getLockData`         | locks        | Free                         | Yes        |
+| `lockBsv`             | locks        | Configurable (recoverable)   | No         |
+| `unlockBsv`           | locks        | Min 1500 sat threshold       | No         |
+| `signBsm`             | signing      | Free                         | Yes        |
+| `opnsRegister`        | opns         | 1 sat + fees                 | No         |
+| `opnsDeregister`      | opns         | 1 sat + fees                 | No         |
+| `sweepBsv`            | sweep        | Free (external WIF)          | No         |
+| `sweepOrdinals`       | sweep        | Free (external WIF)          | No         |
+| `sweepBsv21`          | sweep        | 1000 sat overlay fee         | No         |
+| `createSocialPost`    | social       | Fees only                    | No         |
+| `publishIdentity`     | identity     | Fees only                    | No         |
+| `attest`              | identity     | Fees only                    | No         |
+| `updateProfile`       | identity     | Fees only                    | No         |
+| `getProfile`          | identity     | Free                         | Yes        |
 
 **Known issue:** `signBsm` has a `CalculateRecoveryFactor` bug (DER → compact roundtrip). Skipped in unit tests.
 
@@ -56,19 +56,19 @@ All tested end-to-end via bsv-mcp MCP tools against live 1sat-stack. 429 MCP inv
 
 All `1sat-skills` already use `createContext() → action.execute()`:
 
-| Skill | Actions Used |
-|-------|-------------|
-| `1sat-skills:wallet-setup` | Wallet creation |
-| `1sat-skills:wallet-create-ordinals` | `inscribe` |
-| `1sat-skills:sweep-import` | `sweepBsv`, `sweepOrdinals`, `sweepBsv21` |
-| `1sat-skills:transaction-building` | `sendBsv`, `sendAllBsv`, `signBsm` |
-| `1sat-skills:token-operations` | `listTokens`, `getBsv21Balances`, `sendBsv21`, `purchaseBsv21` |
-| `1sat-skills:ordinals-marketplace` | `getOrdinals`, `listOrdinal`, `purchaseOrdinal`, `cancelListing`, `deriveCancelAddress` |
-| `1sat-skills:timelock` | `getLockData`, `lockBsv`, `unlockBsv` |
-| `1sat-skills:opns-names` | `opnsRegister`, `opnsDeregister` |
-| `1sat-skills:dapp-connect` | `@1sat/connect`, `@1sat/react` |
-| `1sat-skills:1sat-stack` | Direct API calls to indexer |
-| `1sat-skills:extract-blockchain-media` | ORDFS gateway / txex CLI |
+| Skill                                  | Actions Used                                                                            |
+| -------------------------------------- | --------------------------------------------------------------------------------------- |
+| `1sat-skills:wallet-setup`             | Wallet creation                                                                         |
+| `1sat-skills:wallet-create-ordinals`   | `inscribe`                                                                              |
+| `1sat-skills:sweep-import`             | `sweepBsv`, `sweepOrdinals`, `sweepBsv21`                                               |
+| `1sat-skills:transaction-building`     | `sendBsv`, `sendAllBsv`, `signBsm`                                                      |
+| `1sat-skills:token-operations`         | `listTokens`, `getBsv21Balances`, `sendBsv21`, `purchaseBsv21`                          |
+| `1sat-skills:ordinals-marketplace`     | `getOrdinals`, `listOrdinal`, `purchaseOrdinal`, `cancelListing`, `deriveCancelAddress` |
+| `1sat-skills:timelock`                 | `getLockData`, `lockBsv`, `unlockBsv`                                                   |
+| `1sat-skills:opns-names`               | `opnsRegister`, `opnsDeregister`                                                        |
+| `1sat-skills:dapp-connect`             | `@1sat/connect`, `@1sat/react`                                                          |
+| `1sat-skills:1sat-stack`               | Direct API calls to indexer                                                             |
+| `1sat-skills:extract-blockchain-media` | ORDFS gateway / txex CLI                                                                |
 
 ## Architecture: Sigma Identity + BAP + BRC-100 Wallet
 
@@ -84,22 +84,24 @@ BAP Master Key (xprv) — lives in Sigma Identity
 
 **Shared wallet pattern:** All surfaces point at the same remote wallet. Same active key = same wallet state.
 
-| Surface | How it gets the active key | Wallet usage |
-|---------|---------------------------|-------------|
-| Sigma Identity website | Derives from BAP master | `createRemoteWallet(activeKey)` |
-| bsv-mcp | `PRIVATE_KEY_WIF` env var (future: OAuth) | `createRemoteWallet(activeKey)` |
-| 1sat-website | OAuth flow → encrypted active key | `createRemoteWallet(activeKey)` |
-| yours-wallet | Local key storage | `createRemoteWallet(activeKey)` |
+| Surface                | How it gets the active key                | Wallet usage                    |
+| ---------------------- | ----------------------------------------- | ------------------------------- |
+| Sigma Identity website | Derives from BAP master                   | `createRemoteWallet(activeKey)` |
+| bsv-mcp                | `PRIVATE_KEY_WIF` env var (future: OAuth) | `createRemoteWallet(activeKey)` |
+| 1sat-website           | OAuth flow → encrypted active key         | `createRemoteWallet(activeKey)` |
+| yours-wallet           | Local key storage                         | `createRemoteWallet(activeKey)` |
 
 **What lives where:**
 
-*Sigma Identity (master key domain):*
+_Sigma Identity (master key domain):_
+
 - BAP master key generation/storage, identity creation/selection
 - ID record publication (initial + rotation) — requires root key
 - Key rotation, friend key derivation
 - OAuth flow → return encrypted active key to clients
 
-*@1sat/actions (BRC-100 wallet):*
+_@1sat/actions (BRC-100 wallet):_
+
 - All 25 actions (see inventory above)
 - `applySigma` (done), `applyAip` (done) — signing helpers
 - `publishIdentity` (done) — takes pre-signed script, validates AIP signature + wallet address match
@@ -107,7 +109,8 @@ BAP Master Key (xprv) — lives in Sigma Identity
 - `createSocialPost` (done) — BSocial posts with AIP signing
 - Deferred: `sendMnee`, `mintCollection`
 
-*bsv-mcp:*
+_bsv-mcp:_
+
 - Wallet operations via actions (done)
 - BAP tools (`bap_generate`, `bap_getId`, `bap_friend`) — migrate OUT eventually
 - Read-only/utility tools stay as-is
@@ -126,6 +129,7 @@ Location: `@1sat/actions/signing/aip.ts`
   - Appends `[AIP_PREFIX, algorithm, address, compactSig]` using binary script building
 
 **Architecture change:** Published `@bopen-io/templates@1.2.3` with `Signer` interface abstraction:
+
 - `Signer` interface: `signHash(hash) → DER bytes`, `getPublicKey() → hex`
 - `PrivateKeySigner` — wraps raw `PrivateKey` (BSM.sign)
 - `WalletSigner` — wraps BRC-100 `WalletInterface` (createSignature/getPublicKey with protocolID/keyID)
@@ -153,6 +157,7 @@ BAP operations using the BRC-100 wallet's signing key (NOT master key ops).
 **BAP ID resolution:** The BAP ID (`base58(ripemd160(sha256(rootAddress)))`) is derived from the root/member key, which actions don't have. Sigma Identity must seed the wallet by internalizing the initial BAP ID transaction output into the `bap` basket with tag `type:id, bapId:<hash>`. Actions then resolve the BAP ID from wallet state via `resolveBapId()` → `listOutputs({ basket: 'bap', tags: ['type:id'] })`. This seeding is a **prerequisite for testing** (see Step 6).
 
 **OP_RETURN formats** (all use `OP_FALSE OP_RETURN`):
+
 - ATTEST: `BAP_PREFIX | "ATTEST" | attestation_hash | counter` + AIP suffix
 - ALIAS: `BAP_PREFIX | "ALIAS" | bap_id | profile_json` + AIP suffix
 
@@ -200,11 +205,13 @@ Two paths to publish BAP ID and seed the wallet:
 Single `connectWallet()` call that returns a `WalletInterface` or null. Replaces the admin UI's manual toggle with automatic detection.
 
 **Detection fallthrough:**
+
 1. `WalletClient("auto")` — catches yours-wallet (`window.CWI`), browser extensions, Cicada, XDM
 2. `createWebCWI()` probe — iframe handshake to OneSat wallet tab with timeout (~1-2s)
 3. `null` — no wallet connected
 
 **API:**
+
 ```typescript
 connectWallet(options?: {
   walletUrl?: string        // default: 'https://www.1satwallet.com'
@@ -260,10 +267,10 @@ Currently only `inscribe` supports `sigma: boolean`.
 
 ## Duplicate/Stale Skills to Resolve
 
-| Skill | Status | Resolution |
-|-------|--------|-----------|
-| `bsv-skills:wallet-send-bsv` | Duplicates `sendBsv` action | Deprecate or keep for raw-WIF-only use |
-| `bsv-skills:broadcast-arc` | Implicit in all actions | Deprecate or keep as manual broadcast utility |
+| Skill                        | Status                       | Resolution                                     |
+| ---------------------------- | ---------------------------- | ---------------------------------------------- |
+| `bsv-skills:wallet-send-bsv` | Duplicates `sendBsv` action  | Deprecate or keep for raw-WIF-only use         |
+| `bsv-skills:broadcast-arc`   | Implicit in all actions      | Deprecate or keep as manual broadcast utility  |
 | `bsv-skills:message-signing` | Partially overlaps `signBsm` | Update to cover AIP via `applyAip` (now built) |
 
 ## Future: CLI Extraction
@@ -272,12 +279,12 @@ Actions live in `@1sat/actions` → CLI wraps them → skills call the CLI direc
 
 ## Repositories
 
-| Repo | Path | Purpose |
-|------|------|---------|
-| `1sat-sdk` | `/Users/davidcase/Source/1sat/1sat-sdk` | `@1sat/actions` |
-| `bsv-mcp` | `/Users/davidcase/Source/1sat/bsv-mcp` | MCP server |
-| `bap` | `/Users/davidcase/Source/1sat/bap` | bsv-bap library |
-| `sigmaidentity` | `/Users/davidcase/Source/1sat/sigmaidentity` | Sigma Identity website |
+| Repo                 | Path                                              | Purpose                        |
+| -------------------- | ------------------------------------------------- | ------------------------------ |
+| `1sat-sdk`           | `/Users/davidcase/Source/1sat/1sat-sdk`           | `@1sat/actions`                |
+| `bsv-mcp`            | `/Users/davidcase/Source/1sat/bsv-mcp`            | MCP server                     |
+| `bap`                | `/Users/davidcase/Source/1sat/bap`                | bsv-bap library                |
+| `sigmaidentity`      | `/Users/davidcase/Source/1sat/sigmaidentity`      | Sigma Identity website         |
 | `better-auth-plugin` | `/Users/davidcase/Source/1sat/better-auth-plugin` | @sigma-auth/better-auth-plugin |
-| `1sat-skills` | `/Users/davidcase/Source/1sat/1sat-skills` | 1Sat skill definitions |
-| `bsv-skills` | `/Users/davidcase/Source/1sat/bsv-skills` | BSV skill definitions |
+| `1sat-skills`        | `/Users/davidcase/Source/1sat/1sat-skills`        | 1Sat skill definitions         |
+| `bsv-skills`         | `/Users/davidcase/Source/1sat/bsv-skills`         | BSV skill definitions          |

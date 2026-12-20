@@ -8,11 +8,7 @@ import type { ElectrobunRPCSchema, RPCSchema } from 'electrobun/view'
 
 // Wallet status lifecycle
 export type WalletStatus =
-	| 'initializing'
-	| 'account-selection'
-	| 'no-wallet'
-	| 'locked'
-	| 'unlocked'
+	'initializing' | 'account-selection' | 'no-wallet' | 'locked' | 'unlocked'
 
 // Account info for profile picker
 export interface AccountInfo {
@@ -281,11 +277,7 @@ export interface MintCollectionItemResult {
 
 // Update status pushed from bun to webview
 export type UpdateStatusKind =
-	| 'checking'
-	| 'downloading'
-	| 'ready'
-	| 'up-to-date'
-	| 'error'
+	'checking' | 'downloading' | 'ready' | 'up-to-date' | 'error'
 
 export interface UpdateStatusPayload {
 	status: UpdateStatusKind
@@ -600,9 +592,9 @@ type BunMessages = {
 	permissionRequest: PermissionRequest
 	chatMessageReceived: ChatMessage
 	stackOnboardingRequired: { adminUrl: string }
-	stackOnboardingComplete: {}
+	stackOnboardingComplete: Record<string, never>
 	navigateToUrl: { url: string }
-	toggleSyncLog: {}
+	toggleSyncLog: Record<string, never>
 	menuAction: { action: string }
 	updateStatus: UpdateStatusPayload
 }

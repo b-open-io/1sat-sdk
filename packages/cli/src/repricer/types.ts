@@ -24,5 +24,4 @@ export interface ComputeRepriceInput {
 }
 
 export type ComputeRepriceResult =
-	| { status: 'ok'; newSats: number }
-	| { status: 'skipped'; reason: string }
+	{ status: 'ok'; newSats: number } | { status: 'skipped'; reason: string }

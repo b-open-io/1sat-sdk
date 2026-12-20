@@ -77,23 +77,23 @@ Bind this wallet’s identity to a name UTXO they already hold (“publish name�
 
 ### Current vs proposed (publish)
 
-| | Current | Proposed |
-|--|---------|----------|
-| Field-sig | On gated wallet **before** createAction | `applyOpnsRegister` on **base** (action if base host; module if gated) |
-| User cards (dApp) | Sig + “Update OpNS” | One “Publish name” |
-| Intent | Inferred from baskets/tags | Explicit `opns.register` label |
-| Display name | Tags on args / weak enrich | Module re-lookup by id |
-| createAction → sig auto-grant | Yes | Yes (kept) |
-| Who builds tx shape | Action | **Action** (apply only seals PushDrop) |
-| Mode switch | None (always signs early) | `ctx.isBaseWallet` (or equivalent) |
+|                               | Current                                 | Proposed                                                               |
+| ----------------------------- | --------------------------------------- | ---------------------------------------------------------------------- |
+| Field-sig                     | On gated wallet **before** createAction | `applyOpnsRegister` on **base** (action if base host; module if gated) |
+| User cards (dApp)             | Sig + “Update OpNS”                     | One “Publish name”                                                     |
+| Intent                        | Inferred from baskets/tags              | Explicit `opns.register` label                                         |
+| Display name                  | Tags on args / weak enrich              | Module re-lookup by id                                                 |
+| createAction → sig auto-grant | Yes                                     | Yes (kept)                                                             |
+| Who builds tx shape           | Action                                  | **Action** (apply only seals PushDrop)                                 |
+| Mode switch                   | None (always signs early)               | `ctx.isBaseWallet` (or equivalent)                                     |
 
 ### Locked split (2026-07-25 review)
 
-| Layer | Owns |
-|-------|------|
-| **Action** | Load, inputs, BEEF, output shells, tags, intent + input labels, description |
-| **Module** | Prompt from wallet re-lookup + intent; commit; dispatch apply |
-| **Apply** | Only trusted extras (e.g. PushDrop field-sig into out); most intents validate-only |
+| Layer      | Owns                                                                               |
+| ---------- | ---------------------------------------------------------------------------------- |
+| **Action** | Load, inputs, BEEF, output shells, tags, intent + input labels, description        |
+| **Module** | Prompt from wallet re-lookup + intent; commit; dispatch apply                      |
+| **Apply**  | Only trusted extras (e.g. PushDrop field-sig into out); most intents validate-only |
 
 Stepped back from “all logic in apply.” Flag name still TBD.
 
@@ -105,22 +105,22 @@ Stepped back from “all logic in apply.” Flag name still TBD.
 
 Not only ID tags. For the **wallet path** (no external funder):
 
-| Step | Responsibility |
-|------|----------------|
-| `randomActionId` | Stable id for this execution |
-| `applyTrackingTags` | Every basketed output gets `id:<actionId>_<outputIndex>` |
-| `applyOneSatLabel` | Ensures `p 1sat action` so WPM dispatches createAction to the 1sat module (and so createSignature can attach to a prior commitment) |
-| `createAction({ signAndProcess: false })` | Always two-phase |
-| `completeSignedAction` | Merge BEEF, run caller `sign` callback, verify those unlocks, `signAction`, **abort** on local failure so pending change isn’t leaked; inspect broadcast results |
+| Step                                      | Responsibility                                                                                                                                                   |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `randomActionId`                          | Stable id for this execution                                                                                                                                     |
+| `applyTrackingTags`                       | Every basketed output gets `id:<actionId>_<outputIndex>`                                                                                                         |
+| `applyOneSatLabel`                        | Ensures `p 1sat action` so WPM dispatches createAction to the 1sat module (and so createSignature can attach to a prior commitment)                              |
+| `createAction({ signAndProcess: false })` | Always two-phase                                                                                                                                                 |
+| `completeSignedAction`                    | Merge BEEF, run caller `sign` callback, verify those unlocks, `signAction`, **abort** on local failure so pending change isn’t leaked; inspect broadcast results |
 
 For the **fundingProvider path** (different world):
 
-| Step | Responsibility |
-|------|----------------|
-| Same id tags + `p 1sat action` label on args | Still applied |
-| `fundingProvider.fund(args)` | External party builds/funds/broadcasts from the **completed** CreateActionArgs |
-| `wallet.internalizeAction` | Basket insertion of the resulting tx (tags, customInstructions, baskets from args) |
-| **No** wallet createAction / completeSignedAction | No hashOutputs commitment path through the module’s createAction intercept |
+| Step                                              | Responsibility                                                                     |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Same id tags + `p 1sat action` label on args      | Still applied                                                                      |
+| `fundingProvider.fund(args)`                      | External party builds/funds/broadcasts from the **completed** CreateActionArgs     |
+| `wallet.internalizeAction`                        | Basket insertion of the resulting tx (tags, customInstructions, baskets from args) |
+| **No** wallet createAction / completeSignedAction | No hashOutputs commitment path through the module’s createAction intercept         |
 
 `bypassP1Sat: true` skips **both** id tags and the dispatch label (sigma anchor use case).
 
@@ -169,7 +169,7 @@ registerOpns
    - ensure intent/P dispatch labels (not necessarily `p 1sat action`)
    - wallet path: createAction → completeSignedAction
    - funder path: fund → internalize (with an explicit policy for gated)
-   - optional: call `apply*` when `isBaseWallet` before either path  
+   - optional: call `apply*` when `isBaseWallet` before either path
 
    Or split: `finalizeTrackedArgs` (tags) + `runWalletAction` + `runFundedAction` so publish’s apply sits cleanly before both.
 
@@ -177,17 +177,17 @@ registerOpns
 
 ### Recommendation (publish-sized, not a full rewrite)
 
-- Keep **id tagging** and **completeSignedAction** behavior.  
-- Drop reliance on bare `p 1sat action` once intent is mandatory for module ops.  
-- Treat **executeTrackedAction** as still useful plumbing, not the permission brain.  
-- **Design fundingProvider + gated explicitly** before implementing publish; don’t assume createAction-centric permissions cover it.  
+- Keep **id tagging** and **completeSignedAction** behavior.
+- Drop reliance on bare `p 1sat action` once intent is mandatory for module ops.
+- Treat **executeTrackedAction** as still useful plumbing, not the permission brain.
+- **Design fundingProvider + gated explicitly** before implementing publish; don’t assume createAction-centric permissions cover it.
 - Apply order: **apply → stamp ids → createAction/fund**.
 
 ---
 
 ## Example B — Inscribe with sigma
 
-*Placeholder — fill after publish review.*
+_Placeholder — fill after publish review._
 
 Today (one-line reminder): anchor createAction (`bypassP1Sat`) → `applySigma` (BAP `createSignature`) → inscription createAction (`p 1sat`) → spend anchor.
 
@@ -197,8 +197,8 @@ Proposed direction under discussion: first createAction with intent is the **per
 
 ## Decision log
 
-| Date | Note |
-|------|------|
-| 2026-07-25 | Doc created; publish current vs proposed for review |
+| Date       | Note                                                                           |
+| ---------- | ------------------------------------------------------------------------------ |
+| 2026-07-25 | Doc created; publish current vs proposed for review                            |
 | 2026-07-25 | Locked: action owns build; apply narrow (sig-in-script etc.); in-place rewrite |
-| | Sigma section deferred until publish feedback |
+|            | Sigma section deferred until publish feedback                                  |

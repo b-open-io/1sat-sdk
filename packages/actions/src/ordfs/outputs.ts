@@ -24,6 +24,7 @@
  * SIGMA needs a spending input that only exists during transaction building.
  */
 
+import type { Protocol } from '@1sat/templates'
 import {
 	B,
 	B_PREFIX,
@@ -33,10 +34,9 @@ import {
 	MAP,
 	MAP_PREFIX,
 } from '@1sat/templates'
-import type { Protocol } from '@1sat/templates'
 import { type LockingScript, OP, P2PKH, Script, Utils } from '@bsv/sdk'
 import type { OneSatContext } from '../types.js'
-import { type OrdfsDirManifest, buildOrdfsDirManifest } from './manifest.js'
+import { buildOrdfsDirManifest, type OrdfsDirManifest } from './manifest.js'
 
 /**
  * A file to include in an ord-fs directory inscription.
@@ -74,8 +74,7 @@ export type OrdfsDirWriteMode = 'mixed' | 'inscription' | 'b'
  * the root of a `mixed` layout.
  */
 export type OrdfsLocking =
-	| { address: string }
-	| { resolve: (vout: number) => LockingScript }
+	{ address: string } | { resolve: (vout: number) => LockingScript }
 
 /**
  * Options for {@link buildOrdFsDirOutputs}.
@@ -172,7 +171,10 @@ function toProtocol(prefix: string, locked: LockingScript): Protocol {
  * prefix — same pattern as BSocial.lock(). Every writer of standalone data
  * outputs (ordfs leaves and manifests, gib records) goes through here.
  */
-export function buildDataScript(content: Uint8Array, contentType: string): Script {
+export function buildDataScript(
+	content: Uint8Array,
+	contentType: string,
+): Script {
 	return new Script([
 		{ op: OP.OP_FALSE },
 		...B.lock(content, contentType, Encoding.Binary).chunks,

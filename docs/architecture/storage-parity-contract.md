@@ -67,11 +67,11 @@ Follow the same cascade pattern — children first, then parents. Do not introdu
 
 **Divergence (theoretical HIGH):**
 
-| Provider | `partial: { x: null }` | Behavior |
-|----------|------------------------|----------|
-| Knex | `WHERE x = NULL` | always false → **0 rows** |
-| IDB | `r.x === null` check | **rows where x IS NULL** |
-| BunSqlite | `WHERE x IS NULL` | **rows where x IS NULL** |
+| Provider  | `partial: { x: null }` | Behavior                  |
+| --------- | ---------------------- | ------------------------- |
+| Knex      | `WHERE x = NULL`       | always false → **0 rows** |
+| IDB       | `r.x === null` check   | **rows where x IS NULL**  |
+| BunSqlite | `WHERE x IS NULL`      | **rows where x IS NULL**  |
 
 **Status:** No callers in `wallet-toolbox`, `1sat-sdk`, or `yours-wallet` pass `partial: { x: null }` to any `findX`/`countX`. Zero production impact.
 

@@ -14,7 +14,7 @@ import {
 	decodeOptions as dagCborDecodeOptions,
 	encode as dagCborEncode,
 } from '@ipld/dag-cbor'
-import { Tokenizer, decodeFirst } from 'cborg'
+import { decodeFirst, Tokenizer } from 'cborg'
 
 /** A DAG-CBOR link (tag 42): the CID bytes, without the leading 0x00 multibase prefix */
 export class DagCborLink {

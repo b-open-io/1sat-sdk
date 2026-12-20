@@ -25,8 +25,7 @@ import type { ResolvedSpend, Spend } from './spendTargets.js'
 import { mergeResolvedSpends } from './spendTargets.js'
 
 export type UnlockResult =
-	| { unlockingScript: string }
-	| { error: string; skip?: boolean }
+	{ unlockingScript: string } | { error: string; skip?: boolean }
 
 interface KeyCi {
 	protocolID: WalletProtocol

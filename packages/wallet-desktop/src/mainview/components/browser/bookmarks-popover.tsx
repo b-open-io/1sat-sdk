@@ -1,3 +1,5 @@
+import { Bookmark, Globe, Link, Plus, Search, Trash2 } from 'lucide-react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -7,8 +9,6 @@ import {
 } from '@/components/ui/popover'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
-import { Bookmark, Globe, Link, Plus, Search, Trash2 } from 'lucide-react'
-import { useState } from 'react'
 import type { UseBookmarksReturn } from '../../hooks/use-bookmarks'
 
 // ---------------------------------------------------------------------------
@@ -37,19 +37,13 @@ interface BookmarkRowProps {
 }
 
 function BookmarkRow({ url, title, onNavigate, onRemove }: BookmarkRowProps) {
-	const [hovered, setHovered] = useState(false)
-
 	// Truncate URL for display: strip protocol prefix
 	const displayUrl = url
 		.replace(/^(1sat|https?|ordfs):\/\//, '')
 		.replace(/\/$/, '')
 
 	return (
-		<div
-			className="group flex items-center gap-2 px-3 py-1.5 rounded-[3px] hover:bg-muted/50 cursor-default transition-colors"
-			onMouseEnter={() => setHovered(true)}
-			onMouseLeave={() => setHovered(false)}
-		>
+		<div className="group/row flex items-center gap-2 px-3 py-1.5 rounded-[3px] hover:bg-muted/50 cursor-default transition-colors">
 			<button
 				type="button"
 				className="flex items-center gap-2 flex-1 min-w-0 text-left"
@@ -70,16 +64,16 @@ function BookmarkRow({ url, title, onNavigate, onRemove }: BookmarkRowProps) {
 					</span>
 				</span>
 			</button>
-			{hovered && (
-				<button
-					type="button"
-					onClick={onRemove}
-					className="shrink-0 p-0.5 rounded-[3px] text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-					aria-label="Remove bookmark"
-				>
-					<Trash2 size={11} />
-				</button>
-			)}
+			{/* Shown on hover, and on keyboard focus within the row so the
+			    remove action is reachable without a mouse. */}
+			<button
+				type="button"
+				onClick={onRemove}
+				className="hidden group-hover/row:block group-focus-within/row:block shrink-0 p-0.5 rounded-[3px] text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+				aria-label="Remove bookmark"
+			>
+				<Trash2 size={11} />
+			</button>
 		</div>
 	)
 }

@@ -398,7 +398,7 @@ export function parseInputAssetLabels(
 	const refs: ParsedInputAssetLabel[] = []
 	for (const label of labels) {
 		const parsed = parseOneInputLabel(label)
-		if (!parsed || parsed.kind !== 'id') continue
+		if (parsed?.kind !== 'id') continue
 		refs.push({
 			scheme: parsed.scheme,
 			basket: parsed.basket,

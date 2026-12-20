@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noExplicitAny: the toolbox classes (Wallet, StorageClient, Monitor, ...) are injected at runtime from either @bsv/wallet-toolbox or @bsv/wallet-toolbox-client, whose class identities and types differ, and WalletCoreResult exposes them to consumers that call their methods untyped
 import { OneSatServices } from '@1sat/client'
 import {
 	KeyDeriver,
@@ -7,9 +8,9 @@ import {
 } from '@bsv/sdk'
 import { parsePrivateKey } from './parsePrivateKey.js'
 import {
-	type StoragePaymentHook,
 	installStorageClientPaymentAutoRetry,
 	installStoragePaymentAutoRetry,
+	type StoragePaymentHook,
 } from './storagePaymentAutoRetry.js'
 
 /**

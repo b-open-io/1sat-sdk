@@ -29,25 +29,25 @@ Work was partially started in `@1sat/actions` (uncommitted / in progress): helpe
 
 ## Conventions (locked)
 
-| Verb | Meaning |
-|------|---------|
-| **`list*`** | Retrieve many |
-| **`get*`** | Retrieve one / summary blob |
-| **`sell*`** | Put on market (OrdLock) |
-| **`buy*`** | Take from market |
-| **`send*`** | Move asset/value to a recipient (**prefer over `transfer*`**) |
-| **`inscribe`** | Raw file-on-chain (not “mint”) |
-| **`mint*`** | Spec-layer issuance (BSV21 auth mint, collections) |
-| **verbNoun** | Action names: `sellOpns`, `sendOrdinals` — not `opnsSell` |
+| Verb           | Meaning                                                       |
+| -------------- | ------------------------------------------------------------- |
+| **`list*`**    | Retrieve many                                                 |
+| **`get*`**     | Retrieve one / summary blob                                   |
+| **`sell*`**    | Put on market (OrdLock)                                       |
+| **`buy*`**     | Take from market                                              |
+| **`send*`**    | Move asset/value to a recipient (**prefer over `transfer*`**) |
+| **`inscribe`** | Raw file-on-chain (not “mint”)                                |
+| **`mint*`**    | Spec-layer issuance (BSV21 auth mint, collections)            |
+| **verbNoun**   | Action names: `sellOpns`, `sendOrdinals` — not `opnsSell`     |
 
-| Surface | Rule |
-|---------|------|
-| **CLI role** | Agent surface for actions — flags map action inputs, not a minimal test subset |
-| **List / lookup** | Tags on; **print `id`** every row; expose action optionals as flags |
-| **Wallet-owned spend** | `--id` only → action `{ id }`. Action loads tags/CI/BEEF. No CLI outpoint→id helper |
-| **External BEEF** | `--beef <file\|hex\|base64>` if set; else **services fetch** if available; else error |
-| **Default receive** | Protocol `P1SAT` (`[0,'p 1sat']`), keyID **`1sat 0`**, counterparty self — used when sell `payAddress` omitted (**in the action**) |
-| **Deprecation** | Export old names as aliases briefly if needed; skills/CLI use new names only |
+| Surface                | Rule                                                                                                                               |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **CLI role**           | Agent surface for actions — flags map action inputs, not a minimal test subset                                                     |
+| **List / lookup**      | Tags on; **print `id`** every row; expose action optionals as flags                                                                |
+| **Wallet-owned spend** | `--id` only → action `{ id }`. Action loads tags/CI/BEEF. No CLI outpoint→id helper                                                |
+| **External BEEF**      | `--beef <file\|hex\|base64>` if set; else **services fetch** if available; else error                                              |
+| **Default receive**    | Protocol `P1SAT` (`[0,'p 1sat']`), keyID **`1sat 0`**, counterparty self — used when sell `payAddress` omitted (**in the action**) |
+| **Deprecation**        | Export old names as aliases briefly if needed; skills/CLI use new names only                                                       |
 
 ---
 
@@ -55,49 +55,49 @@ Work was partially started in `@1sat/actions` (uncommitted / in progress): helpe
 
 ### OpNS
 
-| Action (target) | Was | CLI | Flags | Notes |
-|-----------------|-----|-----|-------|--------|
-| `listOpns` | `getOpnsNames` | `opns lookup` | `--limit` `--offset` `--ids` `--names` `--tags` `--tag-query-mode` `--include` | Print id, name, outpoint |
-| `registerOpns` | `opnsRegister` | `opns register` | `--id` | |
-| `deregisterOpns` | `opnsDeregister` | `opns deregister` | `--id` | |
-| `sellOpns` | `opnsList` | `opns sell` | `--id` `--price` [`--pay-address`] | payAddress optional in **action**; default receive |
-| `cancelOpnsListing` | `opnsCancelListing` | `opns cancel-listing` | `--id` | Not generic cancelListing |
-| `sendOpns` | `opnsTransfer` | `opns send` | `--id` `--to` | **New CLI.** `--to` → address or counterparty (identity key) |
-| `internalizeOpns` | (same) | `opns internalize` | `--beef` [`--key-id`] | **New CLI.** Default key-id `1sat 0` |
-| `buyOpns` | CLI used `purchaseOrdinal` | `opns buy` | `--outpoint` [`--beef`] | **New action.** File into OPNS basket + id/tags. BEEF rule |
+| Action (target)     | Was                        | CLI                   | Flags                                                                          | Notes                                                        |
+| ------------------- | -------------------------- | --------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| `listOpns`          | `getOpnsNames`             | `opns lookup`         | `--limit` `--offset` `--ids` `--names` `--tags` `--tag-query-mode` `--include` | Print id, name, outpoint                                     |
+| `registerOpns`      | `opnsRegister`             | `opns register`       | `--id`                                                                         |                                                              |
+| `deregisterOpns`    | `opnsDeregister`           | `opns deregister`     | `--id`                                                                         |                                                              |
+| `sellOpns`          | `opnsList`                 | `opns sell`           | `--id` `--price` [`--pay-address`]                                             | payAddress optional in **action**; default receive           |
+| `cancelOpnsListing` | `opnsCancelListing`        | `opns cancel-listing` | `--id`                                                                         | Not generic cancelListing                                    |
+| `sendOpns`          | `opnsTransfer`             | `opns send`           | `--id` `--to`                                                                  | **New CLI.** `--to` → address or counterparty (identity key) |
+| `internalizeOpns`   | (same)                     | `opns internalize`    | `--beef` [`--key-id`]                                                          | **New CLI.** Default key-id `1sat 0`                         |
+| `buyOpns`           | CLI used `purchaseOrdinal` | `opns buy`            | `--outpoint` [`--beef`]                                                        | **New action.** File into OPNS basket + id/tags. BEEF rule   |
 
 ### Ordinals
 
-| Action (target) | Was | CLI | Flags | Notes |
-|-----------------|-----|-----|-------|--------|
-| `listOrdinals` | `getOrdinals` | `ordinals list` | `--limit` `--offset` `--ids` `--tags` `--tag-query-mode` `--include` | Print id |
-| `sendOrdinals` | `transferOrdinals` | `ordinals send` | `--id` `--to` | was `ordinals transfer` |
-| `sellOrdinal` | `listOrdinal` | `ordinals sell` | `--id` `--price` [`--pay-address`] | payAddress optional in action |
-| `cancelOrdinalListing` | `cancelListing` | `ordinals cancel` | `--id` | |
-| `buyOrdinal` | `purchaseOrdinal` | `ordinals buy` | `--outpoint` [`--beef`] | BEEF rule |
-| `burnOrdinals` | (same) | `ordinals burn` | `--ids` | comma-separated |
-| `inscribe` | (same) | `ordinals inscribe` | `--file` `--type` `--map` `--sign-with-bap` `--stream` `--stream-chunk-size` + dest if action has it | CLI was `mint` |
+| Action (target)        | Was                | CLI                 | Flags                                                                                                | Notes                         |
+| ---------------------- | ------------------ | ------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `listOrdinals`         | `getOrdinals`      | `ordinals list`     | `--limit` `--offset` `--ids` `--tags` `--tag-query-mode` `--include`                                 | Print id                      |
+| `sendOrdinals`         | `transferOrdinals` | `ordinals send`     | `--id` `--to`                                                                                        | was `ordinals transfer`       |
+| `sellOrdinal`          | `listOrdinal`      | `ordinals sell`     | `--id` `--price` [`--pay-address`]                                                                   | payAddress optional in action |
+| `cancelOrdinalListing` | `cancelListing`    | `ordinals cancel`   | `--id`                                                                                               |                               |
+| `buyOrdinal`           | `purchaseOrdinal`  | `ordinals buy`      | `--outpoint` [`--beef`]                                                                              | BEEF rule                     |
+| `burnOrdinals`         | (same)             | `ordinals burn`     | `--ids`                                                                                              | comma-separated               |
+| `inscribe`             | (same)             | `ordinals inscribe` | `--file` `--type` `--map` `--sign-with-bap` `--stream` `--stream-chunk-size` + dest if action has it | CLI was `mint`                |
 
 ### BSV21 (CLI group was `tokens`)
 
-| Action (target) | Was | CLI | Flags | Notes |
-|-----------------|-----|-----|-------|--------|
-| `listBsv21` | `listTokens` | `bsv21 list` | e.g. `--token-id` + list optionals | Group rename `tokens`→`bsv21` |
-| `getBsv21Balances` | (same) | `bsv21 balances` | action optionals | Summary; `get` OK |
-| `sendBsv21` | (same) | `bsv21 send` | `--token-id` `--amount` dest flags | Self dest must basket (library) |
-| `buyBsv21` | `purchaseBsv21` | `bsv21 buy` | `--outpoint` `--token-id` `--amount` [`--beef`] | BEEF rule |
-| `deployBsv21Mint` | (same) | `bsv21 deploy-mint` | symbol/amount/decimals/icon + dest | |
-| `deployBsv21Auth` | (same) | `bsv21 deploy-auth` | symbol/decimals/icon + dest | |
-| `mintBsv21` | (same) | `bsv21 mint` | auth-spend mint flags | Spec mint from auth UTXO |
+| Action (target)    | Was             | CLI                 | Flags                                           | Notes                           |
+| ------------------ | --------------- | ------------------- | ----------------------------------------------- | ------------------------------- |
+| `listBsv21`        | `listTokens`    | `bsv21 list`        | e.g. `--token-id` + list optionals              | Group rename `tokens`→`bsv21`   |
+| `getBsv21Balances` | (same)          | `bsv21 balances`    | action optionals                                | Summary; `get` OK               |
+| `sendBsv21`        | (same)          | `bsv21 send`        | `--token-id` `--amount` dest flags              | Self dest must basket (library) |
+| `buyBsv21`         | `purchaseBsv21` | `bsv21 buy`         | `--outpoint` `--token-id` `--amount` [`--beef`] | BEEF rule                       |
+| `deployBsv21Mint`  | (same)          | `bsv21 deploy-mint` | symbol/amount/decimals/icon + dest              |                                 |
+| `deployBsv21Auth`  | (same)          | `bsv21 deploy-auth` | symbol/decimals/icon + dest                     |                                 |
+| `mintBsv21`        | (same)          | `bsv21 mint`        | auth-spend mint flags                           | Spec mint from auth UTXO        |
 
 ### Locks
 
-| Action (target) | Was | CLI | Flags | Notes |
-|-----------------|-----|-----|-------|--------|
-| `listLocks` | (new) | `locks list` | action optionals | was `locks info`; print **id** per UTXO |
-| `getLockData` | (same) | — | none | Kept: summary blob (`totalLocked`, `unlockable`, `nextUnlock`). Not replaced by `listLocks` |
-| `lockBsv` | (same) | `locks bsv` | `--sats` `--until` | was `locks lock` / `--blocks` |
-| `unlockBsv` | (same) | `locks unlock` | [`--ids`] | omit = all matured |
+| Action (target) | Was    | CLI            | Flags              | Notes                                                                                       |
+| --------------- | ------ | -------------- | ------------------ | ------------------------------------------------------------------------------------------- |
+| `listLocks`     | (new)  | `locks list`   | action optionals   | was `locks info`; print **id** per UTXO                                                     |
+| `getLockData`   | (same) | —              | none               | Kept: summary blob (`totalLocked`, `unlockable`, `nextUnlock`). Not replaced by `listLocks` |
+| `lockBsv`       | (same) | `locks bsv`    | `--sats` `--until` | was `locks lock` / `--blocks`                                                               |
+| `unlockBsv`     | (same) | `locks unlock` | [`--ids`]          | omit = all matured                                                                          |
 
 ---
 
@@ -122,16 +122,16 @@ These are required by the matrix and id-first plan — verify/implement in `@1sa
 
 Update skill bodies and any action name lists so agents use **new** names and id-first / BEEF rules.
 
-| Skill path | Update for |
-|------------|------------|
-| `packages/actions/skills/opns/SKILL.md` | All OpNS renames; id-first; sell/buy/send/internalize/list; no resolveOrdinalTags story for owned moves |
-| `packages/actions/skills/ordinals-create/SKILL.md` | `inscribe`; listOrdinals |
-| `packages/actions/skills/ordinals-marketplace/SKILL.md` | sellOrdinal, buyOrdinal, cancelOrdinalListing, sendOrdinals |
-| `packages/actions/skills/tokens/SKILL.md` | listBsv21, buyBsv21, sendBsv21; CLI group bsv21 |
-| `packages/actions/skills/locks/SKILL.md` | listLocks, lockBsv, unlockBsv ids |
-| `packages/actions/skills/action-patterns/SKILL.md` | id-first pattern; carry tags; external BEEF+outpoint; regenerate action index if scripted |
-| `packages/cli/skills/cli/SKILL.md` | Command map, flags, BEEF rule, group renames (`bsv21`, `locks list/bsv`, `ordinals inscribe/send`) |
-| Root / plugin catalogs | `AGENTS.md`, `.claude-plugin` skill lists if they hardcode old names |
+| Skill path                                              | Update for                                                                                              |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `packages/actions/skills/opns/SKILL.md`                 | All OpNS renames; id-first; sell/buy/send/internalize/list; no resolveOrdinalTags story for owned moves |
+| `packages/actions/skills/ordinals-create/SKILL.md`      | `inscribe`; listOrdinals                                                                                |
+| `packages/actions/skills/ordinals-marketplace/SKILL.md` | sellOrdinal, buyOrdinal, cancelOrdinalListing, sendOrdinals                                             |
+| `packages/actions/skills/tokens/SKILL.md`               | listBsv21, buyBsv21, sendBsv21; CLI group bsv21                                                         |
+| `packages/actions/skills/locks/SKILL.md`                | listLocks, lockBsv, unlockBsv ids                                                                       |
+| `packages/actions/skills/action-patterns/SKILL.md`      | id-first pattern; carry tags; external BEEF+outpoint; regenerate action index if scripted               |
+| `packages/cli/skills/cli/SKILL.md`                      | Command map, flags, BEEF rule, group renames (`bsv21`, `locks list/bsv`, `ordinals inscribe/send`)      |
+| Root / plugin catalogs                                  | `AGENTS.md`, `.claude-plugin` skill lists if they hardcode old names                                    |
 
 Also run `bun run scripts/gen-action-index.ts` (or equivalent) if action-patterns depends on it.
 
@@ -189,61 +189,61 @@ bun run --filter '@1sat/cli' build   # if applicable
 
 ### Environment (test wallet)
 
-| Item | Value |
-|------|--------|
-| Active storage | **local** (after clean remote-first resync) |
-| Backup | `https://wallet.1sat.app` |
-| storageIdentityKey | `1sat-cli-f1e3a9dad9d23f76` (bumped from `…f75` to clear stale idMap) |
-| Identity | `02ebe10482ce95fd92a33cae71dfacbbba3ad60911d96192d7ce0e6fa660a4751e` |
-| Hosting | **subscribed** on wallet.1sat.app — `active: true`, `expiresAt: 1816458714`, pay tx `6db0d745…1118` |
-| Paymail | `wassup@1sat.app` receive OK via `1sat messagebox sync` (0.1 BSV) |
-| Deposit address | `1Gng4vJW55tcdJ4cpji4pfKUWzdERNNLEq` |
+| Item               | Value                                                                                               |
+| ------------------ | --------------------------------------------------------------------------------------------------- |
+| Active storage     | **local** (after clean remote-first resync)                                                         |
+| Backup             | `https://wallet.1sat.app`                                                                           |
+| storageIdentityKey | `1sat-cli-f1e3a9dad9d23f76` (bumped from `…f75` to clear stale idMap)                               |
+| Identity           | `02ebe10482ce95fd92a33cae71dfacbbba3ad60911d96192d7ce0e6fa660a4751e`                                |
+| Hosting            | **subscribed** on wallet.1sat.app — `active: true`, `expiresAt: 1816458714`, pay tx `6db0d745…1118` |
+| Paymail            | `wassup@1sat.app` receive OK via `1sat messagebox sync` (0.1 BSV)                                   |
+| Deposit address    | `1Gng4vJW55tcdJ4cpji4pfKUWzdERNNLEq`                                                                |
 
 **Clean resync procedure that worked:** set `activeRemote` in config only (do **not** `set-active` while empty) → wipe local `wallet-main.db*` → open CLI (remote active, local pulls as backup) → then `remote set-active local`.
 
 ### OpNS id-first smoke
 
-| Command | Result |
-|---------|--------|
-| `opns lookup` | OK — prints id |
-| `opns buy` | OK — bought **wassup** |
-| tags after buy | OK (`opns`, `type:application/op-ns`, `origin:`, `name:`, `id:`) |
-| `opns sell` | OK (needed healthy funding UTXOs; stale spent coins on old local blocked sell) |
-| tags after sell | OK (+`ordlock`, `price:`) |
-| `opns cancel-listing` | OK on-chain + tags; CLI threw post-broadcast on old `@bsv/sdk` missing `Beef.fromBinaryView` — **fixed** (sdk ≥2.1.9) |
-| `opns register` | OK — `opns:published`, PushDrop CI |
-| `opns deregister` | OK (earlier session) |
-| `opns sell` / `cancel` (post–seed-tags) | OK on **davidtest** — origin held through sell+cancel |
-| `opns send` / `internalize` | Deferred (1sat-name later) |
+| Command                                 | Result                                                                                                                |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `opns lookup`                           | OK — prints id                                                                                                        |
+| `opns buy`                              | OK — bought **wassup**                                                                                                |
+| tags after buy                          | OK (`opns`, `type:application/op-ns`, `origin:`, `name:`, `id:`)                                                      |
+| `opns sell`                             | OK (needed healthy funding UTXOs; stale spent coins on old local blocked sell)                                        |
+| tags after sell                         | OK (+`ordlock`, `price:`)                                                                                             |
+| `opns cancel-listing`                   | OK on-chain + tags; CLI threw post-broadcast on old `@bsv/sdk` missing `Beef.fromBinaryView` — **fixed** (sdk ≥2.1.9) |
+| `opns register`                         | OK — `opns:published`, PushDrop CI                                                                                    |
+| `opns deregister`                       | OK (earlier session)                                                                                                  |
+| `opns sell` / `cancel` (post–seed-tags) | OK on **davidtest** — origin held through sell+cancel                                                                 |
+| `opns send` / `internalize`             | Deferred (1sat-name later)                                                                                            |
 
 **Assets:** **wassup** registered; **davidtest** unregistered after cancel. Re-`lookup` for current ids.
 
 ### Ordinals smoke
 
-| Command | Result |
-|---------|--------|
-| `ordinals inscribe` | OK — SVG test; genesis `9a873cd8…` |
-| `ordinals list` | OK — id / tags |
-| `ordinals sell` → `cancel` | OK after `ordinalSeedTags` (origin genesis held) |
-| external send → receive + `wallet sync` | OK — OriginIndexer `-2`; origin/type/`id:` filed |
-| `ordinals buy` | OK — external listing `49b64de2….0`; tags origin/type/name/`id:` |
-| `ordinals burn` | Skipped (not required) |
+| Command                                 | Result                                                           |
+| --------------------------------------- | ---------------------------------------------------------------- |
+| `ordinals inscribe`                     | OK — SVG test; genesis `9a873cd8…`                               |
+| `ordinals list`                         | OK — id / tags                                                   |
+| `ordinals sell` → `cancel`              | OK after `ordinalSeedTags` (origin genesis held)                 |
+| external send → receive + `wallet sync` | OK — OriginIndexer `-2`; origin/type/`id:` filed                 |
+| `ordinals buy`                          | OK — external listing `49b64de2….0`; tags origin/type/name/`id:` |
+| `ordinals burn`                         | Skipped (not required)                                           |
 
 ### BSV21 smoke
 
-| Command | Result |
-|---------|--------|
-| receive GEMS via deposit + `wallet sync` | OK — tags + `id:` |
-| `bsv21 send` self (3 of 9 GEMS) | OK — split 3+6, overlay fee 2000 sats (1000×2 outs) |
-| MINTOK | Present but `token-not-active` on send (indexer); not blocking |
+| Command                                  | Result                                                         |
+| ---------------------------------------- | -------------------------------------------------------------- |
+| receive GEMS via deposit + `wallet sync` | OK — tags + `id:`                                              |
+| `bsv21 send` self (3 of 9 GEMS)          | OK — split 3+6, overlay fee 2000 sats (1000×2 outs)            |
+| MINTOK                                   | Present but `token-not-active` on send (indexer); not blocking |
 
 ### Paymail / messagebox
 
-| Command | Result |
-|---------|--------|
-| hosting subscribe (authfetch) | OK |
-| external pay → `wassup@1sat.app` | OK |
-| `1sat messagebox sync` | OK — `processed: 1` (0.1 BSV) |
+| Command                          | Result                        |
+| -------------------------------- | ----------------------------- |
+| hosting subscribe (authfetch)    | OK                            |
+| external pay → `wassup@1sat.app` | OK                            |
+| `1sat messagebox sync`           | OK — `processed: 1` (0.1 BSV) |
 
 `wallet sync` = address/owner only; paymail inbox = **`messagebox sync`** (default host `https://messagebox.1sat.app`).
 

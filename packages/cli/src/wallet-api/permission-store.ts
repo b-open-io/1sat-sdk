@@ -23,8 +23,8 @@ import {
 	type IPermissionStore,
 	type ListGrantsFilter,
 	type PermissionKey,
-	type StoredGrant,
 	permissionKeyToString,
+	type StoredGrant,
 } from '@1sat/wallet'
 
 const FILE_VERSION = 1

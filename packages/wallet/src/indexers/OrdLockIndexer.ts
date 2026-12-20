@@ -1,7 +1,7 @@
 import { OrdLock, OrdLockV2 } from '@1sat/templates'
 import {
-	type IndexSummary,
 	Indexer,
+	type IndexSummary,
 	ORDLOCK_V2_TAG,
 	type ParseContext,
 	type ParseResult,

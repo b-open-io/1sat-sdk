@@ -1,4 +1,4 @@
-import { type VariantProps, cva } from 'class-variance-authority'
+import { cva, type VariantProps } from 'class-variance-authority'
 import { Slot } from 'radix-ui'
 
 import { Separator } from '@/components/ui/separator'
@@ -27,6 +27,7 @@ function ButtonGroup({
 	...props
 }: React.ComponentProps<'div'> & VariantProps<typeof buttonGroupVariants>) {
 	return (
+		// biome-ignore lint/a11y/useSemanticElements: a generic role=group container is the intended ARIA pattern; <fieldset> implies a form-control group and brings UA styles (min-inline-size, border, padding) that would change layout
 		<div
 			role="group"
 			data-slot="button-group"

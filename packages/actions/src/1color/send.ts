@@ -34,7 +34,7 @@ import { sendEnvelope } from '../metanet/deliver.js'
 import type { Action } from '../types.js'
 import { newColorCustody, resolveColorRecipient } from './custody.js'
 import { colorDeliveryMime, derivationHex } from './delivery.js'
-import { INVALID_ASSET_ID, colorPlanLabels, isColorAssetId } from './plan.js'
+import { colorPlanLabels, INVALID_ASSET_ID, isColorAssetId } from './plan.js'
 
 /**
  * Label prefix of the send's key derivation: `1color send <prefix hex>

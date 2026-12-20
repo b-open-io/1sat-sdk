@@ -1,18 +1,3 @@
-import { SyncTerminal } from '@/components/blocks/sync-terminal'
-import { Button } from '@/components/ui/button'
-import {
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from '@/components/ui/popover'
-import { Separator } from '@/components/ui/separator'
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipProvider,
-	TooltipTrigger,
-} from '@/components/ui/tooltip'
-import { cn } from '@/lib/utils'
 import { useHotkeys } from '@tanstack/react-hotkeys'
 import {
 	ArrowLeft,
@@ -34,6 +19,21 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Avatar from 'sigma-avatars'
+import { SyncTerminal } from '@/components/blocks/sync-terminal'
+import { Button } from '@/components/ui/button'
+import {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from '@/components/ui/popover'
+import { Separator } from '@/components/ui/separator'
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipProvider,
+	TooltipTrigger,
+} from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
 import {
 	type BrowserSettings,
 	loadBrowserSettings,
@@ -43,9 +43,9 @@ import type { ParsedRoute } from '../../../shared/url-types'
 import { getDisplayLabel } from '../../../shared/url-types'
 import { useBookmarks } from '../../hooks/use-bookmarks'
 import {
+	applyNavAction,
 	NAV_INITIAL_STATE,
 	type NavState,
-	applyNavAction,
 } from '../../hooks/use-browser-navigation'
 import { useSyncEvents } from '../../hooks/use-sync-events'
 import { useWallet } from '../../hooks/use-wallet'
@@ -235,6 +235,7 @@ function TabBar({
 	onNewTab,
 }: TabBarProps) {
 	return (
+		// biome-ignore lint/a11y/noStaticElementInteractions: double-click on the window drag region to maximize mirrors the native macOS title bar; it is window chrome, not an in-page control
 		<div
 			className="electrobun-webkit-app-region-drag flex items-end shrink-0 select-none cursor-default"
 			style={{
@@ -286,6 +287,7 @@ function VerticalTabSidebar({
 	onNewTab,
 }: VerticalTabSidebarProps) {
 	return (
+		// biome-ignore lint/a11y/noStaticElementInteractions: double-click on the window drag region to maximize mirrors the native macOS title bar; it is window chrome, not an in-page control
 		<div
 			className="electrobun-webkit-app-region-drag flex flex-col shrink-0 border-r border-border bg-card select-none cursor-default"
 			style={{ width: VERTICAL_SIDEBAR_WIDTH }}
@@ -467,7 +469,13 @@ function ProtocolBadge({ route, onProtocolChange }: ProtocolBadgeProps) {
 			</button>
 			{open && (
 				<>
-					<div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+					<button
+						type="button"
+						className="fixed inset-0 z-40 cursor-default"
+						onClick={() => setOpen(false)}
+						tabIndex={-1}
+						aria-label="Close protocol menu"
+					/>
 					<div
 						className="absolute top-full left-0 mt-1 z-50 border border-border bg-card shadow-lg"
 						style={{ borderRadius: 4, minWidth: 100 }}
@@ -547,7 +555,7 @@ function AddressBar({
 		setInputValue(fullUrl)
 		// Select all text for easy replacement
 		setTimeout(() => inputRef.current?.select(), 0)
-	}, [fullUrl, inputRef, onOpenLauncher])
+	}, [fullUrl, inputRef, onOpenLauncher, route.type])
 
 	const handleBlur = useCallback(() => {
 		setEditing(false)

@@ -168,7 +168,7 @@ export function useIdentitySelector({
 		async function fetchAll() {
 			try {
 				const entries = await Promise.all(
-					// biome-ignore lint: bapIds is checked above
+					// bapIds is checked above
 					bapIds!.map((id) => fetchIdentityEntry(id, apiUrl)),
 				)
 				if (!cancelled) {

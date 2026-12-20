@@ -1,10 +1,10 @@
 'use client'
 
+import { AlertCircle, Loader2, RefreshCw, Store } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
-import { AlertCircle, Loader2, RefreshCw, Store } from 'lucide-react'
 import { ListingCardUI } from './listing-card-ui'
 import type { MarketListing } from './use-market-grid'
 
@@ -88,6 +88,7 @@ export function MarketGridUI({
 			<div className={cn('flex flex-col gap-6', className)}>
 				<div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
 					{Array.from({ length: skeletonCount }, (_, i) => (
+						// biome-ignore lint/suspicious/noArrayIndexKey: static loading placeholders that never reorder
 						<SkeletonCard key={i} />
 					))}
 				</div>

@@ -11,9 +11,9 @@
 import type { Server } from 'node:http'
 import { createServer } from 'node:http'
 import {
-	type MessageBoxContext,
 	attachMessageBoxWebSockets,
 	createMessageBoxContext,
+	type MessageBoxContext,
 	registerMessageBoxPostAuthRoutes,
 	registerMessageBoxPreAuthRoutes,
 } from '@bopen-io/messagebox-server'
@@ -28,9 +28,9 @@ import express, {
 	Router,
 } from 'express'
 import {
-	type WalletServerAccounts,
 	mountPaymentRoute,
 	mountRegistrationRoutes,
+	type WalletServerAccounts,
 } from './accounts/index.js'
 import { mountStatusRoute } from './accounts/statusRoute.js'
 import type { AccountStore } from './accounts/store.js'

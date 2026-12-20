@@ -1,9 +1,9 @@
 import type {
+	Bsv21FundingTemplate,
+	Bsv21OutputStatus,
 	Bsv21TransactionData,
 	ClientOptions,
 	IndexedOutput,
-	Bsv21FundingTemplate,
-	Bsv21OutputStatus,
 	TokenDetailResponse,
 	TokenStatus,
 } from '@1sat/types'

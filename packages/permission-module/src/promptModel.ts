@@ -8,13 +8,7 @@ import type { TrustState } from './enrichIntent'
  */
 
 export type PreviewKind =
-	| 'image'
-	| 'text'
-	| 'json'
-	| 'html'
-	| 'svg'
-	| 'opns'
-	| 'none'
+	'image' | 'text' | 'json' | 'html' | 'svg' | 'opns' | 'none'
 
 export type PanelVariant = 'ordinal' | 'token' | 'value'
 

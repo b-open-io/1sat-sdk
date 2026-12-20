@@ -19,29 +19,23 @@
  * is being asked to approve.
  */
 
+import { pushDropDecode } from '@1sat/actions'
+import { BSV21, Inscription, Lock, OrdLock, Sigma } from '@1sat/templates'
 import {
 	BAP_BASKET,
 	BSOCIAL_BASKET,
 	BSV21_BASKET,
-	LOCK_BASKET,
-	ORDFS_HOST,
-	OPNS_BASKET,
-	ORDINALS_BASKET,
-	PROFILE_FIELD,
-	SIGMA_BASKET,
 	formatOrdinalOutpoint,
 	formatOutpoint,
+	LOCK_BASKET,
+	OPNS_BASKET,
+	ORDFS_HOST,
+	ORDINALS_BASKET,
 	outpointFromWire,
+	PROFILE_FIELD,
 	parseInputAssetLabels,
+	SIGMA_BASKET,
 } from '@1sat/types'
-import { pushDropDecode } from '@1sat/actions'
-import {
-	BSV21,
-	Inscription,
-	Lock,
-	OrdLock,
-	Sigma,
-} from '@1sat/templates'
 import { decodeProfile, fieldPairs } from '@1sat/utils'
 import { parseAddress } from '@1sat/wallet'
 import type {
@@ -119,13 +113,7 @@ export interface EnrichedAsset {
 
 /** Recognized locking-script template for a tx leg. */
 export type ScriptTemplateKind =
-	| 'p2pkh'
-	| 'ordlock'
-	| 'lock'
-	| 'pushdrop'
-	| 'sigma'
-	| 'bsv21'
-	| 'unrecognized'
+	'p2pkh' | 'ordlock' | 'lock' | 'pushdrop' | 'sigma' | 'bsv21' | 'unrecognized'
 
 /**
  * One understood (or partially understood) input or output in the action.
@@ -371,7 +359,7 @@ export async function enrichIntent(
 	const kind = detectKind(inputs, outputs)
 	const summary = buildSummary(kind, inputs, outputs)
 	const trust = initialTrust(kind)
-	const fee = extractIndexerFee(args, outputs)
+	const fee = extractIndexerFee(args)
 	const ordinalEdges = buildOrdinalEdges(inputs, outputs)
 	const legs = buildLegs(inputs, outputs, ordinalEdges)
 
@@ -407,10 +395,10 @@ function initialTrust(kind: EnrichedIntentKind): EnrichedTrust | undefined {
 	return { state: 'unverified' }
 }
 
-function extractIndexerFee(
-	args: CreateActionArgs,
-	outputs: EnrichedOutput[],
-): { indexerFeeSats?: number; indexerFeeNote?: string } {
+function extractIndexerFee(args: CreateActionArgs): {
+	indexerFeeSats?: number
+	indexerFeeNote?: string
+} {
 	// Overlay fee outs: unbasketed, description-free (encrypted), typically
 	// modest fixed amounts. Prefer tag `fee:overlay` if present; else detect
 	// outputDescription is unavailable — use tag on args outputs if action set it.
@@ -507,9 +495,8 @@ async function lookupAsset(
 		})
 		const match = result.outputs[0]
 		if (!match) return null
-		const rawCi = (
-			match as WalletOutput & { customInstructions?: string }
-		).customInstructions
+		const rawCi = (match as WalletOutput & { customInstructions?: string })
+			.customInstructions
 		const customInstructions = await maybeDecryptCustomInstructions(
 			wallet,
 			rawCi,
@@ -627,7 +614,10 @@ function classifyScript(
 		}
 	}
 
-	if (scriptContainsAscii(script, 'SIGMA') || Sigma.countInstances(script) > 0) {
+	if (
+		scriptContainsAscii(script, 'SIGMA') ||
+		Sigma.countInstances(script) > 0
+	) {
 		const sealPending = hasZeroedSigmaSig(script)
 		return {
 			template: 'sigma',
@@ -638,9 +628,7 @@ function classifyScript(
 	}
 
 	try {
-		const fields = PushDrop.decode(
-			LockingScript.fromHex(script.toHex()),
-		).fields
+		const fields = PushDrop.decode(LockingScript.fromHex(script.toHex())).fields
 		if (fields.length >= 2) {
 			const last = fields[fields.length - 1]
 			const sealPending = !!last?.length && last.every((b) => b === 0)
@@ -871,9 +859,7 @@ function buildOrdinalEdges(
 					spend,
 					listOut,
 					name ? `List “${name}”` : 'List collectable',
-					price != null
-						? `List for ${price} sats`
-						: 'List on marketplace lock',
+					price != null ? `List for ${price} sats` : 'List on marketplace lock',
 				),
 			)
 			continue
@@ -960,9 +946,7 @@ function buildOrdinalEdges(
 		const external = Boolean(next.recipient) && !next.basket
 		const create = external ? next : { ...next, recipient: undefined }
 		const reinscribed = Boolean(
-			next.inscriptionType ||
-				next.inscriptionText ||
-				next.inscriptionDataUrl,
+			next.inscriptionType || next.inscriptionText || next.inscriptionDataUrl,
 		)
 		if (reinscribed) {
 			edges.push(
@@ -1002,18 +986,15 @@ function buildOrdinalEdges(
 		if (usedOut.has(out.index)) continue
 		if (!isCollectableBasket(out.basket) && out.template !== 'ordlock') {
 			// 1-sat sigma/inscribe without basket still counts
-			if (!(out.satoshis === 1 && (out.template === 'sigma' || out.sealPending))) {
+			if (
+				!(out.satoshis === 1 && (out.template === 'sigma' || out.sealPending))
+			) {
 				continue
 			}
 		}
 		if (out.template === 'ordlock') continue
 
-		const name = displayNameFrom(
-			out.tags,
-			out.customInstructions,
-			out.opnsName,
-		)
-		const origin = tagValue(out.tags, 'origin')
+		const name = displayNameFrom(out.tags, out.customInstructions, out.opnsName)
 		const hasSellerPay = outputs.some(
 			(o) => !o.basket && o.recipient && o.satoshis > 1,
 		)
@@ -1092,8 +1073,7 @@ function edge(
 						...(origin ? { origin } : {}),
 						...(contentType || create.inscriptionType
 							? {
-									contentType:
-										create.inscriptionType ?? contentType,
+									contentType: create.inscriptionType ?? contentType,
 								}
 							: {}),
 						...(create.inscriptionText
@@ -1111,9 +1091,7 @@ function edge(
 /** Prefer specific MIME (`image/png`) over bare category (`image`). */
 function contentTypeFromTags(tags: string[] | undefined): string | undefined {
 	if (!tags?.length) return undefined
-	const types = tags
-		.filter((t) => t.startsWith('type:'))
-		.map((t) => t.slice(5))
+	const types = tags.filter((t) => t.startsWith('type:')).map((t) => t.slice(5))
 	if (!types.length) return undefined
 	const specific = types.find((t) => t.includes('/'))
 	return specific ?? types[types.length - 1]
@@ -1166,11 +1144,7 @@ function buildLegs(
 		})
 	}
 	for (const out of outputs) {
-		const name = displayNameFrom(
-			out.tags,
-			out.customInstructions,
-			out.opnsName,
-		)
+		const name = displayNameFrom(out.tags, out.customInstructions, out.opnsName)
 		const origin = tagValue(out.tags, 'origin')
 		const inOrdinalEdge = edgeOutIdx.has(out.index)
 		legs.push({
@@ -1180,9 +1154,7 @@ function buildLegs(
 			template: out.template ?? 'unrecognized',
 			label: legLabelOutput(out, name),
 			inOrdinalEdge,
-			...(out.sealPending
-				? { sealPending: true, sealKind: out.sealKind }
-				: {}),
+			...(out.sealPending ? { sealPending: true, sealKind: out.sealKind } : {}),
 			basket: out.basket,
 			tags: out.tags,
 			recipient: out.recipient,
@@ -1234,9 +1206,7 @@ function legLabelOutput(out: EnrichedOutput, name?: string): string {
 		parts.push(`File to ${out.basket}`)
 	} else {
 		parts.push(
-			out.template === 'unrecognized'
-				? 'Unrecognized script'
-				: 'Output',
+			out.template === 'unrecognized' ? 'Unrecognized script' : 'Output',
 		)
 	}
 	if (name && !parts[0]?.includes(name)) parts.push(`“${name}”`)

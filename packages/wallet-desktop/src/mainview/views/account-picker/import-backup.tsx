@@ -1,6 +1,6 @@
-import { Button } from '@/components/ui/button'
 import { ChevronLeft, FileKey, KeyRound, Loader2, Upload } from 'lucide-react'
 import { useCallback, useState } from 'react'
+import { Button } from '@/components/ui/button'
 import type { AccountInfo } from '../../../shared/types'
 import { rpc } from '../../rpc'
 
@@ -99,6 +99,7 @@ export function ImportBackup({ onComplete, onCancel }: ImportBackupProps) {
 				{importErrors.length > 0 && (
 					<div className="mb-6 p-3 bg-destructive/5 border border-destructive/20 rounded-lg">
 						{importErrors.map((err, i) => (
+							// biome-ignore lint/suspicious/noArrayIndexKey: error messages can repeat and the list is replaced wholesale, so position is their identity
 							<p key={`err-${i}`} className="text-xs text-destructive">
 								{err}
 							</p>
@@ -143,6 +144,7 @@ export function ImportBackup({ onComplete, onCancel }: ImportBackupProps) {
 				</div>
 
 				<textarea
+					// biome-ignore lint/a11y/noAutofocus: the field is this step's only input and the user just chose to import, so focusing it on mount is the intended flow
 					autoFocus
 					value={inputData}
 					onChange={(e) => setInputData(e.target.value)}
@@ -198,6 +200,7 @@ export function ImportBackup({ onComplete, onCancel }: ImportBackupProps) {
 
 				<input
 					type="password"
+					// biome-ignore lint/a11y/noAutofocus: the field is this step's only input and the user just chose to import, so focusing it on mount is the intended flow
 					autoFocus
 					value={password}
 					onChange={(e) => setPassword(e.target.value)}

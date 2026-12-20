@@ -1,12 +1,3 @@
-import { Button } from '@/components/ui/button'
-import { Kbd } from '@/components/ui/kbd'
-import {
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from '@/components/ui/popover'
-import { Separator } from '@/components/ui/separator'
-import { cn } from '@/lib/utils'
 import {
 	Bookmark,
 	Bot,
@@ -18,6 +9,15 @@ import {
 	Shield,
 } from 'lucide-react'
 import { useCallback, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Kbd } from '@/components/ui/kbd'
+import {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from '@/components/ui/popover'
+import { Separator } from '@/components/ui/separator'
+import { cn } from '@/lib/utils'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -183,6 +183,7 @@ export function MenuPopover({
 				style={{ width: 220, borderRadius: 0 }}
 			>
 				{groups.map((group, gi) => (
+					// biome-ignore lint/suspicious/noArrayIndexKey: menu groups are a static list with no ids
 					<div key={gi}>
 						{gi > 0 && <Separator className="mx-1 my-1.5" />}
 						<div className="flex flex-col gap-0.5">

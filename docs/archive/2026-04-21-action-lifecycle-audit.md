@@ -3,11 +3,13 @@
 Audited: 2026-04-21
 
 Providers compared:
+
 1. **Knex** — `wallet-toolbox/src/storage/StorageKnex.ts` (canon)
 2. **Idb** — `wallet-toolbox/src/storage/StorageIdb.ts`
 3. **BunSqlite** — `1sat-sdk/packages/wallet-node/src/storage-bun-sqlite.ts`
 
 Shared canon code paths (all providers route through these):
+
 - `StorageProvider` (`abortAction`, `updateTransactionStatus`, `getValidBeefForTxid`, `getValidBeefForKnownTxid`, `relinquishOutput`, `validateOutputScript`)
 - `methods/createAction.ts`, `methods/processAction.ts`, `methods/internalizeAction.ts`
 - `methods/getBeefForTransaction.ts`
@@ -22,6 +24,7 @@ Shared canon code paths (all providers route through these):
 In `internalizeAction.ts`, both new‑output writers (`storeNewWalletPaymentForOutput` L463 and `storeNewBasketInsertionForOutput` L528) build a `TableOutput` with `lockingScript: ...toBinary()` but **omit** `scriptOffset` and `scriptLength`. `mergeWalletPaymentForOutput` (L494) and `mergeBasketInsertionForOutput` (L511) likewise update existing rows without setting offsets.
 
 This is the root cause of the IDB read path Dan tripped on:
+
 - IDB's `listOutputsIdb.ts:103-110` calls `findOutputs(noScript: true)` which **unconditionally clears** `lockingScript` (`StorageIdb.ts:1718` and `:1695`).
 - It then calls `validateOutputScript(o)` to refill from `getRawTxOfKnownValidTransaction(txid, scriptOffset, scriptLength)`.
 - `validateOutputScript` (`StorageProvider.ts:823`) bails immediately if `!o.scriptLength || !o.scriptOffset || !o.txid`.
@@ -63,7 +66,7 @@ This is a canon gap (lives in the shared base class), so all three providers exh
 
 ### CRIT-4 — `allocateChangeInput` divergent script‑hydration guarantee
 
-Knex `allocateChangeInput` (`StorageKnex.ts:1283-1285`) explicitly calls `validateOutputScript(output, trx)` after selecting the row. This is the *intentional* protection for the case where a P2PKH change output had its `lockingScript` stripped because `scriptLength > maxOutputScript`. Comment: "Keep behavior identical to the pre‑optimization path."
+Knex `allocateChangeInput` (`StorageKnex.ts:1283-1285`) explicitly calls `validateOutputScript(output, trx)` after selecting the row. This is the _intentional_ protection for the case where a P2PKH change output had its `lockingScript` stripped because `scriptLength > maxOutputScript`. Comment: "Keep behavior identical to the pre‑optimization path."
 
 IDB `allocateChangeInput` (`StorageIdb.ts:352-404`) — no `validateOutputScript` call.
 BunSqlite `allocateChangeInput` (`storage-bun-sqlite.ts:2564-2633`) — no `validateOutputScript` call either.
@@ -77,11 +80,13 @@ Today P2PKH change scripts are 25 bytes and IDB's `maxOutputScript` is 1024, so 
 ### 1. `createAction` (canon `methods/createAction.ts`)
 
 **Behavior (all providers via canon):**
+
 - `createNewTxRecord` (L497) inserts a transaction row with `status='unsigned'`, `inputBEEF=storageBeef.toBinary()`, `rawTx=undefined`, `txid=undefined`.
 - `createNewOutputs` (L415-477) inserts each new output with `lockingScript` populated from caller’s hex script, `txid=undefined`, `scriptOffset=undefined`, `scriptLength=undefined`. Change outputs (L953-984) likewise have `lockingScript=undefined` (script not known until signing).
 - `createNewInputs` (L223-348) marks each spent prior output `spendable=false, spentBy=newTxId` via `updateOutput`.
 
 **Per‑provider differences:**
+
 - Knex inserts via `validateEntityForInsert` then raw `.insert()`. No schema filter.
 - IDB inserts via the same `validateEntityForInsert` + `objectStore.add`. IndexedDB silently accepts unknown fields.
 - BunSqlite inserts via `insertRow` which **filters to schema** (`filterToSchema` L255). Any column not in the actual SQLite table is silently dropped — the safety fix Dan landed earlier. This is the desirable behavior; both Knex and IDB would fail loudly if they had an extra unknown field, BunSqlite drops it.
@@ -93,10 +98,12 @@ Today P2PKH change scripts are 25 bytes and IDB's `maxOutputScript` is 1024, so 
 Wallet‑level `signAction` produces `rawTx` and calls `processAction` on storage.
 
 **Behavior (canon):**
+
 - `validateCommitNewTxToStorageArgs` (L240) parses script offsets via `parseTxScriptOffsets` (L260), verifies the transaction matches the stored output scripts (L348-360), and builds `outputUpdates`. **Each output update sets `txid`, `spendable=true`, `scriptLength`, `scriptOffset`** (L360-365). If `offset.length > maxOutputScript` it ALSO sets `lockingScript: undefined` to drop the long script (L366-368). The transaction record is updated to drop `inputBEEF` and `rawTx`, set `txid`, and bump status (L336-341).
 - `commitNewTxToStorage` (L380) inserts/merges a `proven_tx_req` (carries the rawTx + inputBEEF), applies the per‑output updates, and updates the transaction.
 
 **Per‑provider:**
+
 - All three execute the same canon code through `storage.updateOutput`. Knex updates via raw SQL UPDATE. IDB uses `updateIdb` (read‑modify‑put). BunSqlite uses `updateRows` with `filterToSchema`.
 - BunSqlite + IDB both honor the `lockingScript: undefined` drop because `updated_v = { ...existing, ...u }` will overwrite to undefined (IDB) and the SQL UPDATE will set the column to NULL (BunSqlite). Confirmed.
 
@@ -129,13 +136,13 @@ Canonical, single implementation. Restores inputs by clearing `spentBy` and re�
 
 ### 7. `allocateChangeInput`
 
-| Aspect | Knex L1229-1293 | IDB L352-404 | BunSqlite L2564-2633 |
-|---|---|---|---|
-| Filters by `userId, basketId, spendable=true` | yes (SQL where) | yes (cursor predicate) | yes (SQL where) |
-| Filters by tx `status in (completed, unproven [, sending])` | yes (join) | yes (count subquery in cursor) | yes (correlated subquery) |
-| Pick exact‑match → smallest‑over → largest‑under | yes | yes (in‑memory sort) | yes (3 SQL queries with min/max) |
-| Atomic update of selected output to `spendable=false, spentBy=txId` | yes (in trx) | yes (single dbTrx) | yes (in transaction) |
-| Calls `validateOutputScript` after selection | **yes** (L1285) | **no** | **no** |
+| Aspect                                                              | Knex L1229-1293 | IDB L352-404                   | BunSqlite L2564-2633             |
+| ------------------------------------------------------------------- | --------------- | ------------------------------ | -------------------------------- |
+| Filters by `userId, basketId, spendable=true`                       | yes (SQL where) | yes (cursor predicate)         | yes (SQL where)                  |
+| Filters by tx `status in (completed, unproven [, sending])`         | yes (join)      | yes (count subquery in cursor) | yes (correlated subquery)        |
+| Pick exact‑match → smallest‑over → largest‑under                    | yes             | yes (in‑memory sort)           | yes (3 SQL queries with min/max) |
+| Atomic update of selected output to `spendable=false, spentBy=txId` | yes (in trx)    | yes (single dbTrx)             | yes (in transaction)             |
+| Calls `validateOutputScript` after selection                        | **yes** (L1285) | **no**                         | **no**                           |
 
 **Severity (CRIT‑4):** divergence in `validateOutputScript`. Fix: add identical post‑selection call in IDB and BunSqlite.
 
@@ -143,14 +150,14 @@ Secondary observation: IDB iterates **all** outputs in the basket through a curs
 
 ### 8. `purgeData` vs `purgeDataIdb`
 
-| Phase | Knex (`purgeData.ts`) | BunSqlite | IDB (`purgeDataIdb.ts`) |
-|---|---|---|---|
-| `purgeCompleted` — null `inputBEEF`/`rawTx` on old completed proven txs | yes | inherits canon | **no‑op** |
-| `purgeCompleted` — delete completed `proven_tx_reqs` | yes | inherits canon | **no‑op** |
-| `purgeFailed` — delete failed txs + cascade (`output_tags_map`, outputs, `tx_labels_map`, commissions, transactions) | yes | inherits canon | **no‑op** |
-| `purgeFailed` — delete invalid + doubleSpend reqs | yes | inherits canon | **no‑op** |
-| `purgeSpent` — clear `spentBy`, cascade-delete spent txs while preserving proof chain via `getBeefForTransaction` | yes | inherits canon | **no‑op** |
-| Orphan `proven_txs` deletion | yes | inherits canon | **no‑op** |
+| Phase                                                                                                                | Knex (`purgeData.ts`) | BunSqlite      | IDB (`purgeDataIdb.ts`) |
+| -------------------------------------------------------------------------------------------------------------------- | --------------------- | -------------- | ----------------------- |
+| `purgeCompleted` — null `inputBEEF`/`rawTx` on old completed proven txs                                              | yes                   | inherits canon | **no‑op**               |
+| `purgeCompleted` — delete completed `proven_tx_reqs`                                                                 | yes                   | inherits canon | **no‑op**               |
+| `purgeFailed` — delete failed txs + cascade (`output_tags_map`, outputs, `tx_labels_map`, commissions, transactions) | yes                   | inherits canon | **no‑op**               |
+| `purgeFailed` — delete invalid + doubleSpend reqs                                                                    | yes                   | inherits canon | **no‑op**               |
+| `purgeSpent` — clear `spentBy`, cascade-delete spent txs while preserving proof chain via `getBeefForTransaction`    | yes                   | inherits canon | **no‑op**               |
+| Orphan `proven_txs` deletion                                                                                         | yes                   | inherits canon | **no‑op**               |
 
 See CRIT‑2 for fix.
 
@@ -160,29 +167,30 @@ All three are canon (`StorageProvider`/`getBeefForTransaction.ts`). Recursion de
 
 **Per‑provider divergence is in `getProvenOrRawTx`:**
 
-| Provider | Status set accepted from `proven_tx_reqs` |
-|---|---|
-| Knex `getProvenOrRawTx` (StorageKnex.ts:95) | `unsent, unmined, unconfirmed, sending, nosend, completed` |
-| Knex `getRawTxOfKnownValidTransaction` (StorageKnex.ts:131) | `unsent, nosend, sending, unmined, completed, unfail` |
-| IDB `getProvenOrRawTx` (StorageIdb.ts:416) | `unsent, unmined, unconfirmed, sending, nosend, completed` |
-| BunSqlite `getProvenOrRawTx` (storage-bun-sqlite.ts:1348) | `unsent, unmined, unconfirmed, sending, nosend, completed` |
-| BunSqlite `getRawTxOfKnownValidTransaction` (storage-bun-sqlite.ts:1388) | `unsent, nosend, sending, unmined, completed, unfail` |
+| Provider                                                                 | Status set accepted from `proven_tx_reqs`                  |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| Knex `getProvenOrRawTx` (StorageKnex.ts:95)                              | `unsent, unmined, unconfirmed, sending, nosend, completed` |
+| Knex `getRawTxOfKnownValidTransaction` (StorageKnex.ts:131)              | `unsent, nosend, sending, unmined, completed, unfail`      |
+| IDB `getProvenOrRawTx` (StorageIdb.ts:416)                               | `unsent, unmined, unconfirmed, sending, nosend, completed` |
+| BunSqlite `getProvenOrRawTx` (storage-bun-sqlite.ts:1348)                | `unsent, unmined, unconfirmed, sending, nosend, completed` |
+| BunSqlite `getRawTxOfKnownValidTransaction` (storage-bun-sqlite.ts:1388) | `unsent, nosend, sending, unmined, completed, unfail`      |
 
 IDB does **not** override `getRawTxOfKnownValidTransaction` to use the same `unfail` set as Knex/BunSqlite — it only falls through `getProvenOrRawTx`. So an output whose source tx is in `unfail` status will be unrecoverable for script‑slice fallback in IDB. Severity: LOW (rare status), but notable parity gap. Fix: add `unfail` to the IDB status list in `getProvenOrRawTx`, OR override `getRawTxOfKnownValidTransaction` to mirror Knex’s SQL.
 
 ### 10. `getRawTxOfKnownValidTransaction(offset, length)`
 
-| Provider | Server‑side slice? |
-|---|---|
-| Knex (L111-145) | **yes** — `substr(rawTx, offset+1, length)` SQL subquery against `proven_txs` then `proven_tx_reqs`. |
-| BunSqlite (L1369-1399) | **yes** — same SQL pattern. |
-| IDB (L425-442) | **no** — fetches the entire rawTx via `getProvenOrRawTx` then `Array.slice(offset, offset+length)` in JS. |
+| Provider               | Server‑side slice?                                                                                        |
+| ---------------------- | --------------------------------------------------------------------------------------------------------- |
+| Knex (L111-145)        | **yes** — `substr(rawTx, offset+1, length)` SQL subquery against `proven_txs` then `proven_tx_reqs`.      |
+| BunSqlite (L1369-1399) | **yes** — same SQL pattern.                                                                               |
+| IDB (L425-442)         | **no** — fetches the entire rawTx via `getProvenOrRawTx` then `Array.slice(offset, offset+length)` in JS. |
 
 For very large rawTx (multi‑MB ordinal contracts) IDB pulls the full body into memory per script lookup. Severity: LOW perf concern.
 
 ### 11. `validateOutputScript` (canon `StorageProvider.ts:821-832`)
 
 Three short‑circuit conditions, evaluated in order:
+
 1. `!o.scriptLength || !o.scriptOffset || !o.txid` → return (no change). **Bug surface for CRIT‑1.**
 2. `o.lockingScript && o.lockingScript.length === o.scriptLength` → return.
 3. Otherwise call `getRawTxOfKnownValidTransaction(o.txid, o.scriptOffset, o.scriptLength)` and assign.
@@ -210,14 +218,17 @@ Verify in `storage-bun-sqlite.ts updateRows` (L1017+). The `validateOutputScript
 **Insert paths (currently written with offsets):** none. No `insertOutput` call sets `scriptOffset` or `scriptLength`.
 
 **Update paths that set them:**
+
 - `processAction.ts:360-365` — sets both fields, plus `txid` and `spendable=true`. Triggered by signing + processing. **This is the only place.**
 
 **Insert paths that should set them but don't:**
+
 - `internalizeAction.ts:463 storeNewWalletPaymentForOutput` — has `tx` and `vout`, can compute via `parseTxScriptOffsets(tx.toBinary())`.
 - `internalizeAction.ts:528 storeNewBasketInsertionForOutput` — same.
 - `internalizeAction.ts:494/511 mergeWalletPaymentForOutput / mergeBasketInsertionForOutput` — same.
 
 **Other inserters that legitimately don't set them:**
+
 - `createAction.ts:402-408` user outputs and `:415-417` change outputs — no rawTx exists yet, set later by `processAction`. Correct.
 
 The only path that needs a code change is `internalizeAction`. Once that's fixed, every output row in the database will carry `scriptOffset`/`scriptLength` after its parent transaction is signed/processed (via `processAction`) or internalized (via the proposed fix), and `validateOutputScript`'s slice‑from‑rawTx fallback becomes universally usable.
@@ -226,11 +237,11 @@ The only path that needs a code change is `internalizeAction`. Once that's fixed
 
 ## Where `inputBEEF` / `rawTx` live on the transaction row
 
-| Lifecycle event | `transactions.inputBEEF` | `transactions.rawTx` |
-|---|---|---|
-| `createAction` (`createNewTxRecord` L515) | set to `storageBeef.toBinary()` | undefined |
-| `signAction → processAction` (L339) | cleared (set to `undefined`) | cleared |
-| `internalizeAction.findOrInsertTargetTransaction` (L319-321) | undefined | undefined |
+| Lifecycle event                                              | `transactions.inputBEEF`        | `transactions.rawTx` |
+| ------------------------------------------------------------ | ------------------------------- | -------------------- |
+| `createAction` (`createNewTxRecord` L515)                    | set to `storageBeef.toBinary()` | undefined            |
+| `signAction → processAction` (L339)                          | cleared (set to `undefined`)    | cleared              |
+| `internalizeAction.findOrInsertTargetTransaction` (L319-321) | undefined                       | undefined            |
 
 The actual rawTx + inputBEEF for in‑flight signed/internalized txs live on the corresponding `proven_tx_req` row (set by `EntityProvenTxReq.fromTxid(txid, rawTx, inputBEEF)` in `processAction.ts:292` and `internalizeAction.ts:409`). All three providers honor this consistently.
 
@@ -240,17 +251,17 @@ The reason the tx row clears `rawTx`/`inputBEEF` at processAction time is to avo
 
 ## Summary recommendations
 
-| Severity | Fix | Touch |
-|---|---|---|
-| CRIT‑1 | Populate `scriptOffset`/`scriptLength` in all four `internalizeAction` output writers | `wallet-toolbox/src/storage/methods/internalizeAction.ts` |
-| CRIT‑1b | Stop unconditionally clearing `lockingScript` in `IDB.findOutputs(noScript:true)`; or stop using `noScript:true` in `listOutputsIdb` | `StorageIdb.ts:1718`, or `methods/listOutputsIdb.ts:110` |
-| CRIT‑2 | Implement `purgeDataIdb` mirroring all four phases of canon | `wallet-toolbox/src/storage/methods/purgeDataIdb.ts` |
-| CRIT‑3 | In `updateTransactionStatus('failed')` mark child outputs `spendable=false` (and clear `basketId`) | `wallet-toolbox/src/storage/StorageProvider.ts:482-495` |
-| CRIT‑4 | Add `await this.validateOutputScript(output, trx)` after selection in IDB + BunSqlite `allocateChangeInput` | `StorageIdb.ts:399`, `storage-bun-sqlite.ts:2628` |
-| LOW | Add `unfail` to IDB `getProvenOrRawTx` status set, or override `getRawTxOfKnownValidTransaction` | `StorageIdb.ts:416` |
-| LOW | Server‑side slice in IDB `getRawTxOfKnownValidTransaction` (perf only) | `StorageIdb.ts:425-442` |
-| LOW | Debug‑log when `validateOutputScript` early‑bails on an output that has neither `lockingScript` nor `scriptOffset` | `StorageProvider.ts:823` |
-| VERIFY | Confirm BunSqlite has no `purgeData` override (so it inherits canon path) | `storage-bun-sqlite.ts` |
-| VERIFY | Confirm BunSqlite `updateRows` writes `undefined` columns as `NULL` (so `relinquishOutput` actually nulls `basketId`) | `storage-bun-sqlite.ts:1017+` |
+| Severity | Fix                                                                                                                                  | Touch                                                     |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| CRIT‑1   | Populate `scriptOffset`/`scriptLength` in all four `internalizeAction` output writers                                                | `wallet-toolbox/src/storage/methods/internalizeAction.ts` |
+| CRIT‑1b  | Stop unconditionally clearing `lockingScript` in `IDB.findOutputs(noScript:true)`; or stop using `noScript:true` in `listOutputsIdb` | `StorageIdb.ts:1718`, or `methods/listOutputsIdb.ts:110`  |
+| CRIT‑2   | Implement `purgeDataIdb` mirroring all four phases of canon                                                                          | `wallet-toolbox/src/storage/methods/purgeDataIdb.ts`      |
+| CRIT‑3   | In `updateTransactionStatus('failed')` mark child outputs `spendable=false` (and clear `basketId`)                                   | `wallet-toolbox/src/storage/StorageProvider.ts:482-495`   |
+| CRIT‑4   | Add `await this.validateOutputScript(output, trx)` after selection in IDB + BunSqlite `allocateChangeInput`                          | `StorageIdb.ts:399`, `storage-bun-sqlite.ts:2628`         |
+| LOW      | Add `unfail` to IDB `getProvenOrRawTx` status set, or override `getRawTxOfKnownValidTransaction`                                     | `StorageIdb.ts:416`                                       |
+| LOW      | Server‑side slice in IDB `getRawTxOfKnownValidTransaction` (perf only)                                                               | `StorageIdb.ts:425-442`                                   |
+| LOW      | Debug‑log when `validateOutputScript` early‑bails on an output that has neither `lockingScript` nor `scriptOffset`                   | `StorageProvider.ts:823`                                  |
+| VERIFY   | Confirm BunSqlite has no `purgeData` override (so it inherits canon path)                                                            | `storage-bun-sqlite.ts`                                   |
+| VERIFY   | Confirm BunSqlite `updateRows` writes `undefined` columns as `NULL` (so `relinquishOutput` actually nulls `basketId`)                | `storage-bun-sqlite.ts:1017+`                             |
 
 The two unrelated bugs Dan already shipped fixes for (BunSqlite schema whitelist; IDB filter parity) are not in scope here and not re‑audited.

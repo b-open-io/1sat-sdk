@@ -4,7 +4,7 @@ import {
 	type ParseResult,
 	type Txo,
 } from '@1sat/types'
-import { BSM, BigNumber, Hash, OP, Script, Signature, Utils } from '@bsv/sdk'
+import { BigNumber, BSM, Hash, OP, Script, Signature, Utils } from '@bsv/sdk'
 
 export interface Sigma {
 	algorithm: string
@@ -58,7 +58,7 @@ export class SigmaIndexer extends Indexer {
 					: '',
 				signature: script.chunks[++i]?.data || [],
 				vin: script.chunks[++i]?.data
-					? Number.parseInt(Utils.toUTF8(script.chunks[i].data || []))
+					? Number.parseInt(Utils.toUTF8(script.chunks[i].data || []), 10)
 					: -1,
 				valid: false, // Will be validated in summarize()
 			}

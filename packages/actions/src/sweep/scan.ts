@@ -6,8 +6,13 @@
  */
 
 import type { OneSatServices } from '@1sat/client'
-import { ORDLOCK_V2_TAG, TWETCH_TAG, type IndexedOutput } from '@1sat/types'
-import { isValidOutpoint, parseOutpoint } from '@1sat/types'
+import {
+	type IndexedOutput,
+	isValidOutpoint,
+	ORDLOCK_V2_TAG,
+	parseOutpoint,
+	TWETCH_TAG,
+} from '@1sat/types'
 import type {
 	Bsv20Balance,
 	ScanProgress,
@@ -85,7 +90,9 @@ export function isListedOutput(out: IndexedOutput): boolean {
 	)
 		return true
 	const data = out.data
-	return Boolean(data && typeof data === 'object' && data[ORDLOCK_V2_TAG] != null)
+	return Boolean(
+		data && typeof data === 'object' && data[ORDLOCK_V2_TAG] != null,
+	)
 }
 
 /**

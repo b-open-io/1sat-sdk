@@ -1,14 +1,14 @@
 import { describe, expect, test } from 'bun:test'
 import {
+	buildActionDispatchLabel,
+	buildInputAssetLabel,
 	IDENTITY_FIELD,
 	OPNS_BASKET,
 	OPNS_REGISTER_COUNTERPARTY,
 	OPNS_REGISTER_SIG_PLACEHOLDER_LEN,
+	opnsRegisterKeyId,
 	P1SAT_PROTOCOL,
 	PROFILE_FIELD,
-	buildActionDispatchLabel,
-	buildInputAssetLabel,
-	opnsRegisterKeyId,
 } from '@1sat/types'
 import { encodeProfile } from '@1sat/utils'
 import type {

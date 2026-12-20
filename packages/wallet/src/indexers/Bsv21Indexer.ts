@@ -5,15 +5,13 @@ import {
 	BSV21_BASKET,
 	BSV21_DEPLOY_TAG,
 	BSV21_FEE_XPUB,
-} from '@1sat/types'
-import {
-	type IndexSummary,
 	Indexer,
+	type IndexSummary,
 	type ParseContext,
 	type ParseResult,
 	type Txo,
 } from '@1sat/types'
-import { HD, Hash, Utils } from '@bsv/sdk'
+import { Hash, HD, Utils } from '@bsv/sdk'
 
 const hdKey = HD.fromString(BSV21_FEE_XPUB)
 
@@ -281,7 +279,7 @@ function resolveIcon(
 	icon: string | undefined,
 	tokenId: string,
 ): string | undefined {
-	if (!icon || !icon.startsWith('_')) return icon
+	if (!icon?.startsWith('_')) return icon
 
 	// Token ID format is "txid_vout", extract the txid
 	const txid = tokenId.substring(0, 64)

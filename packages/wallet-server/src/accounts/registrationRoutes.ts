@@ -18,8 +18,8 @@ import type { HandleCertStore } from './certs.js'
 import { toDirectAcquireArgs } from './certs.js'
 import {
 	DISABLED_REVOCATION_OUTPOINT,
-	HandleCertConflictError,
 	ensureUserDomainCert,
+	HandleCertConflictError,
 	issueHandleCert,
 } from './issueCert.js'
 import {
@@ -28,10 +28,10 @@ import {
 	type AccountStore,
 	AlreadyRegisteredError,
 	NotRegisteredError,
-	UsernameTakenError,
 	normalizeAvatarOrigin,
 	normalizeDisplayName,
 	normalizeUsername,
+	UsernameTakenError,
 } from './store.js'
 import type { RegistrationStatus } from './types.js'
 

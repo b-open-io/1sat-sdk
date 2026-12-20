@@ -12,13 +12,13 @@ Feature plan: [`2026-07-21-hosted-paymail.md`](2026-07-21-hosted-paymail.md).
 
 ## Current state (ovh-n0001, verified 2026-07-22, read-only)
 
-| Piece | Process | Listens | nginx |
-|-------|---------|---------|-------|
-| Wallet storage | 4× `bunx @1sat/cli@0.0.67 serve wallet` (fork, `ONESAT_PORT`) | `127.0.0.1:8101-8104` | `wallet.1sat.app` → `wallet_backend` upstream, sticky hash on `x-bsv-auth-identity-key` |
-| Messagebox | 1× `serve messagebox` | `0.0.0.0:8771` | `messagebox.1sat.app` → `8771` |
-| Monitor | 1× `serve monitor` (`wallet-monitor`) | none | — |
-| Paymail | Go `1sat-stack` (systemd) | `0.0.0.0:8084` `/1sat` | `api.1sat.app` (full), `paymail.1sat.app` (Host→api), `1sat.app` (discovery only, Host→api) |
-| Postgres | pgbouncer/pg | `localhost:5000` | DBs `account_wallet`, `messagebox` |
+| Piece          | Process                                                       | Listens                | nginx                                                                                       |
+| -------------- | ------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------- |
+| Wallet storage | 4× `bunx @1sat/cli@0.0.67 serve wallet` (fork, `ONESAT_PORT`) | `127.0.0.1:8101-8104`  | `wallet.1sat.app` → `wallet_backend` upstream, sticky hash on `x-bsv-auth-identity-key`     |
+| Messagebox     | 1× `serve messagebox`                                         | `0.0.0.0:8771`         | `messagebox.1sat.app` → `8771`                                                              |
+| Monitor        | 1× `serve monitor` (`wallet-monitor`)                         | none                   | —                                                                                           |
+| Paymail        | Go `1sat-stack` (systemd)                                     | `0.0.0.0:8084` `/1sat` | `api.1sat.app` (full), `paymail.1sat.app` (Host→api), `1sat.app` (discovery only, Host→api) |
+| Postgres       | pgbouncer/pg                                                  | `localhost:5000`       | DBs `account_wallet`, `messagebox`                                                          |
 
 Paymail path layout (Go): discovery at root `/.well-known/bsvalias`; capabilities under `/1sat/bsvalias/*`; advertised host is whatever `Host` nginx forwards (hardcoded `api.1sat.app` in all three blocks today).
 
@@ -28,14 +28,14 @@ Paymail path layout (Go): discovery at root `/.well-known/bsvalias`; capabilitie
 
 Four **identical** unified processes (redundancy + load-balancing preserved for every surface) + one dedicated monitor. All read one shared `~/.1sat/cli/config.json`.
 
-| Piece | Process | Listens | nginx |
-|-------|---------|---------|-------|
+| Piece           | Process                                                                  | Listens               | nginx                                                                        |
+| --------------- | ------------------------------------------------------------------------ | --------------------- | ---------------------------------------------------------------------------- |
 | Unified host ×4 | `1sat serve` (storage + hosting + paymail + messagebox, **monitor off**) | `127.0.0.1:8101-8104` | `wallet.1sat.app`, `messagebox.1sat.app`, paymail domains → `wallet_backend` |
-| Monitor ×1 | `1sat serve monitor` | none | — |
+| Monitor ×1      | `1sat serve monitor`                                                     | none                  | —                                                                            |
 
 The unified server mounts every surface flat at `/` on one port — wallet RPC (`POST /`), paymail (`/.well-known/bsvalias`, `/bsvalias/*`), hosting (`/hosting/*`), messagebox (`/sendMessage`, …, `/socket.io/`). Paths don't collide, so multiple `server_name`s can share one upstream; each domain exercises its own paths.
 
-**Why not fold hosting into `serve wallet` / run a singleton host:** that would drop paymail/messagebox to a single non-redundant instance. The ×4 exists for redundancy + LB across *all* services, so all four run the full `1sat serve`.
+**Why not fold hosting into `serve wallet` / run a singleton host:** that would drop paymail/messagebox to a single non-redundant instance. The ×4 exists for redundancy + LB across _all_ services, so all four run the full `1sat serve`.
 
 ---
 
@@ -170,7 +170,7 @@ Same catch-all shape as `messagebox.1sat.app`, with `server_name 1sat.app` and t
 
 The wallet **client** is safe if messagebox is briefly down: unlock/balance/outputs/normal sends don't touch it, and the paymail inbox poll (`syncMessages`) is fire-and-forget, caught, self-healing.
 
-The caveat is the paymail **receive** path: the host broadcasts the tx *then* delivers to messagebox, so **paymail-up + messagebox-down = HTTP 500 after broadcast → sender sees "failed," balance not decremented, retry double-sends.** In the unified process paymail + messagebox are the same process (die together → paymail fails *before* broadcast, clean). The window only exists during transition from the split (Go paymail 8084 + separate messagebox 8771).
+The caveat is the paymail **receive** path: the host broadcasts the tx _then_ delivers to messagebox, so **paymail-up + messagebox-down = HTTP 500 after broadcast → sender sees "failed," balance not decremented, retry double-sends.** In the unified process paymail + messagebox are the same process (die together → paymail fails _before_ broadcast, clean). The window only exists during transition from the split (Go paymail 8084 + separate messagebox 8771).
 
 → **Move paymail and messagebox together; never leave paymail serving receives while its messagebox target is down.**
 
@@ -191,7 +191,7 @@ The caveat is the paymail **receive** path: the host broadcasts the tx *then* de
 
 - [`packages/cli/src/config.ts`](../../packages/cli/src/config.ts) — `ServerMonitorConfig` + `server.monitor` (done this session).
 - [`packages/cli/src/commands/serve.ts`](../../packages/cli/src/commands/serve.ts) — `runMonitor` gate (done this session).
-- [`packages/wallet-server/src/createHostServer.ts`](../../packages/wallet-server/src/createHostServer.ts) — mount the BRC-104 `/.well-known/auth` handshake (done this session). **Required pre-publish**: the unified host mounts auth per-route (not globally like `serve wallet`), so without this it 404s the handshake and serves *no* remote wallet client. Caught by the local yours-wallet test.
+- [`packages/wallet-server/src/createHostServer.ts`](../../packages/wallet-server/src/createHostServer.ts) — mount the BRC-104 `/.well-known/auth` handshake (done this session). **Required pre-publish**: the unified host mounts auth per-route (not globally like `serve wallet`), so without this it 404s the handshake and serves _no_ remote wallet client. Caught by the local yours-wallet test.
 - `ovh-n0001:~/Code/pm2/wallet.config.js` — change `wallet-server` args `serve wallet` → `serve`; keep `wallet-monitor` as `serve monitor`; bump the pinned `@1sat/cli` version (deploy artifact).
 - `ovh-n0001:/etc/nginx/sites-enabled/{messagebox,api,paymail,1sat}.1sat.app` — repoint + WS/body headers (deploy artifacts).
 

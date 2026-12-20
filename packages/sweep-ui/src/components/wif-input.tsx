@@ -8,7 +8,7 @@ import {
 	isYoursWalletBackup,
 } from 'bitcoin-backup'
 import { KeyRound, Loader2, Search, Upload, X } from 'lucide-react'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useId, useRef, useState } from 'react'
 import { deriveAddress } from '../lib/scanner'
 import type { LegacyKeys } from '../types'
 import { Button } from './ui/button'
@@ -94,6 +94,8 @@ export function WifInput({ onScan, scanning, disabled }: Props) {
 	const [error, setError] = useState('')
 	const [backupType, setBackupType] = useState('')
 	const fileInputRef = useRef<HTMLInputElement>(null)
+	const payWifId = useId()
+	const ordWifId = useId()
 	const [payWif, setPayWif] = useState('')
 	const [ordWif, setOrdWif] = useState('')
 	const [sameKey, setSameKey] = useState(true)
@@ -390,10 +392,11 @@ export function WifInput({ onScan, scanning, disabled }: Props) {
 			</CardHeader>
 			<CardContent className="space-y-4">
 				<div className="space-y-2">
-					<label className="text-sm font-medium">
+					<label htmlFor={payWifId} className="text-sm font-medium">
 						{sameKey ? 'Private Key (WIF)' : 'Pay Key (WIF)'}
 					</label>
 					<Input
+						id={payWifId}
 						type="password"
 						placeholder="Enter WIF private key..."
 						value={payWif}
@@ -412,8 +415,11 @@ export function WifInput({ onScan, scanning, disabled }: Props) {
 				</label>
 				{!sameKey && (
 					<div className="space-y-2">
-						<label className="text-sm font-medium">Ordinals Key (WIF)</label>
+						<label htmlFor={ordWifId} className="text-sm font-medium">
+							Ordinals Key (WIF)
+						</label>
 						<Input
+							id={ordWifId}
 							type="password"
 							placeholder="Enter ordinals WIF..."
 							value={ordWif}

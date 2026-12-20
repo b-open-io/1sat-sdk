@@ -1,5 +1,7 @@
 'use client'
 
+import { Coins, ExternalLink } from 'lucide-react'
+import { useCallback } from 'react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -7,8 +9,6 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
-import { Coins, ExternalLink } from 'lucide-react'
-import { useCallback } from 'react'
 import type { TokenHolding, TokenType } from './use-token-list'
 
 // ---------------------------------------------------------------------------
@@ -110,23 +110,26 @@ function TokenRow({ token, onSelect, onExternalLink, isLast }: TokenRowProps) {
 
 	const isInteractive = !!onSelect
 
+	// Row semantics apply only when the row is clickable.
+	const interactiveProps = isInteractive
+		? {
+				role: 'button' as const,
+				tabIndex: 0,
+				onClick: handleClick,
+				onKeyDown: handleKeyDown,
+				'aria-label': `Select ${token.symbol} token, balance ${formatTokenAmount(token.balance, token.decimals)}`,
+			}
+		: {}
+
 	return (
 		<>
 			<div
-				role={isInteractive ? 'button' : undefined}
-				tabIndex={isInteractive ? 0 : undefined}
 				className={cn(
 					'flex items-center gap-4 px-4 py-3',
 					isInteractive &&
 						'cursor-pointer transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-md',
 				)}
-				onClick={isInteractive ? handleClick : undefined}
-				onKeyDown={isInteractive ? handleKeyDown : undefined}
-				aria-label={
-					isInteractive
-						? `Select ${token.symbol} token, balance ${formatTokenAmount(token.balance, token.decimals)}`
-						: undefined
-				}
+				{...interactiveProps}
 			>
 				{/* Token icon */}
 				<Avatar className="size-10 flex-shrink-0">
@@ -227,6 +230,7 @@ export function TokenListUI({
 				<CardContent className="p-0">
 					{Array.from({ length: skeletonCount }, (_, i) => (
 						<SkeletonRow
+							// biome-ignore lint/suspicious/noArrayIndexKey: static loading placeholders that never reorder
 							key={`skeleton-${i}`}
 							isLast={i === skeletonCount - 1}
 						/>

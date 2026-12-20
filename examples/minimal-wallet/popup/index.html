@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <title>Minimal Wallet</title>
@@ -178,10 +178,10 @@
       <h2>Setup Wallet</h2>
       <p class="setup-text">Generate a new key or import an existing WIF. Your keys will be encrypted with your passphrase.</p>
       <input type="password" id="setup-passphrase" placeholder="Enter passphrase (min 8 chars)" />
-      <button class="primary" id="generate-btn">Generate New Wallet</button>
+      <button type="button" class="primary" id="generate-btn">Generate New Wallet</button>
       <div class="divider">or</div>
       <input type="text" id="wif-input" placeholder="Enter WIF to import..." />
-      <button class="secondary" id="import-btn">Import WIF</button>
+      <button type="button" class="secondary" id="import-btn">Import WIF</button>
     </div>
   </div>
 
@@ -191,7 +191,7 @@
       <h2><span class="lock-icon">🔒</span>Wallet Locked</h2>
       <p class="setup-text">Enter your passphrase to unlock the wallet.</p>
       <input type="password" id="unlock-passphrase" placeholder="Enter passphrase" />
-      <button class="primary" id="unlock-btn">Unlock</button>
+      <button type="button" class="primary" id="unlock-btn">Unlock</button>
     </div>
   </div>
 
@@ -216,12 +216,12 @@
 
     <div class="section">
       <h2>Backup</h2>
-      <button class="secondary" id="export-btn">Export Encrypted Backup</button>
+      <button type="button" class="secondary" id="export-btn">Export Encrypted Backup</button>
       <div class="backup-display" id="backup-display"></div>
     </div>
 
     <div class="section">
-      <button class="danger" id="lock-btn">Lock Wallet</button>
+      <button type="button" class="danger" id="lock-btn">Lock Wallet</button>
     </div>
   </div>
 

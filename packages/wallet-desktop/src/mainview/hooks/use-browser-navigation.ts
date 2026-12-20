@@ -16,9 +16,7 @@ export interface NavState {
 }
 
 export type NavAction =
-	| { type: 'navigate'; input: string }
-	| { type: 'back' }
-	| { type: 'forward' }
+	{ type: 'navigate'; input: string } | { type: 'back' } | { type: 'forward' }
 
 // ─── Initial state ────────────────────────────────────────────────────────────
 

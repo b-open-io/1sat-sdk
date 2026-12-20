@@ -2,8 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import type { Txo } from '@1sat/types'
 import { P1SAT_PROTOCOL } from '../src/constants'
 import {
-	type OutputDerivation,
 	buildInternalizeOutput,
+	type OutputDerivation,
 } from '../src/utils/internalizeBeef'
 
 describe('ordinal counterparty delivery', () => {
@@ -29,7 +29,7 @@ describe('ordinal counterparty delivery', () => {
 		}
 
 		const output = buildInternalizeOutput(txo, derivation, 'delivery')
-		if (!output || output.protocol !== 'basket insertion') {
+		if (output?.protocol !== 'basket insertion') {
 			throw new Error('Expected a basket insertion')
 		}
 		const instructions = JSON.parse(

@@ -5,8 +5,8 @@
  */
 
 import {
-	type HandleResolution,
 	domainOffersHandles,
+	type HandleResolution,
 	parseHandle,
 	resolveHandle,
 } from '@1sat/client'
@@ -20,8 +20,8 @@ import {
 } from '@1sat/types'
 import { encodeMimeEntity } from '@1sat/utils'
 import {
-	BSM,
 	BigNumber,
+	BSM,
 	type CreateActionArgs,
 	type CreateActionOutput,
 	MasterCertificate,
@@ -36,8 +36,8 @@ import {
 import type { FundingProvider } from '../funding/index.js'
 import { randomBase64, sendEnvelope } from '../metanet/deliver.js'
 import {
-	type P2pMetadata,
 	getP2pPaymentDestination,
+	type P2pMetadata,
 	sendBeefP2P,
 } from '../paymail.js'
 import type { Action, ActionOptions } from '../types.js'

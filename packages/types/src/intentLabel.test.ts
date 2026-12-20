@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import {
-	P1SAT_LABEL,
 	buildActionDispatchLabel,
 	buildExternalInputLabel,
 	buildInputAssetLabel,
 	ensureSchemeActionLabel,
 	hasAssetDispatchLabel,
 	hasSchemeDispatchLabel,
+	P1SAT_LABEL,
 	parseInputAssetLabels,
 	parseOneInputLabel,
 } from './constants.js'

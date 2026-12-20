@@ -1,3 +1,5 @@
+import { Gem, ImageOff, Link, Loader2, Upload } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
 	Dialog,
@@ -12,8 +14,6 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
-import { Gem, ImageOff, Link, Loader2, Upload } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
 import { STACK_URL } from '../../../../shared/constants'
 import type { OrdinalInfo } from '../../../../shared/types'
 import { rpc } from '../../../rpc'
@@ -63,6 +63,7 @@ function UrlTabContent({
 	const [imgError, setImgError] = useState(false)
 
 	// Reset error when URL changes
+	// biome-ignore lint/correctness/useExhaustiveDependencies: previewImageUrl is the trigger: clear the load error when the URL changes
 	useEffect(() => {
 		setImgError(false)
 	}, [previewImageUrl])
@@ -155,6 +156,7 @@ function OrdinalsTabContent({
 				<div className={cn('grid gap-2', gridCols)}>
 					{Array.from({ length: 8 }, (_, i) => (
 						<Skeleton
+							// biome-ignore lint/suspicious/noArrayIndexKey: static loading placeholders that never reorder
 							key={`skel-${i}`}
 							className={cn('w-full rounded-md', aspectClass)}
 						/>

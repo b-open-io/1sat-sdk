@@ -1,5 +1,5 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
 	"vcs": {
 		"enabled": true,
 		"clientKind": "git",
@@ -13,7 +13,8 @@
 			"!**/dist",
 			"!**/*.d.ts",
 			"!**/.claude",
-			"!**/skills"
+			"!**/skills",
+			"!packages/engine/src/*_pb.js"
 		]
 	},
 	"formatter": {
@@ -33,6 +34,11 @@
 			"style": {
 				"noNonNullAssertion": "off"
 			}
+		}
+	},
+	"css": {
+		"parser": {
+			"tailwindDirectives": true
 		}
 	},
 	"javascript": {

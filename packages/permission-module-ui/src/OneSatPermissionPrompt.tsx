@@ -3,12 +3,12 @@
 import {
 	type EnrichedAsset,
 	type EnrichedOutput,
+	isTransactionPrompt,
 	type PromptPanel,
 	type PromptRequest,
 	type TransactionPrompt,
 	type VerificationResult,
 	type VerificationServices,
-	isTransactionPrompt,
 	verifyIntent,
 } from '@1sat/permission-module'
 import { useEffect, useState } from 'react'
@@ -122,30 +122,33 @@ export function OneSatPermissionPrompt({
 				if (variant === 'value') classes.push('opp-featured-value')
 				if (panel.tone === 'danger') classes.push('opp-featured-danger')
 				return (
-					<div
-						className={classes.join(' ')}
-						key={`panel-${i}-${panel.title}`}
-					>
+					// biome-ignore lint/suspicious/noArrayIndexKey: panels are a fixed list per prompt and their titles can repeat; position disambiguates
+					<div className={classes.join(' ')} key={`panel-${i}-${panel.title}`}>
 						{panel.prior ? (
-						<div className="opp-preview-pair" aria-label="Previous and new inscription">
-							<PanelPreview
-								panel={{
-									...panel,
-									previewKind: panel.prior.previewKind,
-									imageUrl: panel.prior.imageUrl,
-									contentUrl: panel.prior.contentUrl,
-									previewText: panel.prior.previewText,
-									prior: undefined,
-								}}
-							/>
-							<span className="opp-preview-arrow" aria-hidden>
-								→
-							</span>
+							// biome-ignore lint/a11y/useSemanticElements: a labelled role=group is the intended ARIA pattern for the before/after pair; <fieldset> implies form controls and brings UA border and padding
+							<div
+								role="group"
+								className="opp-preview-pair"
+								aria-label="Previous and new inscription"
+							>
+								<PanelPreview
+									panel={{
+										...panel,
+										previewKind: panel.prior.previewKind,
+										imageUrl: panel.prior.imageUrl,
+										contentUrl: panel.prior.contentUrl,
+										previewText: panel.prior.previewText,
+										prior: undefined,
+									}}
+								/>
+								<span className="opp-preview-arrow" aria-hidden>
+									→
+								</span>
+								<PanelPreview panel={panel} />
+							</div>
+						) : (
 							<PanelPreview panel={panel} />
-						</div>
-					) : (
-						<PanelPreview panel={panel} />
-					)}
+						)}
 						<div className="opp-featured-meta">
 							<div className="opp-featured-title">{panel.title}</div>
 							{panel.subtitle && (
@@ -192,7 +195,9 @@ export function OneSatPermissionPrompt({
 						{trustLabel(view.trust.state)}
 					</span>
 					{view.trust.note && (
-						<div className={`opp-trust-note opp-trust-note-${view.trust.state}`}>
+						<div
+							className={`opp-trust-note opp-trust-note-${view.trust.state}`}
+						>
 							{view.trust.note}
 						</div>
 					)}
@@ -336,9 +341,7 @@ function viewFromRequest(req: PromptRequest): ViewModel {
 		const rows = baskets.flatMap((b) => {
 			if (b.scope === 'collection') {
 				// Id lives on the panel; only add access line if present
-				return b.description
-					? [{ key: 'Access', value: b.description }]
-					: []
+				return b.description ? [{ key: 'Access', value: b.description }] : []
 			}
 			return [
 				{

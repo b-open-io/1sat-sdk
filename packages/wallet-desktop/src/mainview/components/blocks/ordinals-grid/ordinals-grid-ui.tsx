@@ -1,10 +1,10 @@
+import { Grid2x2, ImageOff } from 'lucide-react'
+import { useCallback, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
-import { Grid2x2, ImageOff } from 'lucide-react'
-import { useCallback, useState } from 'react'
 import type { OrdinalOutput } from './use-ordinals-grid'
 
 // ---------------------------------------------------------------------------
@@ -180,6 +180,7 @@ function SkeletonGrid() {
 	return (
 		<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
 			{Array.from({ length: SKELETON_COUNT }, (_, i) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: static loading placeholders that never reorder
 				<Card key={i} className="overflow-hidden">
 					<Skeleton className="aspect-square w-full rounded-none" />
 					<div className="flex flex-col gap-2 p-3">

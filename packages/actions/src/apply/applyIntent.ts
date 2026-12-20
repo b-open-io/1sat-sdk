@@ -83,9 +83,7 @@ function hasUnsealedSigmaTape(args: CreateActionArgs): boolean {
 		try {
 			const script = Script.fromHex(out.lockingScript)
 			if (findUnsealedSigmaVin(script, maxVin) != null) return true
-		} catch {
-			continue
-		}
+		} catch {}
 	}
 	return false
 }

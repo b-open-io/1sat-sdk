@@ -1,7 +1,7 @@
+import { describe, expect, test } from 'bun:test'
 import { BSV21 } from '@1sat/templates'
 import { TOKEN_CONTENT_TYPE } from '@1sat/types'
 import { P2PKH, PrivateKey } from '@bsv/sdk'
-import { describe, expect, test } from 'bun:test'
 import {
 	isBsv21Transfer,
 	isTokenListing,
@@ -40,9 +40,7 @@ describe('listedTransfer', () => {
 				tags: [`bsv21:${id}`, 'amt:1111'],
 			}),
 		).toEqual({ id, amt: '1111' })
-		expect(
-			isTokenListing({ tags: [`type:${TOKEN_CONTENT_TYPE}`] }),
-		).toBe(true)
+		expect(isTokenListing({ tags: [`type:${TOKEN_CONTENT_TYPE}`] })).toBe(true)
 		expect(isTokenListing({ tags: ['ordlock'] })).toBe(false)
 	})
 })

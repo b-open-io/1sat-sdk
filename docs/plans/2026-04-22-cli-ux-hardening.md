@@ -20,6 +20,7 @@ architecture-level (eliminate the generic action runner).
 **Status:** Phase 1A in progress (flag-coverage pass).
 
 **Phased rollout:**
+
 - **Phase 1A — flag coverage on existing commands.** Done 2026-04-23.
   - `wallet address` — `--prefix`, `--start-index`, `--count`
   - `wallet send` — `--script <hex>`, `--data-asm "<asm>"` (mutually exclusive with `--to`; `--data-asm` rejects `--sats`)
@@ -36,6 +37,7 @@ architecture-level (eliminate the generic action runner).
 - **Phase 1D — deferred.** Signing helpers (`getAuthToken`, `getFriendPublicKey`, `encryptForCounterparty`, `decryptFromCounterparty`), `rotateIdentity`, `attest`. Low demand for CLI surface; keep as generic-action-only.
 
 **Scope-drops from the original audit:**
+
 - `ordinals transfer --map`/`--tags` — the underlying `transferOrdinals` action has no such fields. Reopen if/when we want to add them at the action level.
 - `sendBsv21` paymail — removed from both plan and action. Paymail P2P destinations return P2PKH scripts for BSV sats; there's no standard for BSV21 token delivery via paymail.
 
@@ -53,12 +55,14 @@ the documented path for any workflow.
 **Audit findings (from audit run 2026-04-22):**
 
 High priority (missing dedicated CLI):
+
 - `burnOrdinals` → `1sat ordinals burn --outpoints <op1,op2>` (destructive; needs confirm prompt)
 - `deriveCancelAddress` → `1sat ordinals cancel-address --outpoint <op>`
 - `mintCollection` / `mintCollectionItem` — **not registered in action registry yet**
 - MNEE actions (`mneeQueryBalance`, `mneeTransfer`) — **not registered yet**
 
 Medium (existing CLI commands missing optional fields):
+
 - `ordinals mint` — missing `--map <json>` and `--sign-with-bap`
 - `wallet send` — missing OP_RETURN/custom-script/inscription; propose new `1sat wallet send-data` for clarity
 - `identity sign` — missing `--encoding` / `--tag`
@@ -72,6 +76,7 @@ Low / programmatic-only: `scanAddress` (already covered via
 registry-module actions.
 
 Partial-coverage commands to fix in-place:
+
 - `wallet address` — missing `--start-index` / `--count`
 - `wallet send` — per above
 
@@ -95,6 +100,7 @@ when unset. `--password` on the command line also persists in shell
 history.
 
 **What exists today (needs verification):**
+
 - `resolvePassword()` in `packages/cli/src/keys.ts` — returns
   `flagValue ?? process.env.ONESAT_PASSWORD`. Does not prompt.
 - `1sat init` uses `@clack/prompts` to collect the password at setup;
@@ -109,6 +115,7 @@ password interactively (via `@clack/prompts.password`) with no echo.
 Touch ID unlock, when available, should be tried first.
 
 **Open questions:**
+
 - Should prompt happen at every command (tedious) or cache for the
   session (risky — where do we put the cache)?
 - `--password` on the command line is a security footgun — warn, or
@@ -142,6 +149,7 @@ storage?" step but the framing is ambiguous:
   `/account/status` / etc. before saving.
 
 **Goal.** `init` either:
+
 - (a) defers all remote configuration to later (`1sat remote add`
   after init) and explains that clearly, or
 - (b) offers a clearer staged flow: "Do you want a hosted backend?" →
@@ -150,12 +158,13 @@ storage?" step but the framing is ambiguous:
 Include copy that explains what "active" vs "backup" means.
 
 **Open questions:**
+
 - Should init default to a hosted option (e.g., `wallet.1sat.app`)?
   Opt-out? Opt-in? None by default?
 - Should init prompt for the BRC-100 handshake validation so a
   broken URL is caught immediately?
 - Interaction with `server.*` config — if the user is setting up a
-  *server* (running `1sat serve`), remote storage doesn't make sense;
+  _server_ (running `1sat serve`), remote storage doesn't make sense;
   init doesn't distinguish the two roles today.
 
 **Next step:** decide on (a) vs (b). If (b), mock the clack flow and
@@ -174,6 +183,7 @@ work reliably at unlock time. Unclear whether the breakage is in
 `resolvePassword()` / downstream command code.
 
 **What exists today:**
+
 - `init` asks "Enable Touch ID?" when `isTouchIDAvailable()` returns
   true (macOS arm64 only).
 - On affirm, `cacheKeyPassword(pw)` stashes the password in the system

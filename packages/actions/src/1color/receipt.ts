@@ -10,11 +10,11 @@
 
 import { OneColor } from '@1sat/templates'
 import {
-	ISSUE,
-	type TokenRole,
 	assetBasket,
 	colorProtocolID,
+	ISSUE,
 	parseAssetBasket,
+	type TokenRole,
 } from '@bsv/color-permission-module'
 import type { Transaction } from '@bsv/sdk'
 

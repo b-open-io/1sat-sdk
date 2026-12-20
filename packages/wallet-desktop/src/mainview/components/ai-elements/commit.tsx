@@ -1,13 +1,5 @@
 'use client'
 
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Button } from '@/components/ui/button'
-import {
-	Collapsible,
-	CollapsibleContent,
-	CollapsibleTrigger,
-} from '@/components/ui/collapsible'
-import { cn } from '@/lib/utils'
 import {
 	CheckIcon,
 	CopyIcon,
@@ -18,6 +10,14 @@ import {
 } from 'lucide-react'
 import type { ComponentProps, HTMLAttributes } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from '@/components/ui/collapsible'
+import { cn } from '@/lib/utils'
 
 export type CommitProps = ComponentProps<typeof Collapsible>
 
@@ -192,6 +192,7 @@ export const CommitActions = ({
 	children,
 	...props
 }: CommitActionsProps) => (
+	// biome-ignore lint/a11y/useSemanticElements: a generic role=group container is the intended ARIA pattern; <fieldset> implies a form-control group and brings UA styles (min-inline-size, border, padding) that would change layout
 	<div
 		className={cn('flex items-center gap-1', className)}
 		onClick={handleActionsClick}

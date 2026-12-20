@@ -41,6 +41,7 @@ export interface MAPData {
  * The MAP protocol provides a way to store key-value metadata on the blockchain.
  * It supports different commands for setting, deleting, adding, and selecting data.
  */
+// biome-ignore lint/complexity/noStaticOnlyClass: public API of @1sat/templates (exported as MAP from the package index); turning it into functions would break consumers
 export default class MAP {
 	/**
 	 * Creates a MAP protocol locking script with SET command

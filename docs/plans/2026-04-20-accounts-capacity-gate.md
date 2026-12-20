@@ -75,10 +75,10 @@ the provider and notify). Factory config:
 
 ```ts
 interface WalletCoreConfig {
-  remotePolicy?: 'fund' | 'disconnect'                  // default
-  remotePolicies?: Record<string, 'fund' | 'disconnect'> // per-URL
-  onStorageFunded?: (info) => void
-  onStorageDisconnected?: (info) => void
+	remotePolicy?: 'fund' | 'disconnect' // default
+	remotePolicies?: Record<string, 'fund' | 'disconnect'> // per-URL
+	onStorageFunded?: (info) => void
+	onStorageDisconnected?: (info) => void
 }
 ```
 
@@ -121,7 +121,7 @@ tables live in its migration sequence too. Required before production.
   (we chose 507).
 
 - **Self-payment-build bypass on 402 doesn't help.** The lock is
-  acquired in the outer call *before* the 402 is received. The
+  acquired in the outer call _before_ the 402 is received. The
   payment-building inner `createAction` never reaches the server's
   bypass check.
 

@@ -37,7 +37,8 @@ export function buildAddressSyncTask(
 	triggerMsecs: number,
 	options: AddressSyncTaskOptions,
 ): AddressSyncMonitorTask {
-	const interval = triggerMsecs > 0 ? triggerMsecs : DEFAULT_ADDRESS_SYNC_INTERVAL_MS
+	const interval =
+		triggerMsecs > 0 ? triggerMsecs : DEFAULT_ADDRESS_SYNC_INTERVAL_MS
 	return {
 		monitor,
 		storage: monitor.storage,

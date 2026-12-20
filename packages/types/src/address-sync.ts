@@ -16,10 +16,7 @@ export interface AddressSyncState {
  * Status of a queue item.
  */
 export type AddressSyncQueueItemStatus =
-	| 'pending'
-	| 'processing'
-	| 'done'
-	| 'failed'
+	'pending' | 'processing' | 'done' | 'failed'
 
 /**
  * A single item in the address sync queue.

@@ -47,7 +47,7 @@ describe('TwetchIndexer', () => {
 		const result = await new TwetchIndexer().parse(
 			txo(withJson('{"title":"X","number":"7"}')),
 		)
-		expect((result?.data as { number: number }).number).toBe(7)
+		expect((result?.data as { number: number } | undefined)?.number).toBe(7)
 	})
 
 	it('ignores other scripts', async () => {
@@ -65,6 +65,8 @@ describe('TwetchIndexer', () => {
 			txo(withJson(JSON.stringify({ title }))),
 		)
 		expect(result?.tags).toEqual(['twetch', `name:${'x'.repeat(63)}`])
-		expect((result?.data as Record<string, unknown>).title).toBe(title)
+		expect((result?.data as Record<string, unknown> | undefined)?.title).toBe(
+			title,
+		)
 	})
 })

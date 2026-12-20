@@ -5,11 +5,13 @@ This document outlines how spv-store's TxoLookup search patterns map to wallet-t
 ## Background
 
 spv-store currently uses a hierarchical query system via [TxoLookup](spv-store/src/models/search.ts#L9-L40):
+
 ```typescript
 new TxoLookup(tag, id?, value?, owner?, includeSpent?)
 ```
 
 wallet-toolbox uses a basket + tag system via [listOutputs](wallet-toolbox/src/sdk/validationHelpers.ts#L931-L944):
+
 ```typescript
 listOutputs({
   basket: string,
@@ -21,11 +23,13 @@ listOutputs({
 ## Core Design Decisions
 
 ### Baskets vs Tags
+
 - **Baskets** are assigned per-output via [ValidCreateActionOutput.basket](wallet-toolbox/src/sdk/validationHelpers.ts#L305) or [ValidBasketInsertion.basket](wallet-toolbox/src/sdk/validationHelpers.ts#L513)
 - Each output can have **one basket** and **multiple tags**
 - **Decision:** Use baskets for primary categorization (indexer tag), use tags for hierarchical filtering (event data)
 
 ### Default Basket
+
 - **Funding outputs** use the default basket (either `basket: ""` or unnamed - TBD during implementation)
 - This aligns with wallet-toolbox's standard for identifying funding UTXOs
 - No custom basket name needed for basic P2PKH outputs
@@ -39,15 +43,21 @@ All 8 current TxoLookup patterns in yours-wallet mapped to wallet-toolbox querie
 ### Pattern 1: Funding UTXOs
 
 **Current spv-store:**
+
 ```typescript
 // Location: Bsv.service.ts:407
 fundingTxos = async () => {
-  const results = await this.oneSatSPV.search(new TxoLookup('fund'), TxoSort.ASC, 0);
-  return results.txos;
+	const results = await this.oneSatSPV.search(
+		new TxoLookup('fund'),
+		TxoSort.ASC,
+		0,
+	)
+	return results.txos
 }
 ```
 
 **wallet-toolbox mapping:**
+
 - **Basket:** Default basket (empty/unnamed)
 - **Tags:** None
 - **Query:** `listOutputs({ basket: "" })`
@@ -59,15 +69,17 @@ fundingTxos = async () => {
 ### Pattern 2: Locked UTXOs
 
 **Current spv-store:**
+
 ```typescript
 // Location: Bsv.service.ts:85
 getLockedTxos = async () => {
-  const lockTxos = await this.oneSatSPV.search(new TxoLookup('lock'));
-  return lockTxos.txos.filter((txo) => !txo.data.insc);
+	const lockTxos = await this.oneSatSPV.search(new TxoLookup('lock'))
+	return lockTxos.txos.filter((txo) => !txo.data.insc)
 }
 ```
 
 **wallet-toolbox mapping:**
+
 - **Basket:** `"lock"`
 - **Tags:** None
 - **Query:** `listOutputs({ basket: "lock" })`
@@ -82,26 +94,29 @@ getLockedTxos = async () => {
 ### Pattern 3: All Ordinals (Paginated)
 
 **Current spv-store:**
+
 ```typescript
 // Location: Ordinal.service.ts:43
 getOrdinals = async (from = ''): Promise<PaginatedOrdinalsResponse> => {
-  const ordinals = await this.oneSatSPV.search(
-    new TxoLookup('origin', 'type'),
-    TxoSort.DESC,
-    50,
-    from
-  );
-  const mapped = ordinals.txos
-    .filter((o) =>
-      o.data?.origin?.data?.insc?.file?.type !== 'panda/tag' &&
-      o.data?.origin?.data?.insc?.file?.type !== 'yours/tag'
-    )
-    .map(mapOrdinal);
-  return { ordinals: mapped, from: ordinals.nextPage };
+	const ordinals = await this.oneSatSPV.search(
+		new TxoLookup('origin', 'type'),
+		TxoSort.DESC,
+		50,
+		from,
+	)
+	const mapped = ordinals.txos
+		.filter(
+			(o) =>
+				o.data?.origin?.data?.insc?.file?.type !== 'panda/tag' &&
+				o.data?.origin?.data?.insc?.file?.type !== 'yours/tag',
+		)
+		.map(mapOrdinal)
+	return { ordinals: mapped, from: ordinals.nextPage }
 }
 ```
 
 **wallet-toolbox mapping:**
+
 - **Basket:** `"1sat"`
 - **Tags:** `["type:" + mimeType]` (e.g., `"type:image/jpeg"`)
 - **Query:** `listOutputs({ basket: "1sat" })`
@@ -117,16 +132,18 @@ getOrdinals = async (from = ''): Promise<PaginatedOrdinalsResponse> => {
 ### Pattern 4: Ordinals Filtered by MIME Type
 
 **Current spv-store:**
+
 ```typescript
 // Location: background.ts:538-542
 const lookup = message?.params?.mimeType
-  ? new TxoLookup('origin', 'type', message.params.mimeType)
-  : new TxoLookup('origin');
+	? new TxoLookup('origin', 'type', message.params.mimeType)
+	: new TxoLookup('origin')
 
-const result = await oneSatSPV.search(lookup, TxoSort.DESC, 0);
+const result = await oneSatSPV.search(lookup, TxoSort.DESC, 0)
 ```
 
 **wallet-toolbox mapping:**
+
 - **Basket:** `"1sat"`
 - **Tags:**
   - All ordinals: None
@@ -141,17 +158,19 @@ const result = await oneSatSPV.search(lookup, TxoSort.DESC, 0);
 ### Pattern 5: Ordinals with Pagination (Provider API)
 
 **Current spv-store:**
+
 ```typescript
 // Location: background.ts:550-555
 const results = await oneSatSPV.search(
-  lookup,
-  TxoSort.DESC,
-  message.params.limit || 50,
-  message.params.from || '',
-);
+	lookup,
+	TxoSort.DESC,
+	message.params.limit || 50,
+	message.params.from || '',
+)
 ```
 
 **wallet-toolbox mapping:**
+
 - **Same as Pattern 4** with configurable pagination
 - Uses same basket/tag approach
 - Pagination implementation TBD
@@ -161,16 +180,18 @@ const results = await oneSatSPV.search(
 ### Pattern 6: Panda Derivation Tags
 
 **Current spv-store:**
+
 ```typescript
 // Location: serviceHelpers.ts:30-34
 const ordsWithPandaTag = await oneSatSPV.search(
-  new TxoLookup('origin', 'type', 'panda/tag', keys.identityAddress),
-  TxoSort.DESC,
-  0,
-);
+	new TxoLookup('origin', 'type', 'panda/tag', keys.identityAddress),
+	TxoSort.DESC,
+	0,
+)
 ```
 
 **wallet-toolbox mapping:**
+
 - **Basket:** `"1sat"`
 - **Tags:** `["type:panda/tag", "owner:" + identityAddress]`
 - **Query:** `listOutputs({ basket: "1sat", tags: ["type:panda/tag", "owner:1ABC..."], tagQueryMode: "all" })`
@@ -185,16 +206,18 @@ const ordsWithPandaTag = await oneSatSPV.search(
 ### Pattern 7: Yours Derivation Tags
 
 **Current spv-store:**
+
 ```typescript
 // Location: serviceHelpers.ts:36-40
 const ordsWithYoursTag = await oneSatSPV.search(
-  new TxoLookup('origin', 'type', 'yours/tag', keys.identityAddress),
-  TxoSort.DESC,
-  0,
-);
+	new TxoLookup('origin', 'type', 'yours/tag', keys.identityAddress),
+	TxoSort.DESC,
+	0,
+)
 ```
 
 **wallet-toolbox mapping:**
+
 - **Basket:** `"1sat"`
 - **Tags:** `["type:yours/tag", "owner:" + identityAddress]`
 - **Query:** `listOutputs({ basket: "1sat", tags: ["type:yours/tag", "owner:1ABC..."], tagQueryMode: "all" })`
@@ -205,18 +228,20 @@ const ordsWithYoursTag = await oneSatSPV.search(
 ### Pattern 8: Payment UTXOs (Provider API)
 
 **Current spv-store:**
+
 ```typescript
 // Location: background.ts:651
-const results = await oneSatSPV.search(new TxoLookup('fund'), undefined, 0);
+const results = await oneSatSPV.search(new TxoLookup('fund'), undefined, 0)
 const utxos = results.txos.map((txo) => ({
-  txid: txo.outpoint.txid,
-  vout: txo.outpoint.vout,
-  satoshis: Number(txo.satoshis),
-  script: Buffer.from(txo.script).toString('hex'),
-}));
+	txid: txo.outpoint.txid,
+	vout: txo.outpoint.vout,
+	satoshis: Number(txo.satoshis),
+	script: Buffer.from(txo.script).toString('hex'),
+}))
 ```
 
 **wallet-toolbox mapping:**
+
 - **Same as Pattern 1** - funding UTXOs
 - Query from default basket
 - Maps to simple UTXO format for provider API
@@ -227,20 +252,20 @@ const utxos = results.txos.map((txo) => ({
 
 ### Basket Assignments
 
-| spv-store Indexer Tag | wallet-toolbox Basket | Notes |
-|----------------------|----------------------|-------|
-| `fund` | Default (empty) | Standard P2PKH funding outputs |
-| `lock` | `"lock"` | Time-locked outputs |
-| `origin` | `"1sat"` | All 1Sat ordinals and inscriptions |
+| spv-store Indexer Tag | wallet-toolbox Basket | Notes                              |
+| --------------------- | --------------------- | ---------------------------------- |
+| `fund`                | Default (empty)       | Standard P2PKH funding outputs     |
+| `lock`                | `"lock"`              | Time-locked outputs                |
+| `origin`              | `"1sat"`              | All 1Sat ordinals and inscriptions |
 
 **Total baskets:** 3 (default, lock, 1sat)
 
 ### Tag Patterns
 
-| Tag Pattern | Purpose | Example |
-|-------------|---------|---------|
-| `type:{value}` | MIME type filtering for ordinals | `type:image/jpeg`, `type:panda/tag` |
-| `owner:{address}` | Owner filtering for derivation tags | `owner:1ABC...` |
+| Tag Pattern       | Purpose                             | Example                             |
+| ----------------- | ----------------------------------- | ----------------------------------- |
+| `type:{value}`    | MIME type filtering for ordinals    | `type:image/jpeg`, `type:panda/tag` |
+| `owner:{address}` | Owner filtering for derivation tags | `owner:1ABC...`                     |
 
 ### Query Modes
 
@@ -269,6 +294,7 @@ const utxos = results.txos.map((txo) => ({
 ### Indexer → Basket/Tag Mapping
 
 When spv-store indexes an output:
+
 1. Primary indexer determines **basket** assignment
 2. Indexer events determine **tags** to create
 3. If multiple indexers match, use priority:

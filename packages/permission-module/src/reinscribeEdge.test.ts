@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { buildInscriptionScript } from '@1sat/templates'
-import { ORDINALS_BASKET, buildInputAssetLabel } from '@1sat/types'
+import { buildInputAssetLabel, ORDINALS_BASKET } from '@1sat/types'
 import {
 	P2PKH,
 	PrivateKey,
@@ -62,7 +62,11 @@ describe('reinscribe ordinal edge', () => {
 		)
 
 		const originUrl = `https://ordfs.example/${ORIGIN}`
-		const prompt = buildTransactionPrompt(enriched, { [ORIGIN]: originUrl }, 'app.example')
+		const prompt = buildTransactionPrompt(
+			enriched,
+			{ [ORIGIN]: originUrl },
+			'app.example',
+		)
 		expect(prompt.panels[0].title).toBe('Reinscribe')
 		expect(prompt.panels[0].previewText).toContain('revision two')
 		expect(prompt.panels[0].prior?.contentUrl).toBe(originUrl)

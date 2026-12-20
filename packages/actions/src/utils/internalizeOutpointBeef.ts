@@ -1,11 +1,11 @@
 import { Inscription } from '@1sat/templates'
 import {
-	MAP_PREFIX,
-	OPNS_BASKET,
-	ORDINALS_BASKET,
 	displayNameForCi,
 	formatOrdinalOutpoint,
+	MAP_PREFIX,
 	nameFromMap,
+	OPNS_BASKET,
+	ORDINALS_BASKET,
 	ordinalTagsFromMetadata,
 } from '@1sat/types'
 import { MapIndexer } from '@1sat/wallet'

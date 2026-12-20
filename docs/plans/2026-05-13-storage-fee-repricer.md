@@ -5,6 +5,7 @@
 **Goal:** Add an opt-in background task to `1sat serve monitor` that periodically fetches the BSV/USD exchange rate and updates `server.accounts.satsPerUnit` in `~/.1sat/cli/config.json` so operators can price storage in USD. The fleet of parallel `serve wallet` processes pick up the new price via a per-request loader with a TTL cache.
 
 **Architecture:**
+
 - A `WalletMonitorTask` registered on the Monitor in `1sat serve monitor` (single process per box, even with N wallet processes).
 - Task reads rate from a pluggable `RateProvider` (only WhatsOnChain shipped), computes new sats via a pure function with bounds, and writes via `setConfigPath` (disk only).
 - Wallet servers no longer hold a static pricing object. The middleware deps expose a `getConfig()` callable instead. The CLI implementations passes a loader that re-reads `~/.1sat/cli/config.json` with a 60s TTL cache.
@@ -40,6 +41,7 @@ Implication: a single repricer in the monitor is enough. Wallet processes need a
 ## File Structure
 
 **New files:**
+
 - `packages/cli/src/repricer/types.ts`
 - `packages/cli/src/repricer/whatsOnChain.ts`
 - `packages/cli/src/repricer/providers.ts`
@@ -53,6 +55,7 @@ Implication: a single repricer in the monitor is enough. Wallet processes need a
 - `packages/cli/test/repricer.configLoader.test.ts`
 
 **Modified files:**
+
 - `packages/wallet-server/src/accounts/types.ts` — add `AccountsConfigProvider` type
 - `packages/wallet-server/src/accounts/middleware.ts` — `deps.config` → `deps.getConfig()`
 - `packages/wallet-server/src/accounts/paymentRoute.ts` — same
@@ -90,6 +93,7 @@ git commit -m "chore(cli): add bun test script"
 This is the biggest contract change. Land it first so the rest is plumbing.
 
 **Files:**
+
 - Modify: `packages/wallet-server/src/accounts/types.ts` (add new export)
 - Modify: `packages/wallet-server/src/accounts/middleware.ts` (interface + readers)
 - Modify: `packages/wallet-server/src/accounts/paymentRoute.ts` (interface + readers)
@@ -114,7 +118,7 @@ export type AccountsConfigProvider = () => AccountsConfig
 Find the `AccountsMiddlewareDeps` interface in `packages/wallet-server/src/accounts/middleware.ts`. Replace its `config: AccountsConfig` field with:
 
 ```ts
-	getConfig: AccountsConfigProvider
+getConfig: AccountsConfigProvider
 ```
 
 Add the import:
@@ -206,6 +210,7 @@ git commit -m "feat(wallet-server): swap static accounts config for getConfig pr
 ## Task 2: Add `RepricerConfig` to CLI config schema
 
 **Files:**
+
 - Modify: `packages/cli/src/config.ts`
 
 - [ ] **Step 1: Add the interface**
@@ -259,6 +264,7 @@ git commit -m "feat(cli): add repricer config schema"
 ## Task 3: Repricer types and `RateProvider` interface
 
 **Files:**
+
 - Create: `packages/cli/src/repricer/types.ts`
 
 - [ ] **Step 1: Write the types file**
@@ -290,8 +296,7 @@ export interface ComputeRepriceInput {
 }
 
 export type ComputeRepriceResult =
-	| { status: 'ok'; newSats: number }
-	| { status: 'skipped'; reason: string }
+	{ status: 'ok'; newSats: number } | { status: 'skipped'; reason: string }
 ```
 
 - [ ] **Step 2: Build**
@@ -313,6 +318,7 @@ git commit -m "feat(cli): add repricer types and RateProvider interface"
 ## Task 4: `computeReprice` pure function
 
 **Files:**
+
 - Create: `packages/cli/src/repricer/computeReprice.ts`
 - Create: `packages/cli/test/repricer.computeReprice.test.ts`
 
@@ -423,7 +429,8 @@ export function computeReprice(
 ): ComputeRepriceResult {
 	const { targetUsd, bsvUsd, currentSats, bounds } = input
 
-	if (!(targetUsd > 0)) return { status: 'skipped', reason: 'targetUsd must be > 0' }
+	if (!(targetUsd > 0))
+		return { status: 'skipped', reason: 'targetUsd must be > 0' }
 	if (!(bsvUsd > 0)) return { status: 'skipped', reason: 'bsvUsd must be > 0' }
 	if (!(currentSats > 0))
 		return { status: 'skipped', reason: 'currentSats must be > 0' }
@@ -469,6 +476,7 @@ git commit -m "feat(cli): add computeReprice pure pricing function"
 ## Task 5: WhatsOnChain rate provider
 
 **Files:**
+
 - Create: `packages/cli/src/repricer/whatsOnChain.ts`
 - Create: `packages/cli/test/repricer.whatsOnChain.test.ts`
 
@@ -497,7 +505,10 @@ describe('createWhatsOnChainProvider', () => {
 	})
 
 	test('parses a valid response', async () => {
-		mockFetch({ ok: true, body: { currency: 'USD', rate: 47.12, time: 1715000000 } })
+		mockFetch({
+			ok: true,
+			body: { currency: 'USD', rate: 47.12, time: 1715000000 },
+		})
 		const provider = createWhatsOnChainProvider({ chain: 'main' })
 		const q = await provider.getBsvUsd()
 		expect(q.source).toBe('whatsonchain')
@@ -575,7 +586,8 @@ export function createWhatsOnChainProvider(
 			}
 			return {
 				bsvUsd: body.rate,
-				timestamp: typeof body.time === 'number' ? body.time * 1000 : Date.now(),
+				timestamp:
+					typeof body.time === 'number' ? body.time * 1000 : Date.now(),
 				source: 'whatsonchain',
 			}
 		},
@@ -596,6 +608,7 @@ git commit -m "feat(cli): add WhatsOnChain rate provider"
 ## Task 6: Provider registry
 
 **Files:**
+
 - Create: `packages/cli/src/repricer/providers.ts`
 
 - [ ] **Step 1: Write the registry**
@@ -616,7 +629,9 @@ export function resolveRateProvider(
 		case 'whatsonchain':
 			return createWhatsOnChainProvider({ chain: options.chain })
 		default:
-			throw new Error(`Unknown rate provider "${name}". Supported: whatsonchain.`)
+			throw new Error(
+				`Unknown rate provider "${name}". Supported: whatsonchain.`,
+			)
 	}
 }
 ```
@@ -636,6 +651,7 @@ git commit -m "feat(cli): add rate provider registry"
 This is what the wallet servers will use to satisfy the `getConfig` contract. Each `serve wallet` process re-reads `~/.1sat/cli/config.json` from disk no more often than every 60 seconds. On read failure, returns the last good value.
 
 **Files:**
+
 - Create: `packages/cli/src/repricer/configLoader.ts`
 - Create: `packages/cli/test/repricer.configLoader.test.ts`
 
@@ -796,6 +812,7 @@ git commit -m "feat(cli): add TTL-cached AccountsConfig loader"
 The task fetches the rate, computes a new price, and persists. No in-memory pricing state — disk is the source of truth.
 
 **Files:**
+
 - Create: `packages/cli/src/repricer/buildPriceUpdateTask.ts`
 - Create: `packages/cli/test/repricer.priceUpdateTask.test.ts`
 - Create: `packages/cli/src/repricer/index.ts`
@@ -1031,6 +1048,7 @@ git commit -m "feat(cli): add PriceUpdate monitor task"
 Every `serve` mode that builds accounts (wallet, all) needs to supply a `getConfig` loader instead of a static object. The disk-read source is `loadConfig()` from the CLI's existing config module.
 
 **Files:**
+
 - Modify: `packages/cli/src/commands/serve.ts`
 
 - [ ] **Step 1: Add imports**

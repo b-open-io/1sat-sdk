@@ -90,7 +90,9 @@ async function verifyOrdinal(
 		// value is an outpoint by construction, not a competing assertion.
 		origin: meta.origin,
 		name:
-			typeof meta.map?.name === 'string' ? (meta.map.name as string) : undefined,
+			typeof meta.map?.name === 'string'
+				? (meta.map.name as string)
+				: undefined,
 	}
 
 	// `type:` is hierarchical — `image` and `image/png` both describe the same
@@ -140,7 +142,8 @@ async function verifyBsv21(
 	inputOutpoints: string[] = [],
 ): Promise<VerificationResult> {
 	const bsv21 = services.bsv21
-	if (typeof bsv21?.getTokenDetails !== 'function') return { state: 'unverified' }
+	if (typeof bsv21?.getTokenDetails !== 'function')
+		return { state: 'unverified' }
 
 	const res = await withTimeout(bsv21.getTokenDetails(tokenId, { fresh: true }))
 	if (!res) return { state: 'unverified' }
@@ -150,11 +153,7 @@ async function verifyBsv21(
 	}
 	const sym = res.token?.sym
 	// Tags are lowercased by BRC-100; CI/overlay preserve case — compare ignore-case.
-	if (
-		claimedSym &&
-		sym &&
-		claimedSym.toLowerCase() !== sym.toLowerCase()
-	) {
+	if (claimedSym && sym && claimedSym.toLowerCase() !== sym.toLowerCase()) {
 		return {
 			state: 'mismatch',
 			note: `Token symbol is ${sym}, not ${claimedSym}`,
@@ -162,7 +161,10 @@ async function verifyBsv21(
 	}
 
 	// Validate spent token UTXOs against the overlay (same check sendBsv21 uses).
-	if (inputOutpoints.length > 0 && typeof bsv21.getOutputStatus === 'function') {
+	if (
+		inputOutpoints.length > 0 &&
+		typeof bsv21.getOutputStatus === 'function'
+	) {
 		const statuses = await withTimeout(
 			bsv21.getOutputStatus(tokenId, inputOutpoints),
 		)
@@ -180,7 +182,8 @@ async function verifyBsv21(
 			}
 		}
 		// Queued outputs are not invalid, just not indexed yet.
-		if (statuses.some((s) => s.state === 'queued')) return { state: 'unverified' }
+		if (statuses.some((s) => s.state === 'queued'))
+			return { state: 'unverified' }
 	}
 
 	return {
@@ -209,8 +212,7 @@ export async function verifyIntent(
 	const isPurchase =
 		kindOrIntent === 'purchase' || kindOrIntent.endsWith('.purchase')
 	const isTokenTransfer =
-		kindOrIntent === 'token-transfer' ||
-		kindOrIntent.startsWith('bsv21.')
+		kindOrIntent === 'token-transfer' || kindOrIntent.startsWith('bsv21.')
 	if (!isPurchase && !isTokenTransfer) return { state: 'unverified' }
 
 	const debug: Record<string, unknown> = {
@@ -222,7 +224,10 @@ export async function verifyIntent(
 	}
 
 	try {
-		const allTags = [...inputs.map((i) => i.tags), ...outputs.map((o) => o.tags)]
+		const allTags = [
+			...inputs.map((i) => i.tags),
+			...outputs.map((o) => o.tags),
+		]
 		const findAll = (key: string) =>
 			allTags.flatMap((tags) =>
 				tags
@@ -251,9 +256,7 @@ export async function verifyIntent(
 					i.basket?.includes('bsv21') ||
 					i.tags.some((t) => t.startsWith('bsv21:')),
 			)
-			const outpoints = tokenInputs
-				.map((i) => i.outpoint)
-				.filter(Boolean)
+			const outpoints = tokenInputs.map((i) => i.outpoint).filter(Boolean)
 			// Prefer case-preserving CI sym over lowercased tags.
 			let claimedSym = find('sym')
 			for (const inp of inputs) {
@@ -285,9 +288,8 @@ export async function verifyIntent(
 
 		if (!origin) {
 			debug.reason = 'no-origin-tag'
-			;(
-				globalThis as unknown as { __lastVerify?: unknown }
-			).__lastVerify = debug
+			;(globalThis as unknown as { __lastVerify?: unknown }).__lastVerify =
+				debug
 			return { state: 'unverified' }
 		}
 		const res = await verifyOrdinal(services, origin, findAll('type'))
@@ -301,14 +303,11 @@ export async function verifyIntent(
 				debug.contentUrlError = String(e)
 			}
 		}
-		;(
-			globalThis as unknown as { __lastVerify?: unknown }
-		).__lastVerify = debug
+		;(globalThis as unknown as { __lastVerify?: unknown }).__lastVerify = debug
 		return res
 	} catch (e) {
 		debug.error = String(e)
-		;(globalThis as unknown as { __lastVerify?: unknown }).__lastVerify =
-			debug
+		;(globalThis as unknown as { __lastVerify?: unknown }).__lastVerify = debug
 		return { state: 'unverified' }
 	}
 }

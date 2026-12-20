@@ -32,21 +32,21 @@
   <div id="status">Not connected</div>
 
   <div id="actions">
-    <button id="connectBtn">Connect Wallet</button>
-    <button id="disconnectBtn" style="display:none">Disconnect</button>
+    <button type="button" id="connectBtn">Connect Wallet</button>
+    <button type="button" id="disconnectBtn" style="display:none">Disconnect</button>
   </div>
 
   <div id="connected-actions" style="display:none">
     <h3>Actions</h3>
-    <button id="getBalanceBtn">Get Balance</button>
-    <button id="getOrdinalsBtn">Get Ordinals</button>
-    <button id="inscribeBtn">Inscribe Text</button>
+    <button type="button" id="getBalanceBtn">Get Balance</button>
+    <button type="button" id="getOrdinalsBtn">Get Ordinals</button>
+    <button type="button" id="inscribeBtn">Inscribe Text</button>
   </div>
 
   <div id="result"></div>
 
   <script type="module">
-    import { createOneSat, UserRejectedError, TimeoutError } from '@1sat/connect'
+    import { createOneSat, TimeoutError, UserRejectedError } from '@1sat/connect'
 
     const onesat = createOneSat({
       appName: '1Sat SDK Example',

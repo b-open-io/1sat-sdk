@@ -6,12 +6,12 @@ BRC draft: [bsv-blockchain/BRCs#229](https://github.com/bsv-blockchain/BRCs/pull
 
 ## Spec (locked)
 
-| Layer | Law |
-|-------|-----|
-| Storage | Plain basket `1sat` |
-| View | `p 1sat <scope>` + tags (`all` \| `collection` \| `app` \| `creator` \| `id`) |
-| Spend | `p 1sat input id <key>` (BRC-164); per-action only |
-| Probe | `[0, "p 1sat probe"]` (BRC-98 rest token) |
+| Layer   | Law                                                                           |
+| ------- | ----------------------------------------------------------------------------- |
+| Storage | Plain basket `1sat`                                                           |
+| View    | `p 1sat <scope>` + tags (`all` \| `collection` \| `app` \| `creator` \| `id`) |
+| Spend   | `p 1sat input id <key>` (BRC-164); per-action only                            |
+| Probe   | `[0, "p 1sat probe"]` (BRC-98 rest token)                                     |
 
 ## Done
 
@@ -24,9 +24,9 @@ BRC draft: [bsv-blockchain/BRCs#229](https://github.com/bsv-blockchain/BRCs/pull
 
 ## Remaining (optional)
 
-1. ~~Core module + probe + dual-stamp~~ **Done**  
-2. wallet-desktop `createAssetPermissionModules` (skipped for now)  
-3. Publish packages when ready  
+1. ~~Core module + probe + dual-stamp~~ **Done**
+2. wallet-desktop `createAssetPermissionModules` (skipped for now)
+3. Publish packages when ready
 
 ## Resume
 

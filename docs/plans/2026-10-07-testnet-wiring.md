@@ -39,16 +39,16 @@ Owners are stored as a 20-byte `PKHash`. That part is network-neutral. The tag s
 
 `PKHash.Address()` defaults to mainnet when called with no network (`pkg/types/network.go`: mainnet `0`, testnet `0x6f`). Every `own:` and `p2pkh:` tag is built from that default, or from a decode that hardcodes `mainnet=true`:
 
-| Site | What it writes |
-|------|----------------|
-| `pkg/txo/output_store.go` | `own:` + `owner.Address()` on save and on the second event rebuild |
-| `pkg/parse/p2pkh.go` | `p2pkh.Decode(..., true)`, then `p2pkh:` + `pkHash.Address()` |
-| `pkg/parse/origin.go`, `inscription.go` | `p2pkh.Decode(..., true)`; owner hash only, tag added later by the store |
-| `pkg/parse/shrug.go` | `p2pkh.Decode(..., true)`, then `own:` + `addr.AddressString` directly |
-| `pkg/sync/internalizer.go` | matches wallet derivations against `owner.Address()` |
-| `pkg/types/pkhash.go` `MarshalJSON` | JSON address field, always mainnet |
-| `pkg/template/cosign`, `ordlock`, `ordlock_v2`, `bsv21cosign` | `NewAddressFromPublicKeyHash(..., true)` |
-| `pkg/bsv21/fee.go` | overlay fee address, `true` |
+| Site                                                          | What it writes                                                           |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `pkg/txo/output_store.go`                                     | `own:` + `owner.Address()` on save and on the second event rebuild       |
+| `pkg/parse/p2pkh.go`                                          | `p2pkh.Decode(..., true)`, then `p2pkh:` + `pkHash.Address()`            |
+| `pkg/parse/origin.go`, `inscription.go`                       | `p2pkh.Decode(..., true)`; owner hash only, tag added later by the store |
+| `pkg/parse/shrug.go`                                          | `p2pkh.Decode(..., true)`, then `own:` + `addr.AddressString` directly   |
+| `pkg/sync/internalizer.go`                                    | matches wallet derivations against `owner.Address()`                     |
+| `pkg/types/pkhash.go` `MarshalJSON`                           | JSON address field, always mainnet                                       |
+| `pkg/template/cosign`, `ordlock`, `ordlock_v2`, `bsv21cosign` | `NewAddressFromPublicKeyHash(..., true)`                                 |
+| `pkg/bsv21/fee.go`                                            | overlay fee address, `true`                                              |
 
 Owner routes look up `own:` + the address string the client sent (`pkg/owner/routes.go`). A testnet client querying `own:m…` will miss rows tagged `own:1…` for the same hash. Internalize has the same mismatch: the wallet's derivation map is keyed by the address it printed, the indexer compares `owner.Address()`.
 
@@ -64,7 +64,7 @@ Owner routes look up `own:` + the address string the client sent (`pkg/owner/rou
 - templates `aip.ts` / `sigma.ts`
 - wallet-desktop `send-recipient.ts` accepts only `0x00` / `0x05`; `rpc-handlers.ts` hardcodes `chain: 'main'`
 
-Indexer *construction* in `internalizeBeef` is fine. Address *emission* is not.
+Indexer _construction_ in `internalizeBeef` is fine. Address _emission_ is not.
 
 ### yours-wallet never passes chain
 

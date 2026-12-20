@@ -47,6 +47,7 @@ export interface BData {
  * It follows the format: PREFIX DATA MEDIA_TYPE ENCODING [FILENAME]
  * where FILENAME is optional.
  */
+// biome-ignore lint/complexity/noStaticOnlyClass: public API of @1sat/templates (exported as B from the package index); turning it into functions would break consumers
 export default class B {
 	/**
 	 * Creates a B protocol locking script

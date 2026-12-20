@@ -7,14 +7,14 @@
 
 import type { Express } from 'express'
 import {
-	type PathsFragment,
-	TAG_DOCS,
 	accountPaths,
 	authPaths,
 	exchangeRatePaths,
 	messageboxPaths,
+	type PathsFragment,
 	paymailPaths,
 	registrationPaths,
+	TAG_DOCS,
 } from './fragments.js'
 
 export interface OpenApiSurfaces {

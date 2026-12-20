@@ -19,6 +19,7 @@ import {
 	inscribe,
 	listOrdinals,
 	lockBsv,
+	OPNS_BASKET,
 	publishIdentity,
 	registerOpns,
 	resolveBapId,
@@ -30,11 +31,10 @@ import {
 	unlockBsv,
 	updateProfile,
 } from '@1sat/actions'
-import { OPNS_BASKET } from '@1sat/actions'
 import {
 	BRC29_PROTOCOL_ID,
-	ORDLOCK_V2_TAG,
 	ORDINALS_BASKET,
+	ORDLOCK_V2_TAG,
 	readAssetIdTag,
 } from '@1sat/types'
 import { generateMnemonic, isValidMnemonic } from '@1sat/utils'
@@ -1016,7 +1016,7 @@ export function createRpcHandlers(scopedAccountId?: string) {
 					chain: 'main',
 				})
 				const found = await findOwnedOrdinal(wallet, outpoint)
-				if (!found || !found.output.tags?.includes(ORDLOCK_V2_TAG))
+				if (!found?.output.tags?.includes(ORDLOCK_V2_TAG))
 					return { error: 'Listing not found in wallet' }
 				const id = readAssetIdTag(found.output.tags)
 				if (!id) return { error: 'Listing has no wallet tracking id' }

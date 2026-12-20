@@ -9,8 +9,8 @@ import Electrobun, {
 	ApplicationMenu,
 	BrowserView,
 	BrowserWindow,
-	Utils,
 	Updater,
+	Utils,
 } from 'electrobun/main'
 import { createLogger } from 'evlog'
 import type { WalletDesktopRPC } from '../shared/types'
@@ -50,8 +50,8 @@ import {
 	setSyncEventCallback,
 } from './wallet-manager'
 import {
-	newWindowOpenUrl,
 	type NewWindowOpenEvent,
+	newWindowOpenUrl,
 	setMainWindow,
 } from './window-manager'
 

@@ -5,8 +5,8 @@
  * to the MCP server at :3322 with signed auth headers on each request.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { Hash, KeyDeriver, PrivateKey, Signature, Utils } from '@bsv/sdk'
 import type { WalletProtocol } from '@bsv/sdk'
+import { Hash, KeyDeriver, PrivateKey, Signature, Utils } from '@bsv/sdk'
 import { createLogger, initLogger } from 'evlog'
 
 const { toBase64, toArray } = Utils
@@ -150,8 +150,11 @@ export async function handleMcpProxyCommand(): Promise<void> {
 	for await (const value of process.stdin) {
 		buffer += decoder.decode(value as Uint8Array, { stream: true })
 
-		let newlineIdx: number
-		while ((newlineIdx = buffer.indexOf('\n')) !== -1) {
+		for (
+			let newlineIdx = buffer.indexOf('\n');
+			newlineIdx !== -1;
+			newlineIdx = buffer.indexOf('\n')
+		) {
 			const line = buffer.slice(0, newlineIdx).trim()
 			buffer = buffer.slice(newlineIdx + 1)
 			if (!line) continue

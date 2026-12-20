@@ -1,6 +1,6 @@
-import { Empty } from '@/components/ui/empty'
 import { Clock } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Empty } from '@/components/ui/empty'
 import type { HistoryEntry } from '../../../shared/types'
 import { cn } from '../../lib/utils'
 import { rpc } from '../../rpc'
@@ -240,12 +240,10 @@ export function HistoryView({ onNavigate }: HistoryViewProps) {
 
 					{/* Table body */}
 					{loading ? (
-						<>
-							{Array.from({ length: 8 }).map((_, i) => (
-								// biome-ignore lint/suspicious/noArrayIndexKey: static skeleton rows
-								<SkeletonRow key={i} />
-							))}
-						</>
+						Array.from({ length: 8 }).map((_, i) => (
+							// biome-ignore lint/suspicious/noArrayIndexKey: static skeleton rows
+							<SkeletonRow key={i} />
+						))
 					) : error ? (
 						<div
 							className="flex items-center justify-center bg-background text-muted-foreground font-[family-name:var(--font-sans)]"

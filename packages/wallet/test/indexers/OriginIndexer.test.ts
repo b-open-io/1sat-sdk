@@ -241,7 +241,9 @@ describe('OriginIndexer types by origin, not by the current output', () => {
 		expect(txo.basket).toBe(OPNS_BASKET)
 		const origin = txo.data.origin?.data as Origin
 		expect(origin.insc?.file.type).toBe('application/op-ns')
-		expect((txo.data.insc?.data as Inscription).file.type).toBe('ordfs/dir')
+		expect((txo.data.insc?.data as Inscription | undefined)?.file.type).toBe(
+			'ordfs/dir',
+		)
 		expect(txo.data.opns?.tags).toContain(`name:${name}`)
 	})
 
@@ -293,7 +295,7 @@ describe('OriginIndexer types by origin, not by the current output', () => {
 		)
 		expect(seqs).toEqual([])
 		expect(txo.basket).toBe(ORDINALS_BASKET)
-		expect((txo.data.origin?.data as Origin).outpoint).toBe(
+		expect((txo.data.origin?.data as Origin | undefined)?.outpoint).toBe(
 			txo.outpoint.toString(),
 		)
 	})

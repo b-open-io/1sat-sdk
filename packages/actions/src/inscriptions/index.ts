@@ -164,8 +164,6 @@ async function inscribeStream(
 	customInstructions: string | undefined,
 ): Promise<InscribeResponse> {
 	const destKeyID = resolved.customInstructions?.keyID
-	const destCounterparty =
-		(resolved.customInstructions?.counterparty as string | undefined) ?? 'self'
 	if (!destKeyID) {
 		// Stream chunks spend the prior inscription via wallet-derived P2PKH.
 		return { error: 'streaming-requires-derived-destination' }

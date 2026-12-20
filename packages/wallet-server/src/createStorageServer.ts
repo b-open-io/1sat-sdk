@@ -13,8 +13,8 @@ import {
 	type WalletStorageServerOptions,
 } from '@bsv/wallet-toolbox'
 import {
-	type SessionStoreConfig,
 	createSessionManager,
+	type SessionStoreConfig,
 } from './sessions/redisSessionManager.js'
 
 export interface StorageServerConfig {

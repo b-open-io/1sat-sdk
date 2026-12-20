@@ -1,13 +1,14 @@
 import { describe, expect, test } from 'bun:test'
 import { Inscription } from '@1sat/templates'
-import { outpointFromWire, parseOutpoint } from '@1sat/types'
 import {
 	IDENTITY_FIELD,
 	OPNS_BASKET,
 	OPNS_REGISTER_SIG_PLACEHOLDER_LEN,
+	opnsRegisterKeyId,
+	outpointFromWire,
 	P1SAT_PROTOCOL,
 	PROFILE_FIELD,
-	opnsRegisterKeyId,
+	parseOutpoint,
 } from '@1sat/types'
 import { decodeProfile } from '@1sat/utils'
 import {

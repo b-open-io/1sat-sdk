@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import { Utils } from '@bsv/sdk'
 import {
-	TRANSACTION_CBOR_CONTENT_TYPE,
 	encodeMimeEntity,
 	mediaType,
 	parseMimeEntity,
+	TRANSACTION_CBOR_CONTENT_TYPE,
 } from '../src/mime'
 
 const utf8 = (s: string) => Uint8Array.from(Utils.toArray(s, 'utf8'))

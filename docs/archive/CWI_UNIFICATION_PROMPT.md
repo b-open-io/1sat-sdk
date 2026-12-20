@@ -20,6 +20,7 @@ We're unifying all CWI (BRC-100 WalletInterface) creation into `@1sat/wallet/cwi
 ### Step 1: Update CWIEventName to plain method names
 
 In `packages/wallet/src/cwi/types.ts`, change every enum value from `cwi_X` to `X`:
+
 - `cwi_createAction` → `createAction`
 - `cwi_getPublicKey` → `getPublicKey`
 - etc. for all 25 methods
@@ -35,6 +36,7 @@ This single change fixes `createWebCWI()` (it now sends plain names compatible w
 ### Step 3: Rebuild yours-wallet
 
 In `../yours-wallet`:
+
 - `bun install` then `bun run build`
 - The background.ts switch cases use `CWIEventName.GET_PUBLIC_KEY` etc. — the enum values changed but the enum keys didn't, so the code compiles without changes. The extension now speaks plain method names on the wire.
 - Verify build succeeds.

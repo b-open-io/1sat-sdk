@@ -33,10 +33,9 @@ describe('sendAllBsv', () => {
 	})
 
 	test('rejects paymail destinations', async () => {
-		const result = await sendAllBsv.execute(
-			createContext(mockWallet({})),
-			{ destination: 'alice@example.com' },
-		)
+		const result = await sendAllBsv.execute(createContext(mockWallet({})), {
+			destination: 'alice@example.com',
+		})
 		expect(result.txid).toBeUndefined()
 		expect(result.error).toMatch(/paymail/)
 	})

@@ -21,8 +21,8 @@ import { createVault, FileVaultStorage } from '@1sat/vault'
 import { SecureEnclaveProvider } from '@1sat/wallet-mac'
 
 const vault = createVault(
-  new SecureEnclaveProvider({ name: 'My App' }),
-  new FileVaultStorage('~/.my-vault'),
+	new SecureEnclaveProvider({ name: 'My App' }),
+	new FileVaultStorage('~/.my-vault'),
 )
 
 // Encrypt — no biometric prompt
@@ -46,23 +46,23 @@ import { SecureEnclaveProvider } from '@1sat/wallet-mac'
 const provider = new SecureEnclaveProvider({ name: 'My App' })
 ```
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
+| Option | Type     | Default              | Description                               |
+| ------ | -------- | -------------------- | ----------------------------------------- |
 | `name` | `string` | `'@1sat/wallet-mac'` | Display name shown in the Touch ID prompt |
 
 ### Methods
 
 All methods from the `VaultProvider` interface:
 
-| Method | Description |
-|--------|-------------|
-| `isSupported()` | Returns `true` on macOS arm64, `false` otherwise |
-| `checkAvailability()` | Queries the Secure Enclave and biometry status |
-| `generateKey(label)` | Creates a P-256 key pair in the Secure Enclave. Returns the public key |
-| `encrypt(label, plaintext)` | Encrypts with ECIES using the key's public component. No biometric prompt |
-| `decrypt(label, ciphertext)` | Decrypts via the Secure Enclave private key. Triggers Touch ID |
-| `deleteKey(label)` | Removes the key pair from the Secure Enclave |
-| `listKeys()` | Lists all key pairs managed by this provider |
+| Method                       | Description                                                               |
+| ---------------------------- | ------------------------------------------------------------------------- |
+| `isSupported()`              | Returns `true` on macOS arm64, `false` otherwise                          |
+| `checkAvailability()`        | Queries the Secure Enclave and biometry status                            |
+| `generateKey(label)`         | Creates a P-256 key pair in the Secure Enclave. Returns the public key    |
+| `encrypt(label, plaintext)`  | Encrypts with ECIES using the key's public component. No biometric prompt |
+| `decrypt(label, ciphertext)` | Decrypts via the Secure Enclave private key. Triggers Touch ID            |
+| `deleteKey(label)`           | Removes the key pair from the Secure Enclave                              |
+| `listKeys()`                 | Lists all key pairs managed by this provider                              |
 
 ---
 
@@ -86,9 +86,9 @@ const result = await deposit.waitForClose()
 // 'funded' if signalDepositReceived was called, 'cancelled' if the user closed the window
 ```
 
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `address` | `string` | BSV address to display as a QR code |
+| Parameter    | Type                | Description                          |
+| ------------ | ------------------- | ------------------------------------ |
+| `address`    | `string`            | BSV address to display as a QR code  |
 | `amountSats` | `number` (optional) | Suggested deposit amount in satoshis |
 
 **Returns:** `{ pid: number; waitForClose(): Promise<'funded' | 'cancelled'> }`
@@ -104,7 +104,7 @@ Sends `SIGUSR1` to the deposit window process, causing it to close with a `'fund
 ```typescript
 import { isMacOS, assertMacOS } from '@1sat/wallet-mac'
 
-isMacOS()     // true on darwin arm64, false otherwise
+isMacOS() // true on darwin arm64, false otherwise
 assertMacOS() // throws if not darwin arm64
 ```
 

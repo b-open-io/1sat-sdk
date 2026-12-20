@@ -9,10 +9,10 @@ One unified host server serves paymail for two domains with different
 resolution backends, both gated on the identity holding an **account** on
 the host:
 
-| Domain | Resolver | Source of name→identity |
-|--------|----------|-------------------------|
-| `1sat.name` | OpNS (existing) | On-chain PushDrop bind on the name's tip UTXO (`resolvePaymailBind`) |
-| `1sat.app` | Host accounts (new) | `accounts` table (username → identity key) |
+| Domain      | Resolver            | Source of name→identity                                              |
+| ----------- | ------------------- | -------------------------------------------------------------------- |
+| `1sat.name` | OpNS (existing)     | On-chain PushDrop bind on the name's tip UTXO (`resolvePaymailBind`) |
+| `1sat.app`  | Host accounts (new) | `accounts` table (username → identity key)                           |
 
 ## Decisions (locked with operator, 2026-09-02)
 
@@ -39,14 +39,14 @@ the host:
 
 ## Surface (`packages/wallet-server`)
 
-| Route | Auth | Purpose |
-|-------|------|---------|
-| `GET /account/status` | BRC-104 | Storage facet (unchanged) + `registrationEnabled` and `account` (username, displayName, avatarOrigin, createdAt; `null` when unregistered) |
-| `POST /account/register` | BRC-104 | `{ username, displayName?, avatarOrigin? }` → account. 400 invalid, 409 taken / already registered. Idempotent for the same username. |
-| `PUT /account/profile` | BRC-104 | `{ displayName?, avatarOrigin? }`; absent = unchanged, `null` = clear. 404 when unregistered. |
-| `/.well-known/bsvalias` | public | Built per request Host so one process answers both apexes |
-| `/bsvalias/*` | public | Dispatch by domain: `userDomain` → accounts, else OpNS; both gated on account |
-| `POST /messagebox/sendMessage` | BRC-104 | 403 `ERR_ACCOUNT_REQUIRED` when a recipient has no account |
+| Route                          | Auth    | Purpose                                                                                                                                    |
+| ------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /account/status`          | BRC-104 | Storage facet (unchanged) + `registrationEnabled` and `account` (username, displayName, avatarOrigin, createdAt; `null` when unregistered) |
+| `POST /account/register`       | BRC-104 | `{ username, displayName?, avatarOrigin? }` → account. 400 invalid, 409 taken / already registered. Idempotent for the same username.      |
+| `PUT /account/profile`         | BRC-104 | `{ displayName?, avatarOrigin? }`; absent = unchanged, `null` = clear. 404 when unregistered.                                              |
+| `/.well-known/bsvalias`        | public  | Built per request Host so one process answers both apexes                                                                                  |
+| `/bsvalias/*`                  | public  | Dispatch by domain: `userDomain` → accounts, else OpNS; both gated on account                                                              |
+| `POST /messagebox/sendMessage` | BRC-104 | 403 `ERR_ACCOUNT_REQUIRED` when a recipient has no account                                                                                 |
 
 Code:
 
