@@ -100,8 +100,14 @@ function deduceRecovery(
 	return -1
 }
 
-/** `|` when the script already has an OP_RETURN, otherwise OP_RETURN. */
+/**
+ * Bytes to put between a script and a SIGMA tape appended to it: nothing when
+ * the script ends in a bare OP_RETURN (that OP_RETURN is the separator), `|`
+ * when it already has an OP_RETURN with data, otherwise OP_RETURN.
+ */
 function sigmaSeparator(script: Script): number[] {
+	const last = script.chunks[script.chunks.length - 1]
+	if (last?.op === OP.OP_RETURN && !last.data?.length) return []
 	return script.chunks.some((c) => c.op === OP.OP_RETURN)
 		? [1, 0x7c]
 		: [OP.OP_RETURN]
@@ -228,7 +234,14 @@ export default class Sigma implements ScriptTemplate {
 				op.op === OP.OP_RETURN || (op.op === 1 && op.data[0] === 0x7c)
 			if (isSeparator) {
 				const next = readOp(pos)
-				if (!next) break
+				if (!next) {
+					// A trailing bare OP_RETURN is the separator for the next SIGMA
+					// appended after it, so that SIGMA signs the bytes before it.
+					if (op.op === OP.OP_RETURN && occurrences === sigmaInstance) {
+						return Hash.sha256(bytes.slice(0, prevPos))
+					}
+					break
+				}
 				pos = next.next
 				if (next.op === 5 && toUTF8(next.data) === SIGMA_PREFIX) {
 					if (occurrences === sigmaInstance) {
@@ -241,6 +254,15 @@ export default class Sigma implements ScriptTemplate {
 		}
 
 		return Hash.sha256(bytes)
+	}
+
+	/**
+	 * Bytes to put between `script` and a SIGMA tape appended to it: nothing
+	 * after a trailing bare OP_RETURN, `|` after an OP_RETURN with data,
+	 * otherwise OP_RETURN.
+	 */
+	static separatorFor(script: Script): number[] {
+		return sigmaSeparator(script)
 	}
 
 	static computeMessageHash(inputHash: number[], dataHash: number[]): number[] {

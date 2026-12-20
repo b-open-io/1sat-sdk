@@ -166,4 +166,27 @@ describe('SIGMA placeholder and seal', () => {
 		expect(Sigma.computeDataHash(twice, 1)).toEqual(Hash.sha256(prefix))
 		expectValidSigma(twice, 0, testAddress, 1)
 	})
+	it('treats a trailing bare OP_RETURN as the separator', async () => {
+		const ctx = createMockContext()
+		const baseBytes = [
+			...new P2PKH().lock(testAddress).toBinary(),
+			OP.OP_RETURN,
+		]
+		const base = Script.fromBinary(baseBytes)
+		const placeholder = await appendSigmaPlaceholder(ctx, base)
+		// SIGMA follows the OP_RETURN directly, with no `|` push in between.
+		expect(placeholder.toBinary()[baseBytes.length]).toBe(5)
+		const sealed = await sealSigma(ctx, placeholder, {
+			txid: dummyTxid,
+			vout: 0,
+		})
+		const bytes = sealed.toBinary()
+		expect(bytes.slice(0, baseBytes.length)).toEqual(baseBytes)
+		expect(bytes[baseBytes.length]).toBe(5)
+		expect(bytes).toHaveLength(placeholder.toBinary().length)
+		expect(Sigma.computeDataHash(sealed)).toEqual(
+			Hash.sha256(baseBytes.slice(0, -1)),
+		)
+		expectValidSigma(sealed)
+	})
 })

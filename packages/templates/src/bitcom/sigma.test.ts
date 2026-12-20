@@ -3,6 +3,7 @@ import {
 	BSM,
 	Hash,
 	OP,
+	P2PKH,
 	PrivateKey,
 	Script,
 	Signature,
@@ -251,5 +252,53 @@ describe('Sigma Protocol', () => {
 		expect(script.chunks.filter((c) => c.op === OP.OP_RETURN)).toHaveLength(1)
 		expect(Sigma.decodeFromScript(script)).toHaveLength(1)
 		expect(Sigma.verifyTransaction(tx)).toBe(true)
+	})
+	it('lock(base) uses a trailing bare OP_RETURN as the separator', () => {
+		const base = Script.fromASM('OP_0 OP_RETURN')
+		const txid =
+			'810755d937913d4228e1a4d192046d96c0642e2678d6a90e1cb794b0c2aeb78c'
+		const tx = new Transaction(
+			1,
+			[{ sourceTXID: txid, sourceOutputIndex: 0 } as TransactionInput],
+			[{ satoshis: 0, lockingScript: base } as TransactionOutput],
+		)
+		// Protocol: the data hash covers the bytes before the OP_RETURN.
+		const dataHash = Sigma.computeDataHash(base)
+		expect(dataHash).toEqual(Hash.sha256([OP.OP_0]))
+		const sigma = Sigma.createSignature(
+			Sigma.computeInputHash(tx, 0),
+			dataHash,
+			privateKey,
+		)
+		tx.outputs[0].lockingScript = sigma.lock(base)
+
+		const bytes = tx.outputs[0].lockingScript.toBinary()
+		expect(bytes.slice(0, 3)).toEqual([OP.OP_0, OP.OP_RETURN, 5])
+		expect(Sigma.decodeFromScript(tx.outputs[0].lockingScript)).toHaveLength(1)
+		expect(Sigma.verifyTransaction(tx)).toBe(true)
+	})
+
+	it('signs a P2PKH that ends in a bare OP_RETURN', () => {
+		const base = Script.fromBinary([
+			...new P2PKH().lock(privateKey.toAddress()).toBinary(),
+			OP.OP_RETURN,
+		])
+		const tx = new Transaction(
+			1,
+			[],
+			[{ satoshis: 1, lockingScript: base } as TransactionOutput],
+		)
+		const { signedTx } = Sigma.signTransaction(tx, privateKey)
+		const script = signedTx.outputs[0].lockingScript
+		const baseBytes = base.toBinary()
+		const bytes = script.toBinary()
+		expect(bytes.slice(0, baseBytes.length)).toEqual(baseBytes)
+		// SIGMA follows the OP_RETURN directly, with no `|` push in between.
+		expect(bytes[baseBytes.length]).toBe(5)
+		expect(Sigma.computeDataHash(script)).toEqual(
+			Hash.sha256(baseBytes.slice(0, -1)),
+		)
+		expect(Sigma.decodeFromScript(script)).toHaveLength(1)
+		expect(Sigma.verifyTransaction(signedTx)).toBe(true)
 	})
 })
