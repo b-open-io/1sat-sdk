@@ -48,10 +48,10 @@
   },
   "devDependencies": {
     "@1sat/client": "workspace:*",
-    "@bsv/sdk": "^4.2.1",
-    "@bsv/wallet-toolbox": "^2.18.2",
+    "@bsv/sdk": "^4.3.0",
+    "@bsv/wallet-toolbox": "^2.19.1",
     "@types/pg": "^8.23.1",
     "pg": "^8.23.1",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }

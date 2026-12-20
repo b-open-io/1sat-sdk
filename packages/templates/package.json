@@ -34,13 +34,13 @@
   "dependencies": {
     "@1sat/types": "workspace:*",
     "@ipld/dag-cbor": "^11.0.0",
-    "cborg": "^7.0.0"
+    "cborg": "^7.0.1"
   },
   "peerDependencies": {
     "@bsv/sdk": "^4.2.1"
   },
   "devDependencies": {
-    "@bsv/sdk": "^4.2.1",
-    "typescript": "^7.0.2"
+    "@bsv/sdk": "^4.3.0",
+    "typescript": "^7.1.2"
   }
 }
