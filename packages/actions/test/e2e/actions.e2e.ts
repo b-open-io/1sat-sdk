@@ -24,10 +24,10 @@ import {
 import { readAssetIdTag } from '@1sat/types'
 import { BSM, PublicKey, Utils } from '@bsv/sdk'
 import {
-	type TestContext,
 	createTestContext,
 	deriveDepositAddress,
 	destroyTestContext,
+	type TestContext,
 } from '../setup'
 
 let primary: TestContext

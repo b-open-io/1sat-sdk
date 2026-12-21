@@ -10,8 +10,8 @@ import type {
 	CreateListingRequest,
 	InscribeRequest,
 	InscribeResult,
-	ListOptions,
 	ListingResult,
+	ListOptions,
 	OneSatEvent,
 	OneSatProvider,
 	OrdinalOutput,
@@ -119,9 +119,7 @@ export interface ExtensionEvent<T = unknown> {
  * Union of all message types
  */
 export type ExtensionMessage =
-	| ExtensionRequest
-	| ExtensionResponse
-	| ExtensionEvent
+	ExtensionRequest | ExtensionResponse | ExtensionEvent
 
 /**
  * Error codes (JSON-RPC compatible)

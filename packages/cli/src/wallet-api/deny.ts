@@ -20,8 +20,8 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks'
 import {
-	type PermissionKey,
 	normalizeOriginator,
+	type PermissionKey,
 	permissionKeyFromRequest,
 	permissionKeysFromGroup,
 } from '@1sat/wallet'

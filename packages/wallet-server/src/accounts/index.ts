@@ -1,3 +1,65 @@
+export {
+	type HandleCertStore,
+	type IssuedHandleCert,
+	KnexHandleCertStore,
+	toDirectAcquireArgs,
+} from './certs.js'
+export {
+	type AccountCertifyInput,
+	type AccountCertifyResult,
+	AccountClient,
+	type AccountProfileInput,
+	type AccountRegisterInput,
+	type AccountRegisterResult,
+	type DirectCertificate,
+} from './client.js'
+export { issueHandleCert } from './issueCert.js'
+export { mountPaymentRoute, type PaymentRouteDeps } from './paymentRoute.js'
+
+export {
+	BYTES_PER_GB,
+	type CapacityInput,
+	type CapacityResult,
+	computeCapacity,
+	quoteRefundedCharge,
+	type RefundedQuote,
+	type RefundedQuoteInput,
+	refundCreditSats,
+} from './pricing.js'
+export {
+	blockLabel,
+	bytesLabel,
+	countPaymentsForPayer,
+	latestActivePaymentForPayer,
+	listPaymentsForPayer,
+	nextPaymentDerivation,
+	PAYMENT_LABEL,
+	type PaymentRecord,
+	payerLabel,
+} from './queries.js'
+export {
+	type AccountView,
+	accountView,
+	mountRegistrationRoutes,
+	type RegistrationRouteDeps,
+	registrationStatus,
+	USERNAME_RULES,
+} from './registrationRoutes.js'
+export {
+	type Account,
+	type AccountProfile,
+	type AccountStore,
+	AlreadyRegisteredError,
+	AVATAR_ORIGIN_RE,
+	DISPLAY_NAME_MAX,
+	KnexAccountStore,
+	NotRegisteredError,
+	normalizeAvatarOrigin,
+	normalizeDisplayName,
+	normalizeUsername,
+	USERNAME_RE,
+	UsernameTakenError,
+} from './store.js'
 export type {
 	AccountStatusResponse,
 	AccountsConfig,
@@ -8,65 +70,3 @@ export type {
 	RegistrationStatus,
 	WalletServerAccounts,
 } from './types.js'
-export {
-	type Account,
-	type AccountProfile,
-	type AccountStore,
-	AVATAR_ORIGIN_RE,
-	AlreadyRegisteredError,
-	DISPLAY_NAME_MAX,
-	KnexAccountStore,
-	NotRegisteredError,
-	USERNAME_RE,
-	UsernameTakenError,
-	normalizeAvatarOrigin,
-	normalizeDisplayName,
-	normalizeUsername,
-} from './store.js'
-export {
-	type AccountView,
-	type RegistrationRouteDeps,
-	USERNAME_RULES,
-	accountView,
-	mountRegistrationRoutes,
-	registrationStatus,
-} from './registrationRoutes.js'
-export {
-	AccountClient,
-	type AccountCertifyInput,
-	type AccountCertifyResult,
-	type AccountProfileInput,
-	type AccountRegisterInput,
-	type AccountRegisterResult,
-	type DirectCertificate,
-} from './client.js'
-
-export {
-	BYTES_PER_GB,
-	computeCapacity,
-	quoteRefundedCharge,
-	refundCreditSats,
-	type CapacityInput,
-	type CapacityResult,
-	type RefundedQuote,
-	type RefundedQuoteInput,
-} from './pricing.js'
-export {
-	type PaymentRecord,
-	PAYMENT_LABEL,
-	blockLabel,
-	bytesLabel,
-	countPaymentsForPayer,
-	latestActivePaymentForPayer,
-	listPaymentsForPayer,
-	nextPaymentDerivation,
-	payerLabel,
-} from './queries.js'
-export { mountPaymentRoute, type PaymentRouteDeps } from './paymentRoute.js'
-export {
-	KnexHandleCertStore,
-	toDirectAcquireArgs,
-	type HandleCertStore,
-	type IssuedHandleCert,
-} from './certs.js'
-export { issueHandleCert } from './issueCert.js'

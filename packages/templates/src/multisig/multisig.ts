@@ -166,6 +166,7 @@ function buildPreimage(
  * await tx.sign()
  * ```
  */
+// biome-ignore lint/complexity/noStaticOnlyClass: public API of @1sat/templates (exported as P2MS from the package index); turning it into functions would break consumers
 export default class P2MS {
 	/**
 	 * Builds a P2MS locking script.
@@ -242,7 +243,7 @@ export default class P2MS {
 				let valid = true
 				for (let j = thresholdIdx + 1; j <= thresholdIdx + total; j++) {
 					const c = chunks[j]
-					if (!c.data || c.data.length !== 33) {
+					if (c.data?.length !== 33) {
 						valid = false
 						break
 					}

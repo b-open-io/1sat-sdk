@@ -1,18 +1,18 @@
 import {
 	type AvailableProvider,
 	type ConnectWalletResult,
-	type DisconnectReason,
-	type WalletProviderConfig,
-	type WalletSession,
 	connectWallet,
 	createWalletSession,
+	type DisconnectReason,
 	getAvailableProviders,
 	reconnectSigmaWallet,
+	type WalletProviderConfig,
+	type WalletSession,
 } from '@1sat/connect'
 import type { WalletInterface } from '@bsv/sdk'
 import {
-	type ReactNode,
 	createContext,
+	type ReactNode,
 	useCallback,
 	useContext,
 	useEffect,
@@ -22,11 +22,7 @@ import {
 } from 'react'
 
 export type WalletStatus =
-	| 'disconnected'
-	| 'detecting'
-	| 'selecting'
-	| 'connecting'
-	| 'connected'
+	'disconnected' | 'detecting' | 'selecting' | 'connecting' | 'connected'
 
 export interface WalletContextValue {
 	wallet: WalletInterface | null

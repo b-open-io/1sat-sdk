@@ -26,7 +26,7 @@ import type { CreateActionInput, CreateActionOutput } from '@bsv/sdk'
 import type { Action } from '../types.js'
 import { colorRemittance, newColorCustody, selfColorLock } from './custody.js'
 import { listColorHoldings, sourceBeef } from './listing.js'
-import { INVALID_ASSET_ID, colorPlanLabels, isColorAssetId } from './plan.js'
+import { colorPlanLabels, INVALID_ASSET_ID, isColorAssetId } from './plan.js'
 
 /** BRC-207 token inputs sign with P2PKH; the module sizes them the same way. */
 const TOKEN_INPUT_UNLOCK_LENGTH = 108

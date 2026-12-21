@@ -17,7 +17,7 @@ import {
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type NodeWalletResult, createNodeWallet } from '@1sat/wallet-node'
+import { createNodeWallet, type NodeWalletResult } from '@1sat/wallet-node'
 import { createStorageServer } from '@1sat/wallet-server'
 import { PrivateKey } from '@bsv/sdk'
 import { StorageProvider } from '@bsv/wallet-toolbox'

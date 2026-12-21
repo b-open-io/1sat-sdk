@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import {
 	BYTES_PER_GB,
-	type PaymentForPricing,
 	computeCapacity,
+	type PaymentForPricing,
 	quoteRefundedCharge,
 	refundCreditSats,
 } from '../src/accounts/pricing'

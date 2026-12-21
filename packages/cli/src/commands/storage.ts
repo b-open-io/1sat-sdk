@@ -4,7 +4,7 @@
  */
 
 import { join } from 'node:path'
-import { StorageBunSqlite, nominateInvalidReqs } from '@1sat/wallet-node'
+import { nominateInvalidReqs, StorageBunSqlite } from '@1sat/wallet-node'
 import { StorageProvider } from '@bsv/wallet-toolbox'
 import type { GlobalFlags } from '../args.js'
 import { extractFlag } from '../args.js'

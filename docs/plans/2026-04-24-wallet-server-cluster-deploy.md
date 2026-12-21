@@ -42,32 +42,32 @@ That's the entire code change. One line, resolves precedence as env > config > d
 
 ```js
 module.exports = {
-  apps: [
-    {
-      name: 'wallet-monitor',
-      script: 'bunx',
-      args: '@1sat/cli@latest serve monitor',
-      interpreter: 'none',
-      instances: 1,
-      exec_mode: 'fork',
-      max_memory_restart: '1G',
-      env: { NODE_ENV: 'production' },
-    },
-    {
-      name: 'wallet-server',
-      script: 'bunx',
-      args: '@1sat/cli@latest serve wallet',
-      interpreter: 'none',
-      instances: 4,
-      exec_mode: 'fork',
-      max_memory_restart: '1G',
-      increment_var: 'ONESAT_PORT',
-      env: {
-        NODE_ENV: 'production',
-        ONESAT_PORT: 8101,
-      },
-    },
-  ],
+	apps: [
+		{
+			name: 'wallet-monitor',
+			script: 'bunx',
+			args: '@1sat/cli@latest serve monitor',
+			interpreter: 'none',
+			instances: 1,
+			exec_mode: 'fork',
+			max_memory_restart: '1G',
+			env: { NODE_ENV: 'production' },
+		},
+		{
+			name: 'wallet-server',
+			script: 'bunx',
+			args: '@1sat/cli@latest serve wallet',
+			interpreter: 'none',
+			instances: 4,
+			exec_mode: 'fork',
+			max_memory_restart: '1G',
+			increment_var: 'ONESAT_PORT',
+			env: {
+				NODE_ENV: 'production',
+				ONESAT_PORT: 8101,
+			},
+		},
+	],
 }
 ```
 
@@ -123,6 +123,7 @@ server {
 ```
 
 Notes:
+
 - `hash $http_x_bsv_auth_identity_key consistent;` — nginx lowercases header names, so this matches the `x-bsv-auth-identity-key` header BRC-103/104 peers send on every request.
 - `consistent` uses ketama hashing so adding/removing upstream servers only reshuffles ~1/N of peers, not all of them.
 - If a request arrives with no identity-key header (health check, etc.), nginx falls back to distributing across upstreams — correctness is unaffected because those non-auth paths don't use the session cache.

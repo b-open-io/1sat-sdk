@@ -16,11 +16,11 @@ import type { HandleCertStore } from './certs.js'
 import { createAccountsPaymentMiddleware } from './paymentMiddleware.js'
 import { quoteRefundedCharge } from './pricing.js'
 import {
-	PAYMENT_LABEL,
 	blockLabel,
 	bytesLabel,
 	latestActivePaymentForPayer,
 	nextPaymentDerivation,
+	PAYMENT_LABEL,
 	payerLabel,
 } from './queries.js'
 import {

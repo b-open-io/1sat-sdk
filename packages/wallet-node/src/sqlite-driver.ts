@@ -8,14 +8,7 @@
  */
 
 export type SqliteParam =
-	| string
-	| number
-	| bigint
-	| boolean
-	| null
-	| undefined
-	| Buffer
-	| Uint8Array
+	string | number | bigint | boolean | null | undefined | Buffer | Uint8Array
 
 export interface SqliteStatement {
 	/** First row, or null when none. */

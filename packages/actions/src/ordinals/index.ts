@@ -5,17 +5,21 @@
  * Returns WalletOutput[] directly from the SDK - no custom mapping needed.
  */
 
-import { MAP as MAPTemplate, buildInscriptionScript } from '@1sat/templates'
-import { OrdLock, OrdLockV2 } from '@1sat/templates'
 import {
-	ORDLOCK_V2_TAG,
+	buildInscriptionScript,
+	MAP as MAPTemplate,
+	OrdLock,
+	OrdLockV2,
+} from '@1sat/templates'
+import {
 	buildInputAssetLabel,
 	displayNameForCi,
 	nameFromMap,
+	ORDLOCK_V2_TAG,
 	ordinalTagsFromMetadata,
+	parseOutpoint,
 	readAssetIdTag,
 } from '@1sat/types'
-import { parseOutpoint } from '@1sat/types'
 import {
 	type BEEF,
 	Beef,
@@ -91,8 +95,6 @@ export async function resolveOrdinalTags(
 				const ct = tag.slice(5)
 				// Prefer values with a subtype slash over category-only.
 				if (!contentType || (!contentType.includes('/') && ct.includes('/'))) {
-					contentType = ct
-				} else if (!contentType) {
 					contentType = ct
 				}
 			}

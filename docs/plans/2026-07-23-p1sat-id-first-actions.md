@@ -2,7 +2,7 @@
 
 **Status:** In progress (uncommitted implementation)  
 **Date:** 2026-07-23  
-**CLI/skills execution plan:** [2026-07-23-cli-id-first-wiring.md](./2026-07-23-cli-id-first-wiring.md)  
+**CLI/skills execution plan:** [2026-07-23-cli-id-first-wiring.md](./2026-07-23-cli-id-first-wiring.md)
 
 ## Problem
 
@@ -43,11 +43,11 @@
 
 ### OpNS (`opns`)
 
-| Kind | Actions / paths |
-|------|------------------|
-| Ingress | `internalizeOpns` (mint); `internalizeBeef` / owner sync; `sweepOrdinals` (OpNS class); market purchase (today generic `purchaseOrdinal`) |
-| Self-moves | register, deregister, list, cancel listing, transfer-to-self |
-| External | transfer-out (no basket on our recipient out) |
+| Kind       | Actions / paths                                                                                                                           |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Ingress    | `internalizeOpns` (mint); `internalizeBeef` / owner sync; `sweepOrdinals` (OpNS class); market purchase (today generic `purchaseOrdinal`) |
+| Self-moves | register, deregister, list, cancel listing, transfer-to-self                                                                              |
+| External   | transfer-out (no basket on our recipient out)                                                                                             |
 
 - Ingress stamps full tags: `opns`, `type:application/op-ns`, `origin:…`, `name:…`, `id:…` (mint origin = mint delivery outpoint **only at ingress**).
 - Self-moves: **id-first lookup**, OPNS basket, carry tags (no `resolveOrdinalTags` for filing).
@@ -97,11 +97,11 @@
 
 Default list behavior should match the model:
 
-| Action | Default | Optional |
-|--------|---------|----------|
-| `getOpnsNames` | metadata: tags + CI (no BEEF) | `include: 'entire transactions'` if needed |
-| `getOrdinals` (and similar) | same — **tags by default**, not BEEF | entire transactions on demand |
-| Token list / balances | metadata; no full BEEF unless spending path needs it | |
+| Action                      | Default                                              | Optional                                   |
+| --------------------------- | ---------------------------------------------------- | ------------------------------------------ |
+| `getOpnsNames`              | metadata: tags + CI (no BEEF)                        | `include: 'entire transactions'` if needed |
+| `getOrdinals` (and similar) | same — **tags by default**, not BEEF                 | entire transactions on demand              |
+| Token list / balances       | metadata; no full BEEF unless spending path needs it |                                            |
 
 Spend path: **id → lookup** (tags + BEEF in one tagged `listOutputs`), or caller passes BEEF only for external inputs.
 
@@ -124,16 +124,16 @@ Spend path: **id → lookup** (tags + BEEF in one tagged `listOutputs`), or call
 
 After actions change, update all first-party callers. Expect API shifts: pass **`id:`** instead of full stale `WalletOutput` where we require it; stop requesting BEEF on every list.
 
-| Area | Examples |
-|------|----------|
-| **1sat-name** | My Names (list/cancel/register/transfer), mine internalize, jobs held-check (`getOpnsNames` metadata) |
-| **@1sat/cli** | `opns *`, `ordinals *`, token send, list commands |
-| **yours-wallet** | OpNS manager, ordinals UI, unlock, lists |
-| **wallet-desktop** | RPC handlers (`getOpnsNames`, transfers, lists) |
-| **wallet-server / hosting** | any action wrappers |
-| **1sat-website** | wallet OpNS/ordinals pages |
-| **Skills / docs** | opns, ordinals, action-patterns, CLI skill |
-| **Tests** | actions unit/integration; any e2e that assumed list+BEEF |
+| Area                        | Examples                                                                                              |
+| --------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **1sat-name**               | My Names (list/cancel/register/transfer), mine internalize, jobs held-check (`getOpnsNames` metadata) |
+| **@1sat/cli**               | `opns *`, `ordinals *`, token send, list commands                                                     |
+| **yours-wallet**            | OpNS manager, ordinals UI, unlock, lists                                                              |
+| **wallet-desktop**          | RPC handlers (`getOpnsNames`, transfers, lists)                                                       |
+| **wallet-server / hosting** | any action wrappers                                                                                   |
+| **1sat-website**            | wallet OpNS/ordinals pages                                                                            |
+| **Skills / docs**           | opns, ordinals, action-patterns, CLI skill                                                            |
+| **Tests**                   | actions unit/integration; any e2e that assumed list+BEEF                                              |
 
 Also: extension store builds must pick up published actions or they keep old filing bugs.
 

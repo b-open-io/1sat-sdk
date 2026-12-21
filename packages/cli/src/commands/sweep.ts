@@ -5,10 +5,10 @@
  */
 
 import {
-	SWEEP_BATCH_SIZE,
 	bsv21SweepBatches,
 	groupBsv20Tokens,
 	prepareSweepInputs,
+	SWEEP_BATCH_SIZE,
 	scanAddress,
 	sweepBsv,
 	sweepBsv20,
@@ -31,10 +31,10 @@ import {
 } from '../output.js'
 import { type SweepClass, selectedSweepClasses } from './sweep-classes.js'
 import {
-	type SweepPlan,
 	buildSweepPlan,
 	describePlan,
 	planHasWork,
+	type SweepPlan,
 } from './sweep-plan.js'
 
 export async function handleSweepCommand(

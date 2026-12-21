@@ -1,5 +1,3 @@
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { parseOutpoint } from '@1sat/types'
 import {
 	AlertCircle,
@@ -15,6 +13,8 @@ import {
 	XCircle,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import type { OrdinalInfo } from '../../../shared/types.js'
 import { ORDFS_BASE } from '../../lib/url-parser'
 import { rpc } from '../../rpc'

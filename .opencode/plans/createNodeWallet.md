@@ -11,6 +11,7 @@ Split `@1sat/wallet` into three packages to cleanly separate browser and node de
 ## Current State
 
 `@1sat/wallet` has three entrypoints (`./`, `./browser`, `./node`) but both toolbox packages are peer dependencies, causing:
+
 - Type conflicts requiring `as unknown as` casts
 - Both packages potentially installed regardless of which entrypoint is used
 - Awkward optional peer dependency configuration
@@ -20,6 +21,7 @@ Split `@1sat/wallet` into three packages to cleanly separate browser and node de
 ### `packages/wallet` (`@1sat/wallet`)
 
 Base package with shared code:
+
 - `OneSatWallet` class
 - All indexers (FundIndexer, LockIndexer, InscriptionIndexer, etc.)
 - Address sync (AddressManager, AddressSyncManager, etc.)
@@ -33,24 +35,28 @@ Base package with shared code:
 ### `packages/wallet-browser` (`@1sat/wallet-browser`)
 
 Browser-specific:
+
 - `createWebWallet` factory
 - `fullSync` (browser variant)
 - Re-exports from `@bsv/wallet-toolbox-mobile` (StorageIdb, Monitor, etc.)
 - Re-exports everything from `@1sat/wallet`
 
 **Dependencies:**
+
 - `@1sat/wallet` (direct)
 - `@bsv/wallet-toolbox-mobile` (peer)
 
 ### `packages/wallet-node` (`@1sat/wallet-node`)
 
 Node/Bun-specific:
+
 - `createNodeWallet` factory
 - `fullSyncNode`
 - Re-exports from `@bsv/wallet-toolbox` (StorageKnex, StorageSqlite, Monitor, etc.)
 - Re-exports everything from `@1sat/wallet`
 
 **Dependencies:**
+
 - `@1sat/wallet` (direct)
 - `@bsv/wallet-toolbox` (peer)
 - `knex` (peer)
@@ -60,6 +66,7 @@ Node/Bun-specific:
 ### Files to move
 
 From `packages/wallet/src/`:
+
 - `factory/createWebWallet.ts` → `packages/wallet-browser/src/`
 - `factory/fullSync.ts` → `packages/wallet-browser/src/`
 - `browser.ts` → `packages/wallet-browser/src/index.ts` (merged)
@@ -82,6 +89,7 @@ From `packages/wallet/src/`:
 ## SDK Exports
 
 Update `packages/sdk/package.json` exports:
+
 - `./wallet` → `@1sat/wallet`
 - `./wallet/browser` → `@1sat/wallet-browser`
 - `./wallet/node` → `@1sat/wallet-node`

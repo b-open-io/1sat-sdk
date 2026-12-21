@@ -1,5 +1,5 @@
-import { BSV21_BASKET, LOCK_BASKET, OPNS_BASKET } from '@1sat/types'
 import { BSV21 } from '@1sat/templates'
+import { BSV21_BASKET, LOCK_BASKET, OPNS_BASKET } from '@1sat/types'
 import { Script } from '@bsv/sdk'
 import type {
 	EnrichedIntent,
@@ -166,9 +166,7 @@ function copyable(key: string, full: string): PromptDetailRow {
 
 function contentTypeFromTags(tags: string[] | undefined): string | undefined {
 	if (!tags?.length) return undefined
-	const types = tags
-		.filter((t) => t.startsWith('type:'))
-		.map((t) => t.slice(5))
+	const types = tags.filter((t) => t.startsWith('type:')).map((t) => t.slice(5))
 	if (!types.length) return undefined
 	const specific = types.find((t) => t.includes('/'))
 	return specific ?? types[types.length - 1]
@@ -220,7 +218,10 @@ function formatTokenAmt(amt: string, dec?: number): string {
 }
 
 /** Prefer live script decode over tags — external sends often have no tags. */
-function tokenAmtFromOutput(out: EnrichedOutput | undefined, leg: TxLeg): string | undefined {
+function tokenAmtFromOutput(
+	out: EnrichedOutput | undefined,
+	leg: TxLeg,
+): string | undefined {
 	if (leg.tokenAmt) return leg.tokenAmt
 	const tagged = tagFrom(leg.tags, 'amt')
 	if (tagged) return tagged
@@ -249,10 +250,7 @@ function isMintOp(op: string | undefined): boolean {
 	if (!op) return false
 	const o = op.toLowerCase()
 	return (
-		o === 'mint' ||
-		o === 'deploy+mint' ||
-		o === 'deploy+auth' ||
-		o === 'auth'
+		o === 'mint' || o === 'deploy+mint' || o === 'deploy+auth' || o === 'auth'
 	)
 }
 
@@ -603,8 +601,7 @@ function panelFromOrdinalEdge(
 				meta.push({
 					key: 'Sign',
 					value:
-						edge.create.sealKind === 'sigma' ||
-						edge.create.template === 'sigma'
+						edge.create.sealKind === 'sigma' || edge.create.template === 'sigma'
 							? 'BAP identity (Sigma)'
 							: 'Script data',
 				})
@@ -657,16 +654,14 @@ function panelFromOrdinalEdge(
 		}
 	}
 
-	const contentTypeResolved =
-		edge.create?.contentType ?? contentType
+	const contentTypeResolved = edge.create?.contentType ?? contentType
 	const previewKind = previewKindFromContentType(contentTypeResolved)
 	const inlineText = edge.create?.inscriptionText
 	const inlineImage = edge.create?.inscriptionDataUrl
 	// Reinscribe: new body is the output script. Don't fall back to origin
 	// URL — that's the spent inscription, shown on `prior`.
 	const mediaUrl =
-		inlineImage ??
-		(edge.operation === 'reinscribe' ? undefined : originUrl)
+		inlineImage ?? (edge.operation === 'reinscribe' ? undefined : originUrl)
 	const prior =
 		edge.operation === 'reinscribe'
 			? priorPreviewFromSpend(edge.spend, contentUrls, originUrl)

@@ -11,7 +11,7 @@
 
 Three findings, one root cause.
 
-1. **The trust badge is dApp-forgeable.** `extractTrust` reads a `trust:` tag from inputs *or*
+1. **The trust badge is dApp-forgeable.** `extractTrust` reads a `trust:` tag from inputs _or_
    outputs. Outputs are dApp-authored, so `trust:verified` renders a green Verified pill with no
    verification behind it. It is the one element whose entire purpose is to assert that the wallet
    checked something.
@@ -37,15 +37,16 @@ tag could not be written even in principle. Any `trust:` tag in storage is there
 meaningless or a lie, and must not influence the card.
 
 **Therefore:**
+
 - `extractTrust` stops reading tags entirely and derives state from the live lookup result.
-- `stampListingMetaTags` stops *writing* `trust:` onto purchase outputs.
+- `stampListingMetaTags` stops _writing_ `trust:` onto purchase outputs.
 - Nothing persisted can affect the badge.
 
-| State | Meaning |
-|---|---|
-| `verified` | service answered **for this origin** and agreed with the committed value |
-| `mismatch` | service answered for this origin and returned something different |
-| `unverified` | no service configured, no response, timed out, **or no record found** |
+| State        | Meaning                                                                  |
+| ------------ | ------------------------------------------------------------------------ |
+| `verified`   | service answered **for this origin** and agreed with the committed value |
+| `mismatch`   | service answered for this origin and returned something different        |
+| `unverified` | no service configured, no response, timed out, **or no record found**    |
 
 `unverified` is the safe default and must never read as an endorsement in the UI.
 
@@ -79,11 +80,11 @@ assets in the intent.
 
 ### What each family checks
 
-| Family | Call | Confirms |
-|---|---|---|
-| Ordinal | `ordfs.bulkMetadata(origins)` | contentType, contentLength (the missing `size`), origin, name from `map` |
-| OpNS | `opns.getOrigin(name)` / `validateOrigins(outpoints)` | the name resolves to the origin being bought |
-| BSV21 | `bsv21.validateOutputs(...)` / `getTokenDetails(id)` | token is active/funded; sym and decimals |
+| Family  | Call                                                  | Confirms                                                                 |
+| ------- | ----------------------------------------------------- | ------------------------------------------------------------------------ |
+| Ordinal | `ordfs.bulkMetadata(origins)`                         | contentType, contentLength (the missing `size`), origin, name from `map` |
+| OpNS    | `opns.getOrigin(name)` / `validateOrigins(outpoints)` | the name resolves to the origin being bought                             |
+| BSV21   | `bsv21.validateOutputs(...)` / `getTokenDetails(id)`  | token is active/funded; sym and decimals                                 |
 
 `bulkMetadata` accepts a `:seq` suffix (`txid_0:-2`) for origin resolution, so one request covers
 every asset on the card.
@@ -93,24 +94,24 @@ every asset on the card.
 - **Purchases** — the reason this exists. Nothing is wallet-owned, so a service is the only source.
 - **Transfers / list / cancel** — the wallet re-lookup by `id` is already trustworthy; a service
   answer is confirmation, and should upgrade `unverified` → `verified` rather than being required.
-- **Inscribe** — the output *is* the envelope, so type and size parse straight from the script. No
+- **Inscribe** — the output _is_ the envelope, so type and size parse straight from the script. No
   network call needed; do this independently of services.
 
 ## Changes by file
 
-| File | Change |
-|---|---|
-| `permission-module/src/createOneSatPermissionModule.ts` | accept optional services; thread into `deps` |
-| `permission-module/src/enrichIntent.ts` | `extractTrust` derives from lookups, not tags; add verification pass |
-| `permission-module/src/handlers.ts` | pass verified fields + trust through to the prompt |
-| `permission-module-ui/src/OneSatPermissionPrompt.tsx` | render size; make `unverified` visually distinct from `verified` |
-| `actions/src/apply/resolveListingMeta.ts` | stop writing `trust:` in `stampListingMetaTags` |
-| hosts (yours-wallet, test-app, wallet-desktop) | pass services when constructing the module |
+| File                                                    | Change                                                               |
+| ------------------------------------------------------- | -------------------------------------------------------------------- |
+| `permission-module/src/createOneSatPermissionModule.ts` | accept optional services; thread into `deps`                         |
+| `permission-module/src/enrichIntent.ts`                 | `extractTrust` derives from lookups, not tags; add verification pass |
+| `permission-module/src/handlers.ts`                     | pass verified fields + trust through to the prompt                   |
+| `permission-module-ui/src/OneSatPermissionPrompt.tsx`   | render size; make `unverified` visually distinct from `verified`     |
+| `actions/src/apply/resolveListingMeta.ts`               | stop writing `trust:` in `stampListingMetaTags`                      |
+| hosts (yours-wallet, test-app, wallet-desktop)          | pass services when constructing the module                           |
 
 ## Non-goals
 
 - Blocking or rejecting on `mismatch` — surface it, let the user decide.
-- Making any host *require* a reachable ORDFS or overlay.
+- Making any host _require_ a reachable ORDFS or overlay.
 - Content preview fetching beyond what `contentUrls` already does.
 
 ## Decided: pass `OneSatServices`

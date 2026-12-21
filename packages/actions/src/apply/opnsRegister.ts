@@ -2,9 +2,9 @@ import {
 	IDENTITY_FIELD,
 	OPNS_BASKET,
 	OPNS_REGISTER_COUNTERPARTY,
+	opnsRegisterKeyId,
 	P1SAT_PROTOCOL,
 	PROFILE_FIELD,
-	opnsRegisterKeyId,
 } from '@1sat/types'
 import { decodeProfile, fieldPairs, isIdentityKey } from '@1sat/utils'
 import {

@@ -8,18 +8,18 @@
 
 import { Inscription, OpNS, OrdLockV2 } from '@1sat/templates'
 import {
+	buildInputAssetLabel,
+	formatOrdinalOutpoint,
 	IDENTITY_FIELD,
 	OPNS_BASKET,
 	OPNS_PUBLISHED_TAG,
 	OPNS_REGISTER_COUNTERPARTY,
 	OPNS_REGISTER_SIG_PLACEHOLDER_LEN,
 	ORDLOCK_V2_TAG,
-	P1SAT_PROTOCOL,
-	PROFILE_FIELD,
-	buildInputAssetLabel,
-	formatOrdinalOutpoint,
 	opnsRegisterKeyId,
 	outpointToWire,
+	P1SAT_PROTOCOL,
+	PROFILE_FIELD,
 	parseOutpoint,
 	readAssetIdTag,
 } from '@1sat/types'
@@ -37,14 +37,14 @@ import {
 	type WalletProtocol,
 } from '@bsv/sdk'
 import { prepareP1SatArgs } from '../apply/index.js'
+import type { OrdinalTransferDelivery } from '../ordinals/index.js'
 import {
-	buildOrdLockScript,
 	buildOrdinalTransferDelivery,
+	buildOrdLockScript,
 	buyOrdinal,
 	defaultPayAddress,
 	deriveCancelAddressInternal,
 } from '../ordinals/index.js'
-import type { OrdinalTransferDelivery } from '../ordinals/index.js'
 import type { Action, ActionOptions, OneSatContext } from '../types.js'
 import {
 	executeTrackedAction,

@@ -48,6 +48,7 @@ export interface CosignData {
  * const fullUnlock = Cosign.approverUnlock(approverSigDER, sigHashFlag, ownerUnlock)
  * ```
  */
+// biome-ignore lint/complexity/noStaticOnlyClass: public API of @1sat/templates (exported as Cosign from the package index); turning it into functions would break consumers
 export default class Cosign {
 	/**
 	 * Decodes a Cosign from a script

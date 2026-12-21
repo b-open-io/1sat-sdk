@@ -1,14 +1,11 @@
-import { BSV20, BSV21, type BSV20TokenData, type BSV21TokenData } from '@1sat/templates'
 import {
-	BSV21_BASKET,
-	MAX_TOKEN_SUPPLY,
-	TOKEN_CONTENT_TYPE,
-} from '@1sat/types'
-import {
-	type CreateActionOutput,
-	P2PKH,
-	type WalletOutput,
-} from '@bsv/sdk'
+	BSV20,
+	type BSV20TokenData,
+	BSV21,
+	type BSV21TokenData,
+} from '@1sat/templates'
+import { BSV21_BASKET, MAX_TOKEN_SUPPLY, TOKEN_CONTENT_TYPE } from '@1sat/types'
+import { type CreateActionOutput, P2PKH, type WalletOutput } from '@bsv/sdk'
 import {
 	bsv21FieldsFromOutput,
 	bsv21FilterTags,
@@ -20,9 +17,7 @@ export type Bsv21Transfer = Required<Pick<BSV21TokenData, 'id' | 'amt'>>
 export type Bsv20Transfer = Required<Pick<BSV20TokenData, 'tick' | 'amt'>>
 export type ListedTransfer = Bsv21Transfer | Bsv20Transfer
 
-export function isBsv21Transfer(
-	token: ListedTransfer,
-): token is Bsv21Transfer {
+export function isBsv21Transfer(token: ListedTransfer): token is Bsv21Transfer {
 	return 'id' in token
 }
 

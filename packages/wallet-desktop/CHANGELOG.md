@@ -3,6 +3,7 @@
 ## [0.0.11] - 2026-03-26
 
 ### Added
+
 - Universal launcher overlay — Raycast-style address bar with Cmd+K
 - Address bar click opens launcher with bookmarked apps grid, fuzzy search, AI fallback
 - classifyInput() pattern matching: bookmarks, URLs, outpoints, internal pages, AI queries
@@ -12,6 +13,7 @@
 - AI chat proper empty state when no model configured
 
 ### Fixed
+
 - Cmd+W now works when webview has focus (native menu accelerator bypasses CEF)
 - Setup wizard shows for accounts that never completed onboarding (was auto-skipping)
 - New tab page opens on startup instead of wallet/overview
@@ -21,6 +23,7 @@
 ## [0.0.10] - 2026-03-25
 
 ### Added
+
 - Multi-window per profile — each account opens in its own window (singleton by account ID), like Chrome profiles
 - Concurrent wallet instances — multiple wallets run simultaneously, one per open window
 - Profile page rewrite — banner image, overlapping avatar, centered name/description/BAP ID, matching sigma-auth design
@@ -37,6 +40,7 @@
 - Per-account appearance mode (light/dark/system saved per profile)
 
 ### Fixed
+
 - Agent sidebar inline styles converted to Tailwind classes (broken oklch colors)
 - Traffic light padding increased, light mode tab bar darkened for visibility
 - Address bar text centering
@@ -46,12 +50,14 @@
 - New tab auto-focuses address bar
 
 ### Removed
+
 - ProfileSetup.tsx — replaced by onboarding wizard Profile step
 - import-wallet.tsx — replaced by unified Use Backup flow
 
 ## [0.0.9] - 2026-03-25
 
 ### Added
+
 - Multi-account support with Chrome-style profile picker on startup
 - Per-account Secure Enclave keys and isolated wallet databases
 - Profile setup flow after account creation (name input, color picker, live avatar preview)
@@ -63,6 +69,7 @@
 - Bundle CEF on macOS for consistent Chromium rendering
 
 ### Fixed
+
 - Secure Enclave key isolation per build channel (dev/stable/canary no longer overwrite each other)
 - Drag region cursor now shows pointer instead of text cursor
 - Address bar text vertical centering
@@ -74,17 +81,20 @@
 ## [0.0.8] - 2026-03-25
 
 ### Added
+
 - Auto-updater: check on launch, hourly background checks, manual trigger via menu
 - "Check for Updates..." app menu item
 - Settings About tab: version/channel/hash display, live update status, Restart to Update button
 
 ### Fixed
+
 - Agent sidebar: removed all custom --agent-* CSS variables, uses standard theme vars
 - AI chat, context menu: replaced agent gradient/accent vars with primary/muted-foreground
 
 ## [0.0.7] - 2026-03-25
 
 ### Added
+
 - Light/Dark/System appearance toggle in Settings > General
 - `useAppearance` hook with localStorage persistence and system preference detection
 - `bootstrapTheme()` prevents flash of wrong theme before React renders
@@ -92,6 +102,7 @@
 - ThemeToken re-applies automatically when appearance mode changes
 
 ### Fixed
+
 - 10 view files: replaced hardcoded Tailwind colors with theme CSS variables
 - AI elements: added dark: variants for status colors
 - Chat: oklch inline styles replaced with bg-primary/text-primary
@@ -104,12 +115,14 @@
 - ThemeToken loaded light mode only — CSS had no .dark class, no light/dark split
 
 ### Changed
+
 - Theme settings redesigned: compact inline UI replaces heavy Card component
 - CSS architecture: :root = light, .dark = dark, @media fallback for system pref
 
 ## [0.0.6] - 2026-03-24
 
 ### Fixed
+
 - Secure Enclave binary missing from production builds — `scripts` was nested inside `build` in electrobun.config.ts but Electrobun reads it at the top level, so postBuild hook never executed
 - postBuild script uses `__dirname` for absolute path resolution instead of relying on CWD
 - postBuild exits fatally if enclave binary not found (was silently skipping)
@@ -120,6 +133,7 @@
 ### Added
 
 **First-Time User Experience**
+
 - Setup wizard after wallet creation — guides through stack, AI, and identity configuration
 - Reusable `Empty` component (shadcn-style) — icon, title, description, optional action button
 - All 13 data views migrated to Empty component with actionable descriptions
@@ -128,6 +142,7 @@
 - `checkAiProvider` RPC handler — Bun-side Ollama detection for the wizard
 
 **Observability**
+
 - Proper evlog integration with `createFsDrain` — NDJSON logs to `~/.1sat-wallet/logs/`
 - `createDrainPipeline` for batched file writes (25 events / 2s)
 - MCP ring buffer drain — `wallet_logs` tool queries last 500 events
@@ -135,6 +150,7 @@
 - `flushLogs()` on app quit
 
 **MCP**
+
 - `1sat mcp-proxy` CLI command with BRC-31 auth + evlog
 - `wallet_logs` MCP tool for live log inspection
 - `.mcp.json` in 1sat plugin — zero-config MCP for agents
@@ -142,11 +158,13 @@
 - MCP skill troubleshooting section
 
 ### Changed
+
 - Stack onboarding banner — better copy, two-line layout with description
 - AI chat model default removed — no more hardcoded `qwen3:14b`
 - evlog drain replaces custom `appendFileSync` wrapper
 
 ### Fixed
+
 - Setup wizard setTimeout cleanup bugs (3 locations) — prevented state updates after unmount
 - AI settings shape mismatch between wizard and settings view (missing `apiKey`)
 - Memoized wizard step callbacks to prevent unnecessary re-effects
@@ -157,6 +175,7 @@
 ### Added
 
 **MCP Server Auth Upgrade**
+
 - BRC-103/104 mutual authentication — server signs responses with derived key
 - `x-bsv-auth-request-id` tracking for per-request signature verification
 - `x-bsv-auth-version` header on all auth responses
@@ -164,10 +183,12 @@
 - Backward compatible with existing BRC-31 (Authrite) clients
 
 **Observability**
+
 - evlog telemetry around window creation: `url_resolved`, `window_created`, `dom_ready`
 - Crash diagnostics: if window fails to launch, evlog events pinpoint the failure stage
 
 ### Fixed
+
 - `@1sat/wallet-node` missing from CI workspace build step (caused "Bundle failed")
 - `@1sat/templates` published v0.0.4 — removed stale `sigma-protocol` import that crashed the bundled app on launch
 - `@1sat/wallet-node` `validateDate` return type fixed (was `string`, should be `Date`)
@@ -176,6 +197,7 @@
 ## [0.0.3] - 2026-03-24
 
 ### Added
+
 - evlog structured logging integration
 - Content type picker in publish wizard
 - Confirm and success steps in send flow
@@ -184,6 +206,7 @@
 - Account switcher, downloads manager, settings security, chat join channel, identity not-published designs
 
 ### Fixed
+
 - Consolidated hardcoded URLs
 - History navigation
 - Increased idle timeout
@@ -192,6 +215,7 @@
 ## [0.0.2] - 2026-03-23
 
 ### Renamed
+
 - "1Sat Wallet" → "1Sat" — app name, menus, manifests, Touch ID prompts
 - `com.1satwallet` → `app.1sat` bundle identifier
 - Domain: `1sat.app`
@@ -199,6 +223,7 @@
 ### Added
 
 **MCP Server (port 3322)**
+
 - 25 tools: browser windows, tab interaction, marketplace, 1sat-stack data, wallet ops
 - BRC-31 authentication with in-memory sessions
 - HTTP Streamable transport with session management
@@ -206,6 +231,7 @@
 - Smoke test script (`scripts/test-mcp-auth.ts`)
 
 **Browser Views**
+
 - Ordinal detail — split layout with ORDFS content preview + metadata panel
 - Token detail — hero header, balance band, History/Info tabs from BSV21 API
 - Transaction detail — inputs/outputs flow, merkle proof, collapsible raw hex
@@ -221,17 +247,20 @@
 - Settings AI — provider config, model selector
 
 **Marketplace**
+
 - `listOrdinal` — list ordinal for sale via OrdLock
 - `cancelListing` — cancel an active listing
 - `purchaseOrdinal` — buy ordinal from marketplace
 - `purchaseBsv21` — buy BSV21 token from OrdLock listing
 
 **bap:// Protocol**
+
 - URL scheme registered with OS (`bap://bapId` → profile, `bap://bapId/message` → DM)
 - BAP ID validated with base58 regex
 - Protocol spec at `docs/protocols/bap-url-scheme.md`
 
 **Navigation**
+
 - Ordinals gallery → detail click
 - Tokens list → detail click
 - History → transaction detail click
@@ -240,20 +269,24 @@
 - OpNS names → 1sat:// content
 
 **Hotkeys**
+
 - Cmd+Shift+I — toggle dev tools
 - Cmd+Shift+J — toggle sync log
 - Link hover tooltip (Chrome-style, internal pages)
 
 **Identity**
+
 - External profile view via `bap://` deep links
 - Follow button (BSocial on-chain post)
 - Message button → DM navigation
 
 **Design**
+
 - 16 new page frames in browser.pen
 - 5 design accuracy fixes from audit
 
 ### Fixed
+
 - Silent launch crash in release builds (missing `sigma-protocol` transitive dependency)
 - setTimeout memory leaks in 4 views (DM, Send, Receive, Sweep)
 - Market view: removed hardcoded fallback data (fail informatively per project rules)

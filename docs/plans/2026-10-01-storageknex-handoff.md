@@ -13,11 +13,11 @@ Single source of truth for wrapping up. Work through "Remaining" in order.
 
 ## Upstream (ts-stack, fork shruggr/ts-stack)
 
-| PR | State |
-|---|---|
+| PR                                               | State                                                                                                                                                                                                                              |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | bsv-blockchain/ts-stack#719 Postgres StorageKnex | Draft, reduced to minimal dialect fixes + paging ORDER BY fix + Postgres tests/CI; `??` bindings commented. Goal: get merged upstream. Branch `feat/storageknex-postgres` (main `ts-stack` checkout). adminStats stays MySQL-only. |
-| #722 mountable StorageServer | Closed (not needed: StorageServer runs standalone). |
-| #723 sync_states unique index | Closed (duplicates came from our StoragePg, not upstream). |
+| #722 mountable StorageServer                     | Closed (not needed: StorageServer runs standalone).                                                                                                                                                                                |
+| #723 sync_states unique index                    | Closed (duplicates came from our StoragePg, not upstream).                                                                                                                                                                         |
 
 ## Interim npm build
 

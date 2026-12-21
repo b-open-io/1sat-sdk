@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noExplicitAny: storage and monitor come from whichever wallet-toolbox build the caller loaded (WalletStorageManager or a raw StorageProvider; the CJS or client Monitor), so no single toolbox type fits, and the returned task must stay assignable to that build's WalletMonitorTask
 export interface NominatedReq {
 	provenTxReqId: number
 	txid: string

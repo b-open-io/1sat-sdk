@@ -113,6 +113,7 @@ export function useProfileCard({
 		setFetchKey((k) => k + 1)
 	}, [])
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: fetchKey is the trigger: refetch() bumps it to force a reload
 	useEffect(() => {
 		if (!bapIdProp && !address) return
 

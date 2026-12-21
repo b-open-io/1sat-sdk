@@ -1,7 +1,3 @@
-import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { Label } from '@/components/ui/label'
-import { cn } from '@/lib/utils'
 import {
 	Code,
 	File as FileIcon,
@@ -19,6 +15,10 @@ import {
 	useRef,
 	useState,
 } from 'react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Label } from '@/components/ui/label'
+import { cn } from '@/lib/utils'
 
 /** Supported file categories for preview rendering */
 type FileCategory = 'image' | 'video' | 'audio' | 'code' | 'other'
@@ -224,7 +224,8 @@ export function InscribeDropzone({
 
 	return (
 		<div className={cn('flex flex-col gap-2', className)}>
-			<div
+			<section
+				aria-label="File drop zone"
 				onDrop={handleDrop}
 				onDragOver={handleDragOver}
 				onDragLeave={handleDragLeave}
@@ -258,7 +259,7 @@ export function InscribeDropzone({
 						aria-label="Choose file to inscribe"
 					/>
 				</div>
-			</div>
+			</section>
 
 			{error && (
 				<p className="text-sm text-destructive" role="alert">

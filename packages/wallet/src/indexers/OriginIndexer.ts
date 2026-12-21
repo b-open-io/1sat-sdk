@@ -1,17 +1,17 @@
 import { HttpError, type OneSatServices } from '@1sat/client'
 import {
-	type IndexSummary,
 	Indexer,
+	type IndexSummary,
 	OPNS_BASKET,
 	ORDINALS_BASKET,
+	ordinalTagsFromMetadata,
 	type ParseContext,
 	type ParseResult,
 	type Txo,
-	ordinalTagsFromMetadata,
 } from '@1sat/types'
 import type { Inscription } from './InscriptionIndexer.js'
-import type { Sigma } from './SigmaIndexer.js'
 import { parseAddress } from './parseAddress.js'
+import type { Sigma } from './SigmaIndexer.js'
 
 export interface Origin {
 	outpoint?: string
@@ -185,60 +185,56 @@ export class OriginIndexer extends Indexer {
 			if (sourceOutpoint) {
 				// Transfer - resolve origin + type via OrdFS. Seq 0 is the origin
 				// (the stack keeps -2 only as a legacy alias for old clients).
-				try {
-					const metadata = await this.services.ordfs.getMetadata(
-						sourceOutpoint,
-						0,
-					)
-					origin.outpoint = metadata.origin || sourceOutpoint
-					origin.nonce = metadata.sequence + 1
+				// No catch here: `resolveOrigins` already established positionally that this is
+				// a transfer, so this output is not its own origin. A 404 means
+				// ORDFS has not indexed the parent yet; anything else means it
+				// is unreachable. Neither justifies inventing an origin, and an
+				// ordinal must not be ingested without one — let the error propagate and leave the
+				// transaction in the queue for a later pass.
+				const metadata = await this.services.ordfs.getMetadata(
+					sourceOutpoint,
+					0,
+				)
+				origin.outpoint = metadata.origin || sourceOutpoint
+				origin.nonce = metadata.sequence + 1
 
-					// Merge inherited map with current
-					if (metadata.map) {
-						origin.map = { ...metadata.map, ...(origin.map || {}) }
-					}
+				// Merge inherited map with current
+				if (metadata.map) {
+					origin.map = { ...metadata.map, ...(origin.map || {}) }
+				}
 
-					// The asset is typed by its ORIGIN's inscription, always — an
-					// inscription on this output is a reinscription (new rev), not the
-					// asset's identity, and stays on txo.data.insc.
-					origin.insc = {
-						file: {
-							hash: '',
-							size: metadata.contentLength,
-							type: metadata.contentType,
-							content: [],
-						},
-					}
+				// The asset is typed by its ORIGIN's inscription, always — an
+				// inscription on this output is a reinscription (new rev), not the
+				// asset's identity, and stays on txo.data.insc.
+				origin.insc = {
+					file: {
+						hash: '',
+						size: metadata.contentLength,
+						type: metadata.contentType,
+						content: [],
+					},
+				}
 
-					// Fetch small text-like content for later indexers (e.g. OpNS name).
-					const contentType = metadata.contentType
-						.split(';')[0]
-						.trim()
-						.toLowerCase()
-					const isTextContent =
-						contentType.startsWith('text/') ||
-						contentType === 'application/json' ||
-						contentType === 'application/op-ns'
-					if (isTextContent && metadata.contentLength <= 1000) {
-						try {
-							const { data } = await this.services.ordfs.getContent(
-								origin.outpoint || sourceOutpoint,
-							)
-							if (data) {
-								originData.content = new TextDecoder().decode(data)
-							}
-						} catch {
-							// Ignore content fetch errors
+				// Fetch small text-like content for later indexers (e.g. OpNS name).
+				const contentType = metadata.contentType
+					.split(';')[0]
+					.trim()
+					.toLowerCase()
+				const isTextContent =
+					contentType.startsWith('text/') ||
+					contentType === 'application/json' ||
+					contentType === 'application/op-ns'
+				if (isTextContent && metadata.contentLength <= 1000) {
+					try {
+						const { data } = await this.services.ordfs.getContent(
+							origin.outpoint || sourceOutpoint,
+						)
+						if (data) {
+							originData.content = new TextDecoder().decode(data)
 						}
+					} catch {
+						// Ignore content fetch errors
 					}
-				} catch (e) {
-					// `resolveOrigins` already established positionally that this is
-					// a transfer, so this output is not its own origin. A 404 means
-					// ORDFS has not indexed the parent yet; anything else means it
-					// is unreachable. Neither justifies inventing an origin, and an
-					// ordinal must not be ingested without one — throw and leave the
-					// transaction in the queue for a later pass.
-					throw e
 				}
 			} else {
 				// New origin

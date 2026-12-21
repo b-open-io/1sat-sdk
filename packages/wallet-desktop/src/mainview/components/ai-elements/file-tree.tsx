@@ -1,12 +1,6 @@
 'use client'
 
 import {
-	Collapsible,
-	CollapsibleContent,
-	CollapsibleTrigger,
-} from '@/components/ui/collapsible'
-import { cn } from '@/lib/utils'
-import {
 	ChevronRightIcon,
 	FileIcon,
 	FolderIcon,
@@ -20,6 +14,12 @@ import {
 	useMemo,
 	useState,
 } from 'react'
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from '@/components/ui/collapsible'
+import { cn } from '@/lib/utils'
 
 interface FileTreeContextType {
 	expandedPaths: Set<string>
@@ -292,6 +292,7 @@ export const FileTreeActions = ({
 	children,
 	...props
 }: FileTreeActionsProps) => (
+	// biome-ignore lint/a11y/useSemanticElements: a generic role=group container is the intended ARIA pattern; <fieldset> implies a form-control group and brings UA styles (min-inline-size, border, padding) that would change layout
 	<div
 		className={cn('ml-auto flex items-center gap-1', className)}
 		onClick={stopPropagation}

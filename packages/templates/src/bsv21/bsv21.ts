@@ -12,12 +12,7 @@ import Inscription from '../inscription/inscription.js'
  * BSV-21 token operation types
  */
 export type BSV21Operation =
-	| 'deploy+mint'
-	| 'deploy+auth'
-	| 'mint'
-	| 'auth'
-	| 'transfer'
-	| 'burn'
+	'deploy+mint' | 'deploy+auth' | 'mint' | 'auth' | 'transfer' | 'burn'
 
 /**
  * BSV-21 token data structure for JSON payload.

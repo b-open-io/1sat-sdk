@@ -1,12 +1,5 @@
 'use client'
 
-import { Button } from '@/components/ui/button'
-import {
-	Collapsible,
-	CollapsibleContent,
-	CollapsibleTrigger,
-} from '@/components/ui/collapsible'
-import { cn } from '@/lib/utils'
 import { useControllableState } from '@radix-ui/react-use-controllable-state'
 import {
 	AlertTriangleIcon,
@@ -25,6 +18,13 @@ import {
 	useRef,
 	useState,
 } from 'react'
+import { Button } from '@/components/ui/button'
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from '@/components/ui/collapsible'
+import { cn } from '@/lib/utils'
 
 // Regex patterns for parsing stack traces
 const STACK_FRAME_WITH_PARENS_REGEX = /^at\s+(.+?)\s+\((.+):(\d+):(\d+)\)$/
@@ -290,6 +290,7 @@ const handleActionsKeyDown = (e: React.KeyboardEvent) => {
 
 export const StackTraceActions = memo(
 	({ className, children, ...props }: StackTraceActionsProps) => (
+		// biome-ignore lint/a11y/useSemanticElements: a generic role=group container is the intended ARIA pattern; <fieldset> implies a form-control group and brings UA styles (min-inline-size, border, padding) that would change layout
 		<div
 			className={cn('flex shrink-0 items-center gap-1', className)}
 			onClick={handleActionsClick}

@@ -16,19 +16,19 @@ Registered as an OS-level URL handler by Electrobun alongside `1sat://`.
 bap://<bapId>[/<action>][?<query>]
 ```
 
-| Component | Required | Description |
-|-----------|----------|-------------|
-| `bapId` | Yes | Base58-encoded BAP identity (25-34 chars) |
-| `action` | No | `message` or `follow`. Defaults to profile view |
-| `query` | No | Reserved for future parameters |
+| Component | Required | Description                                     |
+| --------- | -------- | ----------------------------------------------- |
+| `bapId`   | Yes      | Base58-encoded BAP identity (25-34 chars)       |
+| `action`  | No       | `message` or `follow`. Defaults to profile view |
+| `query`   | No       | Reserved for future parameters                  |
 
 ### 2.1. Routes
 
-| URI | Behavior | Internal Target |
-|-----|----------|-----------------|
-| `bap://<bapId>` | Open profile | `1sat://identity/profile?bapId=<bapId>` |
-| `bap://<bapId>/message` | Open DM | `1sat://dm?bapId=<bapId>` |
-| `bap://<bapId>/follow` | Follow user | BSocial follow tx, then profile |
+| URI                     | Behavior     | Internal Target                         |
+| ----------------------- | ------------ | --------------------------------------- |
+| `bap://<bapId>`         | Open profile | `1sat://identity/profile?bapId=<bapId>` |
+| `bap://<bapId>/message` | Open DM      | `1sat://dm?bapId=<bapId>`               |
+| `bap://<bapId>/follow`  | Follow user  | BSocial follow tx, then profile         |
 
 ## 3. Resolution Flow
 
@@ -42,6 +42,7 @@ bap://<bapId>[/<action>][?<query>]
 ## 4. Messaging (DM)
 
 ### Send
+
 ```
 POST /1sat/messagebox/sendMessage
 Auth: BRC-103/104
@@ -57,6 +58,7 @@ Auth: BRC-103/104
 ```
 
 ### Receive
+
 ```
 POST /1sat/messagebox/listMessages
 Auth: BRC-103/104
@@ -65,6 +67,7 @@ Auth: BRC-103/104
 ```
 
 ### Acknowledge
+
 ```
 POST /1sat/messagebox/acknowledgeMessage
 Auth: BRC-103/104
@@ -77,6 +80,7 @@ Messages are encrypted with BRC-2 (ECIES) using the recipient's identity public 
 ## 5. Follow Action
 
 Creates an on-chain BSocial follow transaction:
+
 - MAP: `{ app: "bsocial", type: "follow", bapId: "<target>" }`
 - Signed with AIP using wallet's BAP signing key
 - Stored in `bsocial` basket with tags
@@ -91,8 +95,8 @@ Creates an on-chain BSocial follow transaction:
 
 ## 7. Implementation Status
 
-| Route | Status |
-|-------|--------|
-| `bap://<bapId>` (profile) | Implemented — deep link + external profile view |
-| `bap://<bapId>/message` | Partial — DM view exists, BRC-103 send not yet wired |
-| `bap://<bapId>/follow` | Not implemented — template exists, action not wired |
+| Route                     | Status                                               |
+| ------------------------- | ---------------------------------------------------- |
+| `bap://<bapId>` (profile) | Implemented — deep link + external profile view      |
+| `bap://<bapId>/message`   | Partial — DM view exists, BRC-103 send not yet wired |
+| `bap://<bapId>/follow`    | Not implemented — template exists, action not wired  |

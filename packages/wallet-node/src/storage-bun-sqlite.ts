@@ -7,13 +7,21 @@
  * a WalletStorageProvider is expected.
  */
 
-import { type SqliteDb, openSqlite } from './sqlite-driver.js'
+import { openSqlite, type SqliteDb } from './sqlite-driver.js'
 
 /** Driver handle; see ./sqlite-driver.ts. */
 type Database = SqliteDb
+
 import type { ListActionsResult, ListOutputsResult, Validation } from '@bsv/sdk'
 import {
 	type AdminStatsResult,
+	applyBrc153ReferenceLabel,
+	asString,
+	getLabelToSpecOp,
+	getListOutputsSpecOp,
+	makeBrc114ActionTimeLabel,
+	outputColumnsWithoutLockingScript,
+	parseBrc114ActionTimeLabels,
 	StorageProvider,
 	type StorageProviderOptions,
 	type TableActionBatch,
@@ -34,13 +42,6 @@ import {
 	type TableTxLabel,
 	type TableTxLabelMap,
 	type TableUser,
-	applyBrc153ReferenceLabel,
-	asString,
-	getLabelToSpecOp,
-	getListOutputsSpecOp,
-	makeBrc114ActionTimeLabel,
-	outputColumnsWithoutLockingScript,
-	parseBrc114ActionTimeLabels,
 	transactionColumnsWithoutRawTx,
 	verifyId,
 	verifyOneOrNone,
@@ -55,9 +56,9 @@ import {
 	type FindForUserSincePagedArgs,
 	type FindMonitorEventsArgs,
 	type FindOutputBasketsArgs,
+	type FindOutputsArgs,
 	type FindOutputTagMapsArgs,
 	type FindOutputTagsArgs,
-	type FindOutputsArgs,
 	type FindProvenTxReqsArgs,
 	type FindProvenTxsArgs,
 	type FindSyncStatesArgs,
@@ -65,6 +66,7 @@ import {
 	type FindTxLabelMapsArgs,
 	type FindTxLabelsArgs,
 	type FindUsersArgs,
+	isListActionsSpecOp,
 	type ProvenOrRawTx,
 	type PurgeParams,
 	type PurgeResults,
@@ -73,7 +75,6 @@ import {
 	WERR_INVALID_PARAMETER,
 	WERR_NOT_IMPLEMENTED,
 	WERR_UNAUTHORIZED,
-	isListActionsSpecOp,
 } from '@bsv/wallet-toolbox/out/src/sdk'
 import { toolboxSdk } from './toolboxSdk.js'
 
@@ -1060,11 +1061,6 @@ export class StorageBunSqlite extends StorageProvider {
 		return this.db
 	}
 
-	private runSql(sql: string, params: unknown[] = []): void {
-		this.whenLastAccess = new Date()
-		this.db.run(sql, params as (string | number | null | Buffer)[])
-	}
-
 	private allSql<T = Record<string, unknown>>(
 		sql: string,
 		params: unknown[] = [],
@@ -1674,7 +1670,7 @@ export class StorageBunSqlite extends StorageProvider {
 		if (!txid) return undefined
 		if (!this.isAvailable()) await this.makeAvailable()
 
-		let rawTx: number[] | undefined = undefined
+		let rawTx: number[] | undefined
 		if (Number.isInteger(offset) && Number.isInteger(length)) {
 			let row = this.getSql<{ rawTx: Buffer }>(
 				`SELECT ${this.dbTypeSubstring('rawTx', offset! + 1, length!)} as rawTx FROM proven_txs WHERE txid = ?`,
@@ -3062,8 +3058,7 @@ export class StorageBunSqlite extends StorageProvider {
 		const createdAtTo =
 			actionTimeTo !== undefined ? new Date(actionTimeTo) : undefined
 
-		let specOp: ReturnType<typeof getLabelToSpecOp>[string] | undefined =
-			undefined
+		let specOp: ReturnType<typeof getLabelToSpecOp>[string] | undefined
 		let specOpLabels: string[] = []
 		let labels: string[] = []
 
@@ -3288,8 +3283,7 @@ export class StorageBunSqlite extends StorageProvider {
 							const rawTx = await this.getRawTxOfKnownValidTransaction(
 								tx.txid as string,
 							)
-							let bsvTx: InstanceType<typeof BsvTransaction> | undefined =
-								undefined
+							let bsvTx: InstanceType<typeof BsvTransaction> | undefined
 							if (rawTx) bsvTx = BsvTransaction.fromBinary(rawTx)
 							for (const o of inputs) {
 								await this.extendOutput(o, true, true)
@@ -3346,7 +3340,7 @@ export class StorageBunSqlite extends StorageProvider {
 			vargs.basket,
 			vargs.tags,
 		)
-		let basketId: number | undefined = undefined
+		let basketId: number | undefined
 		const basketsById: Record<number, TableOutputBasket> = {}
 
 		if (basket) {
@@ -3475,7 +3469,7 @@ export class StorageBunSqlite extends StorageProvider {
 			whereParts.push(txStatusOk)
 			const whereStr = whereParts.join(' AND ')
 
-			if (!specOp || !specOp.ignoreLimit) {
+			if (!specOp?.ignoreLimit) {
 				outputs = this.allSql(
 					`SELECT ${columns.join(',')} FROM outputs WHERE ${whereStr} ORDER BY outputId ${orderBy} LIMIT ? OFFSET ?`,
 					[...params, limit, offset],
@@ -3517,7 +3511,7 @@ export class StorageBunSqlite extends StorageProvider {
 			`
 			const filterStr = isQueryModeAll ? `tc = ${tagIds.length}` : 'tc > 0'
 
-			if (!specOp || !specOp.ignoreLimit) {
+			if (!specOp?.ignoreLimit) {
 				outputs = this.allSql(
 					`WITH otc AS (${cteSql}) SELECT ${columns.join(',')} FROM otc WHERE ${filterStr} ORDER BY outputId ${orderBy} LIMIT ? OFFSET ?`,
 					[...params, limit, offset],

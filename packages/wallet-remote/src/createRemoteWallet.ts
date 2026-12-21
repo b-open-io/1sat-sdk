@@ -1,5 +1,5 @@
 import type { OneSatServices } from '@1sat/client'
-import { type WalletStorageStatus, createWalletCore } from '@1sat/wallet'
+import { createWalletCore, type WalletStorageStatus } from '@1sat/wallet'
 import type { PrivateKey } from '@bsv/sdk'
 import {
 	Services,

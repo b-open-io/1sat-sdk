@@ -4,19 +4,19 @@
 
 import type { OneSatServices } from '@1sat/client'
 import {
-	IDENTITY_FIELD,
-	P1SAT_PROTOCOL,
-	PROFILE_FIELD,
 	formatOutpoint,
+	IDENTITY_FIELD,
 	opnsRegisterKeyId,
 	outpointFromWire,
+	P1SAT_PROTOCOL,
+	PROFILE_FIELD,
 	parseOutpoint,
 } from '@1sat/types'
 import {
-	type Profile,
 	decodeProfile,
 	fieldPairs,
 	isIdentityKey,
+	type Profile,
 } from '@1sat/utils'
 import {
 	type LockingScript,

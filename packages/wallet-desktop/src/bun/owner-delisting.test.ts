@@ -19,11 +19,12 @@ import {
 	scanSweepAssets,
 } from './owner-delisting.js'
 
-type TxoStreamEvent = ReturnType<
-	OneSatServices['owner']['getTxos']
-> extends AsyncGenerator<infer Event>
-	? Event
-	: never
+type TxoStreamEvent =
+	ReturnType<OneSatServices['owner']['getTxos']> extends AsyncGenerator<
+		infer Event
+	>
+		? Event
+		: never
 
 // OrdLock v2 listing by the seller; no private keys or signing.
 const seller = '1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2'
@@ -84,7 +85,11 @@ describe('desktop owner delisting discovery', () => {
 				basket,
 				offset = 0,
 				limit = 100,
-			}: { basket: string; offset?: number; limit?: number }) {
+			}: {
+				basket: string
+				offset?: number
+				limit?: number
+			}) {
 				offsets.push(offset)
 				const rows = basket === ORDINALS_BASKET ? ordinals : names
 				const outputs = rows.slice(offset, offset + limit)

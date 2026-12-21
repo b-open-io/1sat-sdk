@@ -58,17 +58,17 @@ Once loaded, any page can use the wallet:
 ```javascript
 // Check if extension is available
 if (window.onesat) {
-  // Connect
-  const { paymentAddress } = await window.onesat.connect()
-  console.log('Connected:', paymentAddress)
+	// Connect
+	const { paymentAddress } = await window.onesat.connect()
+	console.log('Connected:', paymentAddress)
 
-  // Sign message
-  const result = await window.onesat.signMessage('Hello, wallet!')
-  console.log('Signature:', result.sig)
+	// Sign message
+	const result = await window.onesat.signMessage('Hello, wallet!')
+	console.log('Signature:', result.sig)
 
-  // Get balance
-  const { satoshis } = await window.onesat.getBalance()
-  console.log('Balance:', satoshis, 'sats')
+	// Get balance
+	const { satoshis } = await window.onesat.getBalance()
+	console.log('Balance:', satoshis, 'sats')
 }
 ```
 

@@ -6,11 +6,11 @@ Platform-agnostic vault interface for protecting secrets with hardware-backed en
 
 `@1sat/vault` defines the **interfaces and factory** — platform packages provide the implementation:
 
-| Platform | Package | Backend |
-|----------|---------|---------|
+| Platform              | Package            | Backend                   |
+| --------------------- | ------------------ | ------------------------- |
 | macOS (Apple Silicon) | `@1sat/wallet-mac` | Secure Enclave + Touch ID |
-| Linux | *planned* | libsecret / TPM 2.0 |
-| Windows | *planned* | DPAPI / Windows Hello |
+| Linux                 | _planned_          | libsecret / TPM 2.0       |
+| Windows               | _planned_          | DPAPI / Windows Hello     |
 
 ---
 
@@ -32,8 +32,8 @@ import { createVault, FileVaultStorage } from '@1sat/vault'
 import { SecureEnclaveProvider } from '@1sat/wallet-mac'
 
 const vault = createVault(
-  new SecureEnclaveProvider(),
-  new FileVaultStorage('/Users/you/.secure-enclave-vault'),
+	new SecureEnclaveProvider(),
+	new FileVaultStorage('/Users/you/.secure-enclave-vault'),
 )
 
 // Encrypt — no Touch ID prompt
@@ -62,10 +62,14 @@ function createVault(provider: VaultProvider, storage: VaultStorage): Vault
 
 ```typescript
 interface Vault {
-  protectSecret(label: string, plaintext: string, metadata?: Record<string, string>): Promise<ProtectResult>
-  unlockSecret(label: string): Promise<UnlockResult>
-  removeSecret(label: string): Promise<void>
-  listSecrets(): VaultSummary[]
+	protectSecret(
+		label: string,
+		plaintext: string,
+		metadata?: Record<string, string>,
+	): Promise<ProtectResult>
+	unlockSecret(label: string): Promise<UnlockResult>
+	removeSecret(label: string): Promise<void>
+	listSecrets(): VaultSummary[]
 }
 ```
 
@@ -75,20 +79,20 @@ Implement this interface for each platform:
 
 ```typescript
 interface VaultProvider {
-  readonly platform: string
-  isSupported(): boolean
-  checkAvailability(): Promise<VaultAvailability>
-  generateKey(label: string): Promise<{ publicKey: string }>
-  encrypt(label: string, plaintext: string): Promise<string>
-  decrypt(label: string, ciphertext: string): Promise<string>
-  deleteKey(label: string): Promise<void>
-  listKeys(): Promise<Array<{ label: string; publicKey: string }>>
+	readonly platform: string
+	isSupported(): boolean
+	checkAvailability(): Promise<VaultAvailability>
+	generateKey(label: string): Promise<{ publicKey: string }>
+	encrypt(label: string, plaintext: string): Promise<string>
+	decrypt(label: string, ciphertext: string): Promise<string>
+	deleteKey(label: string): Promise<void>
+	listKeys(): Promise<Array<{ label: string; publicKey: string }>>
 }
 
 interface VaultAvailability {
-  supported: boolean
-  biometryType: 'TouchID' | 'FaceID' | 'WindowsHello' | 'None'
-  biometryAvailable: boolean
+	supported: boolean
+	biometryType: 'TouchID' | 'FaceID' | 'WindowsHello' | 'None'
+	biometryAvailable: boolean
 }
 ```
 
@@ -96,10 +100,10 @@ interface VaultAvailability {
 
 ```typescript
 interface VaultStorage {
-  read(label: string): VaultEntry | null
-  write(label: string, entry: VaultEntry): void
-  remove(label: string): void
-  list(): VaultSummary[]
+	read(label: string): VaultEntry | null
+	write(label: string, entry: VaultEntry): void
+	remove(label: string): void
+	list(): VaultSummary[]
 }
 ```
 
@@ -119,29 +123,29 @@ const storage = new FileVaultStorage('~/.my-vault')
 
 ```typescript
 interface ProtectResult {
-  publicKey: string
+	publicKey: string
 }
 
 interface UnlockResult {
-  plaintext: string
-  metadata?: Record<string, string>
+	plaintext: string
+	metadata?: Record<string, string>
 }
 
 interface VaultSummary {
-  label: string
-  metadata?: Record<string, string>
-  createdAt: string
+	label: string
+	metadata?: Record<string, string>
+	createdAt: string
 }
 
 interface VaultEntry {
-  ciphertext: string
-  metadata?: Record<string, string>
-  publicKey: string
-  createdAt: string
+	ciphertext: string
+	metadata?: Record<string, string>
+	publicKey: string
+	createdAt: string
 }
 
 interface VaultConfig {
-  name?: string
+	name?: string
 }
 ```
 
@@ -189,15 +193,29 @@ See [`@1sat/wallet-mac`](../wallet-mac/) for full documentation.
 import type { VaultProvider, VaultAvailability } from '@1sat/vault'
 
 class MyProvider implements VaultProvider {
-  readonly platform = 'my-platform'
+	readonly platform = 'my-platform'
 
-  isSupported(): boolean { /* ... */ }
-  async checkAvailability(): Promise<VaultAvailability> { /* ... */ }
-  async generateKey(label: string): Promise<{ publicKey: string }> { /* ... */ }
-  async encrypt(label: string, plaintext: string): Promise<string> { /* ... */ }
-  async decrypt(label: string, ciphertext: string): Promise<string> { /* ... */ }
-  async deleteKey(label: string): Promise<void> { /* ... */ }
-  async listKeys(): Promise<Array<{ label: string; publicKey: string }>> { /* ... */ }
+	isSupported(): boolean {
+		/* ... */
+	}
+	async checkAvailability(): Promise<VaultAvailability> {
+		/* ... */
+	}
+	async generateKey(label: string): Promise<{ publicKey: string }> {
+		/* ... */
+	}
+	async encrypt(label: string, plaintext: string): Promise<string> {
+		/* ... */
+	}
+	async decrypt(label: string, ciphertext: string): Promise<string> {
+		/* ... */
+	}
+	async deleteKey(label: string): Promise<void> {
+		/* ... */
+	}
+	async listKeys(): Promise<Array<{ label: string; publicKey: string }>> {
+		/* ... */
+	}
 }
 ```
 

@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { OneColor } from '@1sat/templates'
 import {
+	assetBasket,
 	COLOR_KEY_ID,
 	ColorPlan,
 	type ColorRemittance,
-	assetBasket,
 	colorProtocolID,
 } from '@bsv/color-permission-module'
 import {

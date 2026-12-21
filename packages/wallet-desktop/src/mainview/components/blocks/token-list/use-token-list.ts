@@ -140,6 +140,13 @@ export function useTokenList(options: UseTokenListOptions): UseTokenListReturn {
 		() => (tokenIds ? tokenIds.slice().sort().join(',') : ''),
 		[tokenIds],
 	)
+	// The token ID list as of the last key change: a new array with the same
+	// IDs keeps the previous one, so the fetch below does not re-run.
+	const stableTokenIdsRef = useRef({ key: tokenIdKey, ids: tokenIds })
+	if (stableTokenIdsRef.current.key !== tokenIdKey) {
+		stableTokenIdsRef.current = { key: tokenIdKey, ids: tokenIds }
+	}
+	const stableTokenIds = stableTokenIdsRef.current.ids
 
 	// Build a lookup map from pre-populated tokens for fast access
 	const prePopulatedMap = useMemo(() => {
@@ -152,7 +159,7 @@ export function useTokenList(options: UseTokenListOptions): UseTokenListReturn {
 	}, [prePopulated])
 
 	const fetchTokens = useCallback(async () => {
-		if (!address || !tokenIds || tokenIds.length === 0) {
+		if (!address || !stableTokenIds || stableTokenIds.length === 0) {
 			setTokens([])
 			return
 		}
@@ -166,7 +173,7 @@ export function useTokenList(options: UseTokenListOptions): UseTokenListReturn {
 
 		try {
 			const holdings: TokenHolding[] = await Promise.all(
-				tokenIds.map(async (id) => {
+				stableTokenIds.map(async (id) => {
 					// If a pre-populated holding exists with this ID, use it directly
 					const existing = prePopulatedMap?.get(id)
 					if (existing) {
@@ -249,18 +256,18 @@ export function useTokenList(options: UseTokenListOptions): UseTokenListReturn {
 		} finally {
 			setIsLoading(false)
 		}
-	}, [address, tokenIdKey, apiUrl, ordfsBase, protocol, prePopulatedMap])
+	}, [address, stableTokenIds, apiUrl, ordfsBase, protocol, prePopulatedMap])
 
 	// Auto-fetch on mount / dependency change
 	useEffect(() => {
-		if (autoFetch && address && tokenIds && tokenIds.length > 0) {
+		if (autoFetch && address && stableTokenIds && stableTokenIds.length > 0) {
 			void fetchTokens()
 		}
 
 		return () => {
 			abortRef.current?.abort()
 		}
-	}, [autoFetch, fetchTokens, address, tokenIdKey])
+	}, [autoFetch, fetchTokens, address, stableTokenIds])
 
 	return {
 		tokens,

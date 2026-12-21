@@ -14,8 +14,8 @@ import { OneColor, type OneColorMetadata } from '@1sat/templates'
 import {
 	COLOR_KEY_ID,
 	ColorPlan,
-	ISSUE,
 	colorProtocolID,
+	ISSUE,
 } from '@bsv/color-permission-module'
 import { type CreateActionArgs, PublicKey } from '@bsv/sdk'
 import { randomBase64 } from '../metanet/deliver.js'

@@ -1,6 +1,6 @@
-import { Button } from '@/components/ui/button'
 import { useHotkeys } from '@tanstack/react-hotkeys'
 import { useCallback, useEffect, useState } from 'react'
+import { Button } from '@/components/ui/button'
 import type { AccountInfo } from '../../../shared/types'
 import { useWallet } from '../../hooks/use-wallet'
 import { rpc } from '../../rpc'
@@ -9,9 +9,7 @@ import { AccountCard } from './account-card'
 import { ImportBackup } from './import-backup'
 
 type PickerView =
-	| { kind: 'grid' }
-	| { kind: 'create' }
-	| { kind: 'import-backup' }
+	{ kind: 'grid' } | { kind: 'create' } | { kind: 'import-backup' }
 
 export function AccountPicker() {
 	const { accounts: pushedAccounts, selectAccount } = useWallet()

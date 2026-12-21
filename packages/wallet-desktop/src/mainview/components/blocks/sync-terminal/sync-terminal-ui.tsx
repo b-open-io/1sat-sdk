@@ -1,12 +1,12 @@
 'use client'
 
+import { ChevronDown } from 'lucide-react'
 import {
 	Collapsible,
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 import { cn } from '@/lib/utils'
-import { ChevronDown } from 'lucide-react'
 import type { SyncEvent, SyncEventLevel, SyncStatus } from './use-sync-terminal'
 
 // ---------------------------------------------------------------------------
@@ -65,6 +65,7 @@ function StatusDot({ status }: { status: SyncStatus }) {
 	return (
 		<div className="flex items-center gap-2 text-xs">
 			<span
+				role="img"
 				className={cn(
 					'inline-block size-2 rounded-full',
 					status.connected ? 'bg-chart-2' : 'bg-muted-foreground',
@@ -148,6 +149,7 @@ export function SyncTerminalUI({
 						<div className="flex flex-col gap-0.5">
 							{events.map((event, i) => (
 								<div
+									// biome-ignore lint/suspicious/noArrayIndexKey: append-only event log whose timestamps can collide; position disambiguates
 									key={`${event.timestamp}-${i}`}
 									className="flex gap-2 leading-5"
 								>

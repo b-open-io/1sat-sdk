@@ -11,14 +11,14 @@ This plan is the resume doc for incomplete sessions. Architecture decisions stay
 
 ## Scope split
 
-| In this plan | Stays in architecture plan / later |
-|--------------|-------------------------------------|
-| PromptRequest shape for cards | `isBaseWallet` flag on context |
-| Intent label parse (`p 1sat intent …`) | Narrow apply dispatch / PushDrop seal |
-| Module re-lookup + trust badges | Sigma multi-tx apply |
-| UI components matching `.pen` | Full action label rollout for every op |
-| Copy-to-clipboard on truncated ids | Purchase pre-fund / DSAP unify |
-| BSV21 icon + indexer fee on card | Stream inscribe gated |
+| In this plan                           | Stays in architecture plan / later     |
+| -------------------------------------- | -------------------------------------- |
+| PromptRequest shape for cards          | `isBaseWallet` flag on context         |
+| Intent label parse (`p 1sat intent …`) | Narrow apply dispatch / PushDrop seal  |
+| Module re-lookup + trust badges        | Sigma multi-tx apply                   |
+| UI components matching `.pen`          | Full action label rollout for every op |
+| Copy-to-clipboard on truncated ids     | Purchase pre-fund / DSAP unify         |
+| BSV21 icon + indexer fee on card       | Stream inscribe gated                  |
 
 Host (yours-wallet) already renders `OneSatPermissionPrompt` — prefer evolving that component over a parallel UI.
 
@@ -26,19 +26,19 @@ Host (yours-wallet) already renders `OneSatPermissionPrompt` — prefer evolving
 
 ## Design → code map (from `.pen`)
 
-| Shared block | UI | Module data |
-|--------------|-----|-------------|
-| Originator line | `{originator} wants to …` | `PromptRequest.originator` |
-| Title | per-intent (see brief table) | from intent id, not freeform dApp string |
-| Asset preview | image + title + subtitle | ORDFS / wallet re-lookup; tags = hints only |
-| Token preview | icon + sym + id + **copy** | `icon:` tag / overlay icon; content URL |
-| Trust badge | verified / unverified / mismatch | purchase + hint paths only |
-| Detail rows | key / value | structured fields |
-| Copy control | on every truncated id / outpoint / address | full string always in data model |
-| Indexer fee | BSV21 only; not network fee | recognize fee out via overlay `fee_address` + `fee_per_output × token outs` |
-| Basket list | basket + capability line | existing `basketAccess` |
-| Actions | Reject / Approve | host `promptHandler` |
-| Out of scope on card | network fee, DSAP, identity hex, raw keyID/protocol as primary | — |
+| Shared block         | UI                                                             | Module data                                                                 |
+| -------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Originator line      | `{originator} wants to …`                                      | `PromptRequest.originator`                                                  |
+| Title                | per-intent (see brief table)                                   | from intent id, not freeform dApp string                                    |
+| Asset preview        | image + title + subtitle                                       | ORDFS / wallet re-lookup; tags = hints only                                 |
+| Token preview        | icon + sym + id + **copy**                                     | `icon:` tag / overlay icon; content URL                                     |
+| Trust badge          | verified / unverified / mismatch                               | purchase + hint paths only                                                  |
+| Detail rows          | key / value                                                    | structured fields                                                           |
+| Copy control         | on every truncated id / outpoint / address                     | full string always in data model                                            |
+| Indexer fee          | BSV21 only; not network fee                                    | recognize fee out via overlay `fee_address` + `fee_per_output × token outs` |
+| Basket list          | basket + capability line                                       | existing `basketAccess`                                                     |
+| Actions              | Reject / Approve                                               | host `promptHandler`                                                        |
+| Out of scope on card | network fee, DSAP, identity hex, raw keyID/protocol as primary | —                                                                           |
 
 Frame → intent id: see legend in `.pen` (`Frame → Intent Map`).
 
@@ -46,11 +46,11 @@ Frame → intent id: see legend in `.pen` (`Frame → Intent Map`).
 
 ## Current code baseline
 
-| Package | State |
-|---------|--------|
-| `permission-module` | Enriches via `p 1sat input` labels; kinds like `ordinal-transfer`, `opns` (coarse); no `p 1sat intent` yet; no apply rewrite |
-| `permission-module-ui` | `OneSatPermissionPrompt` + inlined CSS; titles lag mockup brief; no trust badges, copy, token icon, indexer fee |
-| yours-wallet | Hosts prompt via `oneSatPrompt` bridge — keep |
+| Package                | State                                                                                                                        |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `permission-module`    | Enriches via `p 1sat input` labels; kinds like `ordinal-transfer`, `opns` (coarse); no `p 1sat intent` yet; no apply rewrite |
+| `permission-module-ui` | `OneSatPermissionPrompt` + inlined CSS; titles lag mockup brief; no trust badges, copy, token icon, indexer fee              |
+| yours-wallet           | Hosts prompt via `oneSatPrompt` bridge — keep                                                                                |
 
 ---
 
@@ -93,18 +93,18 @@ Frame → intent id: see legend in `.pen` (`Frame → Intent Map`).
 
 Wire re-lookup + card facts per family (validate-only apply can stay stub until Phase 4):
 
-- [ ] **OpNS:** register / deregister / list / transfer / cancel / purchase  
-  - name from wallet id re-lookup  
+- [ ] **OpNS:** register / deregister / list / transfer / cancel / purchase
+  - name from wallet id re-lookup
   - purchase: overlay name↔origin trust
-- [ ] **Ordinals:** transfer / list / cancel / purchase / burn / inscribe / mint-*  
-  - ORDFS preview when origin known  
-  - purchase trust states  
+- [ ] **Ordinals:** transfer / list / cancel / purchase / burn / inscribe / mint-*
+  - ORDFS preview when origin known
+  - purchase trust states
   - inscribe: parse type/size from **script** (authority)
-- [ ] **BSV21:** transfer / purchase / mint / deploy  
-  - icon from tags/overlay  
-  - indexer fee: match output to `fee_address`, amount `fee_per_output * tokenOutCount`  
+- [ ] **BSV21:** transfer / purchase / mint / deploy
+  - icon from tags/overlay
+  - indexer fee: match output to `fee_address`, amount `fee_per_output * tokenOutCount`
   - purchase: overlay active badge when validated
-- [ ] **Locks:** lock / unlock  
+- [ ] **Locks:** lock / unlock
 - [ ] **basketAccess:** keep list UX; multi-basket card title
 
 **Resume check:** each intent has a fixture prompt that matches brief primary facts.
@@ -132,11 +132,11 @@ Wire re-lookup + card facts per family (validate-only apply can stay stub until 
 
 ## Implementation order (recommended)
 
-1. Phase 0–1 (types + view model) — unblocks UI  
-2. Phase 2 UI for priority intents with **fixture** PromptRequests (no full module yet)  
-3. Phase 3 module for same priority set  
-4. Phase 4 apply for `opns.register` only  
-5. Expand intents + Phase 5 labels  
+1. Phase 0–1 (types + view model) — unblocks UI
+2. Phase 2 UI for priority intents with **fixture** PromptRequests (no full module yet)
+3. Phase 3 module for same priority set
+4. Phase 4 apply for `opns.register` only
+5. Expand intents + Phase 5 labels
 
 Canonical first op: **`opns.register`** (architecture).
 
@@ -144,27 +144,27 @@ Canonical first op: **`opns.register`** (architecture).
 
 ## Out of scope reminders
 
-- Network fee / DSAP spending prompts  
-- Identity pubkey hex on card  
-- Raw protocolID / keyID as primary UI  
-- Purchase pre-fund single-popup  
-- Stream inscribe on gated wallet  
+- Network fee / DSAP spending prompts
+- Identity pubkey hex on card
+- Raw protocolID / keyID as primary UI
+- Purchase pre-fund single-popup
+- Stream inscribe on gated wallet
 
 ---
 
 ## Session log
 
-| Date | Done | Next |
-|------|------|------|
-| 2026-07-25 | Architecture locked; `.pen` mockups | — |
-| 2026-07-25 | Phase 0: full `P1SAT_INTENTS`, apply registry, UI titles from `p1satIntent` | — |
+| Date       | Done                                                                                       | Next                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| 2026-07-25 | Architecture locked; `.pen` mockups                                                        | —                                                                          |
+| 2026-07-25 | Phase 0: full `P1SAT_INTENTS`, apply registry, UI titles from `p1satIntent`                | —                                                                          |
 | 2026-07-25 | Phase 2 UI: copy controls, trust badges/notes, token featured, indexer fee, no network fee | Module optional fields `trust` / `indexerFeeSats`; yours-wallet spot-check |
 
 ---
 
 ## Quick resume
 
-1. Read architecture plan + this file’s unchecked boxes  
-2. Open `docs/plans/mockups/p1sat-permissions.pen`  
-3. Continue from first unchecked phase item  
-4. Update session log when stopping mid-phase  
+1. Read architecture plan + this file’s unchecked boxes
+2. Open `docs/plans/mockups/p1sat-permissions.pen`
+3. Continue from first unchecked phase item
+4. Update session log when stopping mid-phase

@@ -6,8 +6,8 @@ import {
 	type GroupedPermissions,
 	type PermissionEventHandler,
 	type PermissionRequest,
-	type PermissionToken,
 	type PermissionsManagerConfig,
+	type PermissionToken,
 	WalletPermissionsManager,
 	type WalletPermissionsManagerCallbacks,
 } from '@bsv/wallet-toolbox-client'
@@ -75,7 +75,7 @@ export class LocalWalletPermissionsManager extends WalletPermissionsManager {
 	constructor(
 		underlyingWallet: WalletInterface,
 		adminOriginator: string,
-		// biome-ignore lint/style/useDefaultParameterLast: keeps signature aligned with WalletPermissionsManager
+		// Default before a required parameter keeps the signature aligned with WalletPermissionsManager
 		config: PermissionsManagerConfig = {},
 		options: LocalWalletPermissionsManagerOptions,
 	) {

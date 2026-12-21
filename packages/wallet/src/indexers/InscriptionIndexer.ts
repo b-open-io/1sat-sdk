@@ -1,7 +1,7 @@
 import { Inscription as InscriptionTemplate } from '@1sat/templates'
 import {
-	type IndexSummary,
 	Indexer,
+	type IndexSummary,
 	MAP_PREFIX,
 	type ParseContext,
 	type ParseResult,

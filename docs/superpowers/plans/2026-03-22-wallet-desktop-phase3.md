@@ -33,9 +33,11 @@ The desktop wallet has a working foundation (wallet engine, vault, BRC-100 serve
 ## Feature 1: Built-in Browser with Wallet Injection
 
 ### What
+
 A tabbed browser inside the wallet that auto-injects `window.CWI` (BRC-100 wallet interface) into every page. Any dApp loaded in the browser automatically has wallet access — no extension needed.
 
 ### How
+
 - Use Electrobun's `electrobun-webview` HTML tag for each browser tab
 - Reference: `bunx electrobun init multitab-browser` template
 - CWI preload script injected via `preload="views://cwi-preload/index.js"`
@@ -45,6 +47,7 @@ A tabbed browser inside the wallet that auto-injects `window.CWI` (BRC-100 walle
 - Session partitions per tab for isolation
 
 ### Files
+
 - Create: `src/mainview/views/browser/index.tsx` — tab manager + URL bar
 - Create: `src/preloads/cwi.ts` — CWI wallet injection preload
 - Modify: `src/mainview/components/layout/sidebar-nav.tsx` — add Browser nav item
@@ -52,6 +55,7 @@ A tabbed browser inside the wallet that auto-injects `window.CWI` (BRC-100 walle
 - Modify: `electrobun.config.ts` — add `urlSchemes: ["1sat"]`, `views.cwi-preload`
 
 ### CWI Preload Pattern
+
 ```typescript
 // src/preloads/cwi.ts
 // Injects window.CWI into every dApp page
@@ -74,9 +78,11 @@ window.CWI = Object.fromEntries(
 ## Feature 2: `1sat://` Deep Links
 
 ### What
+
 Register the `1sat://` protocol so other apps/browsers can deep-link into the wallet.
 
 ### How
+
 - Add `urlSchemes: ["1sat"]` to `electrobun.config.ts` app config
 - Handle `Electrobun.events.on("open-url", ...)` in Bun process
 - Route examples:
@@ -86,6 +92,7 @@ Register the `1sat://` protocol so other apps/browsers can deep-link into the wa
   - `1sat://ordinal/<outpoint>` → show ordinal detail
 
 ### Files
+
 - Modify: `electrobun.config.ts` — add urlSchemes
 - Modify: `src/bun/index.ts` — add open-url event handler + RPC push
 - Modify: `src/shared/types.ts` — add deepLink message type
@@ -96,20 +103,24 @@ Register the `1sat://` protocol so other apps/browsers can deep-link into the wa
 ## Feature 3: 1sat-stack Local Indexer Sidecar
 
 ### What
+
 Run 1sat-stack as a child process alongside the wallet. Provides local indexing so the wallet doesn't depend on the remote api.1sat.app for queries.
 
 ### How
+
 - Spawn 1sat-stack as a child process from the Bun entry point
 - Configure it to use a local database at `Utils.paths.userData/indexer/`
 - Point the wallet's `@1sat/client` services to `http://localhost:<stack-port>` instead of `api.1sat.app`
 - Manage lifecycle: start on wallet launch, stop on quit
 
 ### Files
+
 - Create: `src/bun/sidecar-manager.ts` — spawn/manage child processes
 - Modify: `src/bun/index.ts` — start sidecar on launch
 - Modify: `src/bun/wallet-manager.ts` — configure services URL to local stack
 
 ### Sidecar Details (from research)
+
 - **Port**: 8080 (configurable via `server.port` in config.yaml)
 - **Database**: BadgerDB v4 (embedded key-value store, no external process)
 - **Binary**: Go compiled binary, ~30MB. Cross-compile: `GOOS=darwin GOARCH=arm64 go build -o server ./cmd/server`
@@ -125,31 +136,37 @@ Run 1sat-stack as a child process alongside the wallet. Provides local indexing 
 ## Feature 4: BitChat Nitro Real-Time Messaging
 
 ### What
+
 Discord-style chat with on-chain messages, encrypted DMs, and real-time updates via SSE.
 
 ### How
 
 **Read (real-time feed):**
+
 - Subscribe to BMAP API SSE: `GET /social/s/$all/{base64_query}`
 - Parse B+MAP+AIP message format
 - Display using BigBlocks `social-feed` block (already installed)
 
 **Post messages:**
+
 - Build OP_RETURN: B (content) + MAP (type:message, app:1sat-wallet, context:channel, channel:<name>) + AIP (BAP identity signature)
 - Fund via Droplit API or wallet's own BSV
 - Sign AIP natively using wallet's BAP identity key (no Sigma iframe needed — we hold the keys)
 
 **Encrypted DMs:**
+
 - ECIES encrypt with friend's public key (from BMAP API `/social/friend/{bapId}`)
 - Add `MAP.encrypted = "true"` to the message
 - Decrypt incoming DMs with wallet's identity key via `ECIES.electrumDecrypt`
 
 **Friend system:**
+
 - BAP-based on-chain friend requests (MAP type:friend)
 - Mutual confirmation required before DMs enabled
 - Type42 key derivation for DM encryption keys
 
 ### Files
+
 - Create: `src/mainview/views/chat/index.tsx` — channel list + message feed + compose
 - Create: `src/mainview/views/chat/dm.tsx` — encrypted DM view
 - Create: `src/bun/chat-manager.ts` — SSE subscription + message posting
@@ -158,6 +175,7 @@ Discord-style chat with on-chain messages, encrypted DMs, and real-time updates 
 - Modify: sidebar-nav — add Chat nav item
 
 ### RPC Endpoints Needed
+
 - `getChatChannels` → list available channels
 - `getChatMessages(channel, limit, offset)` → fetch messages
 - `sendChatMessage(channel, content)` → post on-chain message

@@ -2,11 +2,11 @@ import { describe, expect, it } from 'bun:test'
 import { OrdLockV2 } from '@1sat/templates'
 import {
 	DEPOSIT_BASKET,
-	ORDINALS_BASKET,
-	P1SAT_PROTOCOL,
 	depositHoldTag,
 	depositHoldUntil,
 	isDepositHeld,
+	ORDINALS_BASKET,
+	P1SAT_PROTOCOL,
 } from '@1sat/types'
 import {
 	Beef,
@@ -25,9 +25,9 @@ import {
 } from '@bsv/sdk'
 import { PENDING_RESOLVED_SPENDS_KEY } from '../pipeline/spendTargets.js'
 import {
-	ORDLOCK_FUNDING_HOLD_MS,
 	applyOrdLockV2Purchase,
 	hasUnpreparedOrdLockV2Purchase,
+	ORDLOCK_FUNDING_HOLD_MS,
 	selectFrontFunding,
 } from './ordlockPurchase.js'
 

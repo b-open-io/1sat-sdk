@@ -14,15 +14,15 @@
 
 ### Key Files to Read First
 
-| File | What it does |
-|------|-------------|
-| `packages/wallet-desktop/src/mainview/views/apps/index.tsx` | Current apps catalog view — reads from `metanet-apps` overlay, grid of AppCards |
-| `packages/wallet-desktop/src/mainview/views/publish/index.tsx` | Publish wizard — type-picker → select → build → configure → publish steps |
-| `packages/wallet-desktop/src/mainview/lib/page-registry.tsx` | Maps internal pages to React components, handles `onNavigate` routing |
-| `~/code/metanet-apps/src/index.ts` | `AppCatalog` class — `publishApp()`, `findApps()`, `updateApp()`, `removeApp()` |
-| `~/code/metanet-apps/src/types/index.ts` | `PublishedAppMetadata` schema — required fields for overlay broadcast |
-| `~/code/clawnet/packages/cli/src/commands/publish.ts:1417-1489` | ClawNet `publishAppFlow()` — reference for dual-publish pattern |
-| `~/code/clawnet/packages/cli/src/app/validation.ts` | `AppFrontmatter` Zod schema — reference for app metadata fields |
+| File                                                            | What it does                                                                    |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `packages/wallet-desktop/src/mainview/views/apps/index.tsx`     | Current apps catalog view — reads from `metanet-apps` overlay, grid of AppCards |
+| `packages/wallet-desktop/src/mainview/views/publish/index.tsx`  | Publish wizard — type-picker → select → build → configure → publish steps       |
+| `packages/wallet-desktop/src/mainview/lib/page-registry.tsx`    | Maps internal pages to React components, handles `onNavigate` routing           |
+| `~/code/metanet-apps/src/index.ts`                              | `AppCatalog` class — `publishApp()`, `findApps()`, `updateApp()`, `removeApp()` |
+| `~/code/metanet-apps/src/types/index.ts`                        | `PublishedAppMetadata` schema — required fields for overlay broadcast           |
+| `~/code/clawnet/packages/cli/src/commands/publish.ts:1417-1489` | ClawNet `publishAppFlow()` — reference for dual-publish pattern                 |
+| `~/code/clawnet/packages/cli/src/app/validation.ts`             | `AppFrontmatter` Zod schema — reference for app metadata fields                 |
 
 ### Two Publishing Systems
 
@@ -38,6 +38,7 @@ type-picker → select (project folder) → build (run build) → configure (met
 ```
 
 The wizard currently:
+
 - Has `ContentType = 'image' | 'video' | 'document' | 'html-app'`
 - Uses mock build files (real file system not wired yet)
 - Has cost estimation and balance checking
@@ -47,20 +48,20 @@ The wizard currently:
 
 ```typescript
 interface PublishedAppMetadata {
-  version: '0.1.0'       // protocol version, always '0.1.0'
-  name: string            // app name
-  description: string     // app description
-  icon: string            // URL or UHRP to icon
-  domain: string          // e.g. "bitbattle.io"
-  release_date: string    // ISO-8601
-  // Optional:
-  httpURL?: string        // https://bitbattle.io
-  uhrpURL?: string        // on-chain URL
-  category?: string       // e.g. "Games"
-  tags?: string[]
-  publisher?: string      // auto-set by AppCatalog
-  banner_image_url?: string
-  screenshot_urls?: string[]
+	version: '0.1.0' // protocol version, always '0.1.0'
+	name: string // app name
+	description: string // app description
+	icon: string // URL or UHRP to icon
+	domain: string // e.g. "bitbattle.io"
+	release_date: string // ISO-8601
+	// Optional:
+	httpURL?: string // https://bitbattle.io
+	uhrpURL?: string // on-chain URL
+	category?: string // e.g. "Games"
+	tags?: string[]
+	publisher?: string // auto-set by AppCatalog
+	banner_image_url?: string
+	screenshot_urls?: string[]
 }
 ```
 
@@ -69,6 +70,7 @@ interface PublishedAppMetadata {
 ## Task 1: Add "+" Button to AppsView Header
 
 **Files:**
+
 - Modify: `packages/wallet-desktop/src/mainview/views/apps/index.tsx`
 
 This is the smallest change — a "Publish App" button in the header that navigates to the publish wizard with the html-app type pre-selected.
@@ -112,6 +114,7 @@ git commit -m "feat(wallet-desktop): add publish button to apps catalog header"
 ## Task 2: Parse URL Query Params in Publish Wizard
 
 **Files:**
+
 - Modify: `packages/wallet-desktop/src/mainview/views/publish/index.tsx`
 - Modify: `packages/wallet-desktop/src/mainview/lib/url-parser.ts` (if query params not already parsed)
 
@@ -156,6 +159,7 @@ git commit -m "feat(wallet-desktop): accept type param in publish wizard deep li
 ## Task 3: Add App Catalog Metadata Step to Publish Wizard
 
 **Files:**
+
 - Create: `packages/wallet-desktop/src/mainview/views/publish/app-metadata-form.tsx`
 - Modify: `packages/wallet-desktop/src/mainview/views/publish/index.tsx`
 
@@ -184,7 +188,10 @@ interface AppMetadataFormProps {
 }
 
 export function AppMetadataForm({ value, onChange }: AppMetadataFormProps) {
-	const updateField = <K extends keyof AppMetadata>(key: K, val: AppMetadata[K]) => {
+	const updateField = <K extends keyof AppMetadata>(
+		key: K,
+		val: AppMetadata[K],
+	) => {
 		onChange({ ...value, [key]: val })
 	}
 
@@ -200,7 +207,9 @@ export function AppMetadataForm({ value, onChange }: AppMetadataFormProps) {
 
 			{/* Domain */}
 			<label className="flex flex-col gap-1">
-				<span className="text-[11px] text-muted-foreground font-medium">Domain *</span>
+				<span className="text-[11px] text-muted-foreground font-medium">
+					Domain *
+				</span>
 				<input
 					type="text"
 					value={value.domain}
@@ -212,7 +221,9 @@ export function AppMetadataForm({ value, onChange }: AppMetadataFormProps) {
 
 			{/* Icon URL */}
 			<label className="flex flex-col gap-1">
-				<span className="text-[11px] text-muted-foreground font-medium">Icon URL *</span>
+				<span className="text-[11px] text-muted-foreground font-medium">
+					Icon URL *
+				</span>
 				<input
 					type="text"
 					value={value.icon}
@@ -224,7 +235,9 @@ export function AppMetadataForm({ value, onChange }: AppMetadataFormProps) {
 
 			{/* HTTP URL */}
 			<label className="flex flex-col gap-1">
-				<span className="text-[11px] text-muted-foreground font-medium">App URL</span>
+				<span className="text-[11px] text-muted-foreground font-medium">
+					App URL
+				</span>
 				<input
 					type="text"
 					value={value.httpURL}
@@ -236,7 +249,9 @@ export function AppMetadataForm({ value, onChange }: AppMetadataFormProps) {
 
 			{/* Category */}
 			<label className="flex flex-col gap-1">
-				<span className="text-[11px] text-muted-foreground font-medium">Category</span>
+				<span className="text-[11px] text-muted-foreground font-medium">
+					Category
+				</span>
 				<select
 					value={value.category}
 					onChange={(e) => updateField('category', e.target.value)}
@@ -254,11 +269,21 @@ export function AppMetadataForm({ value, onChange }: AppMetadataFormProps) {
 
 			{/* Tags */}
 			<label className="flex flex-col gap-1">
-				<span className="text-[11px] text-muted-foreground font-medium">Tags (comma-separated)</span>
+				<span className="text-[11px] text-muted-foreground font-medium">
+					Tags (comma-separated)
+				</span>
 				<input
 					type="text"
 					value={value.tags.join(', ')}
-					onChange={(e) => updateField('tags', e.target.value.split(',').map(t => t.trim()).filter(Boolean))}
+					onChange={(e) =>
+						updateField(
+							'tags',
+							e.target.value
+								.split(',')
+								.map((t) => t.trim())
+								.filter(Boolean),
+						)
+					}
 					placeholder="gaming, blockchain, nft"
 					className="bg-input border border-border rounded px-3 h-8 text-[12px] text-foreground placeholder:text-muted-foreground outline-none focus:border-primary"
 				/>
@@ -266,7 +291,9 @@ export function AppMetadataForm({ value, onChange }: AppMetadataFormProps) {
 
 			{/* Banner Image URL */}
 			<label className="flex flex-col gap-1">
-				<span className="text-[11px] text-muted-foreground font-medium">Banner Image URL</span>
+				<span className="text-[11px] text-muted-foreground font-medium">
+					Banner Image URL
+				</span>
 				<input
 					type="text"
 					value={value.bannerImageUrl}
@@ -304,19 +331,22 @@ const [appMetadata, setAppMetadata] = useState<AppMetadata>({
 
 3. In the configure step's render, conditionally show the app metadata form when `contentType === 'html-app'`:
 ```tsx
-{contentType === 'html-app' && (
-	<AppMetadataForm value={appMetadata} onChange={setAppMetadata} />
-)}
+{
+	contentType === 'html-app' && (
+		<AppMetadataForm value={appMetadata} onChange={setAppMetadata} />
+	)
+}
 ```
 
 - [ ] **Step 3: Auto-populate domain from app name**
 
 When the user enters an app name in the configure step, auto-suggest the domain:
+
 ```tsx
 // In the configure step, when appName changes:
 useEffect(() => {
 	if (contentType === 'html-app' && configForm.appName && !appMetadata.domain) {
-		setAppMetadata(prev => ({
+		setAppMetadata((prev) => ({
 			...prev,
 			domain: configForm.appName.toLowerCase().replace(/\s+/g, '-') + '.app',
 		}))
@@ -327,6 +357,7 @@ useEffect(() => {
 - [ ] **Step 4: Validate required app fields before proceeding to publish**
 
 Add validation in the "Next" button handler for the configure step:
+
 ```tsx
 if (contentType === 'html-app') {
 	if (!appMetadata.domain || !appMetadata.icon) {
@@ -349,6 +380,7 @@ git commit -m "feat(wallet-desktop): add app catalog metadata form to publish wi
 ## Task 4: Broadcast to tm_apps Overlay After Inscription
 
 **Files:**
+
 - Modify: `packages/wallet-desktop/src/mainview/views/publish/index.tsx`
 - Check: `packages/wallet-desktop/package.json` (ensure `metanet-apps` dependency)
 
@@ -357,6 +389,7 @@ After the inscription transaction broadcasts successfully, call `AppCatalog.publ
 - [ ] **Step 1: Verify metanet-apps is a dependency**
 
 Check `packages/wallet-desktop/package.json` for `"metanet-apps"`. It's already imported in `views/apps/index.tsx`, so it should be there. If not:
+
 ```bash
 cd packages/wallet-desktop && bun add metanet-apps
 ```
@@ -385,9 +418,10 @@ if (contentType === 'html-app' && txid) {
 			category: appMetadata.category || undefined,
 			tags: appMetadata.tags.length > 0 ? appMetadata.tags : undefined,
 			banner_image_url: appMetadata.bannerImageUrl || undefined,
-			screenshot_urls: appMetadata.screenshotUrls.length > 0
-				? appMetadata.screenshotUrls
-				: undefined,
+			screenshot_urls:
+				appMetadata.screenshotUrls.length > 0
+					? appMetadata.screenshotUrls
+					: undefined,
 		}
 		await catalog.publishApp(metadata)
 		console.log('Published to tm_apps overlay')
@@ -401,12 +435,15 @@ if (contentType === 'html-app' && txid) {
 - [ ] **Step 3: Show overlay publish status in success step**
 
 In the success sub-state UI, add an indicator:
+
 ```tsx
-{contentType === 'html-app' && (
-	<p className="text-[11px] text-muted-foreground mt-2">
-		App published to catalog. It will appear in the App Catalog shortly.
-	</p>
-)}
+{
+	contentType === 'html-app' && (
+		<p className="text-[11px] text-muted-foreground mt-2">
+			App published to catalog. It will appear in the App Catalog shortly.
+		</p>
+	)
+}
 ```
 
 - [ ] **Step 4: Commit**
@@ -421,6 +458,7 @@ git commit -m "feat(wallet-desktop): broadcast html-app publishes to tm_apps ove
 ## Task 5: Add "View in Apps" Link to Success State
 
 **Files:**
+
 - Modify: `packages/wallet-desktop/src/mainview/views/publish/index.tsx`
 
 After publishing an app, the success screen should have a link back to the apps catalog.
@@ -428,16 +466,19 @@ After publishing an app, the success screen should have a link back to the apps 
 - [ ] **Step 1: Add navigation link in success sub-state**
 
 In the success UI section of the publish step:
+
 ```tsx
-{contentType === 'html-app' && (
-	<button
-		type="button"
-		onClick={() => onNavigate?.('1sat://apps')}
-		className="text-[12px] text-primary hover:underline mt-2"
-	>
-		View in App Catalog
-	</button>
-)}
+{
+	contentType === 'html-app' && (
+		<button
+			type="button"
+			onClick={() => onNavigate?.('1sat://apps')}
+			className="text-[12px] text-primary hover:underline mt-2"
+		>
+			View in App Catalog
+		</button>
+	)
+}
 ```
 
 - [ ] **Step 2: Commit**
@@ -452,6 +493,7 @@ git commit -m "feat(wallet-desktop): add 'View in App Catalog' link to publish s
 ## Task 6: Optional — ClawNet Registry Best-Effort Publish
 
 **Files:**
+
 - Modify: `packages/wallet-desktop/src/mainview/views/publish/index.tsx`
 
 Following the ClawNet CLI pattern, optionally also publish to the ClawNet registry API. This is a secondary broadcast — failure should not block success.
@@ -479,9 +521,10 @@ try {
 			tags: appMetadata.tags.length > 0 ? appMetadata.tags : undefined,
 			homepage: appMetadata.httpURL || undefined,
 			banner_image_url: appMetadata.bannerImageUrl || undefined,
-			screenshot_urls: appMetadata.screenshotUrls.length > 0
-				? appMetadata.screenshotUrls
-				: undefined,
+			screenshot_urls:
+				appMetadata.screenshotUrls.length > 0
+					? appMetadata.screenshotUrls
+					: undefined,
 			packageType: 'registry:app',
 		}),
 	})
@@ -507,6 +550,7 @@ git commit -m "feat(wallet-desktop): best-effort ClawNet registry publish for ht
 ## Design Reference
 
 The `browser.pen` file has mockups for both pages:
+
 - `1sat://apps` page: node ID `gdTRs` (at x:3900, y:9000)
 - `1sat://publish/new` page: node ID `1uUii` (at x:5200, y:9000)
 
@@ -525,11 +569,13 @@ The spec at `docs/superpowers/specs/2026-03-23-missing-pages-design.md` sections
 ## Task 7: AI Model Screen — Provider Selector + Retry
 
 **Files:**
+
 - Modify: `packages/wallet-desktop/src/mainview/views/onboarding/setup-wizard.tsx` (the `AiStep` function, lines 229-359)
 
 ### Problem
 
 The `AiStep` currently:
+
 1. Only checks for Ollama via `rpc.request.checkAiProvider({})` (no args = default provider)
 2. Shows "Ollama detected" or "Install Ollama" — no way to select LM Studio, OpenRouter, etc.
 3. No retry/refresh button when detection fails
@@ -537,14 +583,15 @@ The `AiStep` currently:
 ### What to change
 
 The settings view already defines the provider list at `views/settings/index.tsx:165-184`:
+
 ```typescript
 type AiProvider = 'ollama' | 'lmstudio' | 'openrouter' | 'openai' | 'anthropic'
 const AI_PROVIDERS: Record<AiProvider, { baseUrl: string; label: string }> = {
-  ollama:     { baseUrl: 'http://localhost:11434/v1', label: 'Ollama (Local)' },
-  lmstudio:   { baseUrl: 'http://localhost:1234/v1',  label: 'LM Studio (Local)' },
-  openrouter: { baseUrl: 'https://openrouter.ai/api/v1', label: 'OpenRouter' },
-  openai:     { baseUrl: 'https://api.openai.com/v1', label: 'OpenAI' },
-  anthropic:  { baseUrl: 'https://api.anthropic.com/v1', label: 'Anthropic' },
+	ollama: { baseUrl: 'http://localhost:11434/v1', label: 'Ollama (Local)' },
+	lmstudio: { baseUrl: 'http://localhost:1234/v1', label: 'LM Studio (Local)' },
+	openrouter: { baseUrl: 'https://openrouter.ai/api/v1', label: 'OpenRouter' },
+	openai: { baseUrl: 'https://api.openai.com/v1', label: 'OpenAI' },
+	anthropic: { baseUrl: 'https://api.anthropic.com/v1', label: 'Anthropic' },
 }
 ```
 
@@ -555,99 +602,119 @@ Move `AiProvider` type and `AI_PROVIDERS` map from `views/settings/index.tsx` to
 - [ ] **Step 2: Add provider selector to AiStep**
 
 Replace the single auto-detect with:
+
 1. A `<Select>` for the provider (default: auto-detect)
 2. Auto-detect tries Ollama first, then LM Studio (both local ports)
 3. A `RefreshCw` icon button next to "Detecting..." that retries detection
 
 ```tsx
 function AiStep({ onAdvance }: { onAdvance: (model: string | null) => void }) {
-  const [loading, setLoading] = useState(true)
-  const [available, setAvailable] = useState(false)
-  const [models, setModels] = useState<string[]>([])
-  const [selectedModel, setSelectedModel] = useState('')
-  const [selectedProvider, setSelectedProvider] = useState<AiProvider>('ollama')
+	const [loading, setLoading] = useState(true)
+	const [available, setAvailable] = useState(false)
+	const [models, setModels] = useState<string[]>([])
+	const [selectedModel, setSelectedModel] = useState('')
+	const [selectedProvider, setSelectedProvider] = useState<AiProvider>('ollama')
 
-  const detectProvider = useCallback(async () => {
-    setLoading(true)
-    setAvailable(false)
-    setModels([])
+	const detectProvider = useCallback(async () => {
+		setLoading(true)
+		setAvailable(false)
+		setModels([])
 
-    // Try selected provider first
-    try {
-      const res = await rpc.request.checkAiProvider({
-        baseUrl: AI_PROVIDERS[selectedProvider].baseUrl,
-      })
-      if (res.available && res.models.length > 0) {
-        setAvailable(true)
-        setModels(res.models)
-        setSelectedModel(res.models[0])
-        setLoading(false)
-        return
-      }
-    } catch { /* continue */ }
+		// Try selected provider first
+		try {
+			const res = await rpc.request.checkAiProvider({
+				baseUrl: AI_PROVIDERS[selectedProvider].baseUrl,
+			})
+			if (res.available && res.models.length > 0) {
+				setAvailable(true)
+				setModels(res.models)
+				setSelectedModel(res.models[0])
+				setLoading(false)
+				return
+			}
+		} catch {
+			/* continue */
+		}
 
-    // If selected didn't work, try other local providers
-    const localProviders: AiProvider[] = ['ollama', 'lmstudio']
-    for (const provider of localProviders) {
-      if (provider === selectedProvider) continue
-      try {
-        const res = await rpc.request.checkAiProvider({
-          baseUrl: AI_PROVIDERS[provider].baseUrl,
-        })
-        if (res.available && res.models.length > 0) {
-          setSelectedProvider(provider)
-          setAvailable(true)
-          setModels(res.models)
-          setSelectedModel(res.models[0])
-          setLoading(false)
-          return
-        }
-      } catch { /* continue */ }
-    }
+		// If selected didn't work, try other local providers
+		const localProviders: AiProvider[] = ['ollama', 'lmstudio']
+		for (const provider of localProviders) {
+			if (provider === selectedProvider) continue
+			try {
+				const res = await rpc.request.checkAiProvider({
+					baseUrl: AI_PROVIDERS[provider].baseUrl,
+				})
+				if (res.available && res.models.length > 0) {
+					setSelectedProvider(provider)
+					setAvailable(true)
+					setModels(res.models)
+					setSelectedModel(res.models[0])
+					setLoading(false)
+					return
+				}
+			} catch {
+				/* continue */
+			}
+		}
 
-    setLoading(false)
-  }, [selectedProvider])
+		setLoading(false)
+	}, [selectedProvider])
 
-  useEffect(() => { detectProvider() }, [])
-  // ...
+	useEffect(() => {
+		detectProvider()
+	}, [])
+	// ...
 }
 ```
 
 - [ ] **Step 3: Add retry button in the UI**
 
 In the loading state and the "not available" state, add a retry button:
+
 ```tsx
-<button
-  type="button"
-  onClick={detectProvider}
-  disabled={loading}
-  className="p-1.5 text-muted-foreground hover:text-foreground transition-colors disabled:opacity-40"
-  aria-label="Retry detection"
+;<button
+	type="button"
+	onClick={detectProvider}
+	disabled={loading}
+	className="p-1.5 text-muted-foreground hover:text-foreground transition-colors disabled:opacity-40"
+	aria-label="Retry detection"
 >
-  <RefreshCw size={14} className={loading ? 'animate-spin' : ''} strokeWidth={1.75} />
+	<RefreshCw
+		size={14}
+		className={loading ? 'animate-spin' : ''}
+		strokeWidth={1.75}
+	/>
 </button>
 ```
 
 - [ ] **Step 4: Add provider dropdown above model selector**
 
 When models are found OR in the "not available" state, show a provider selector:
+
 ```tsx
-<div className="w-full max-w-xs space-y-2">
-  <Label>AI Provider</Label>
-  <Select value={selectedProvider} onValueChange={(v) => {
-    setSelectedProvider(v as AiProvider)
-    // Re-detect with new provider
-    detectProvider()
-  }}>
-    <SelectTrigger className="w-full">
-      <SelectValue />
-    </SelectTrigger>
-    <SelectContent>
-      {(Object.entries(AI_PROVIDERS) as [AiProvider, { label: string }][]).map(([key, { label }]) => (
-        <SelectItem key={key} value={key}>{label}</SelectItem>
-      ))}
-    </SelectContent>
-  </Select>
+;<div className="w-full max-w-xs space-y-2">
+	<Label>AI Provider</Label>
+	<Select
+		value={selectedProvider}
+		onValueChange={(v) => {
+			setSelectedProvider(v as AiProvider)
+			// Re-detect with new provider
+			detectProvider()
+		}}
+	>
+		<SelectTrigger className="w-full">
+			<SelectValue />
+		</SelectTrigger>
+		<SelectContent>
+			{(Object.entries(AI_PROVIDERS) as [AiProvider, { label: string }][]).map(
+				([key, { label }]) => (
+					<SelectItem key={key} value={key}>
+						{label}
+					</SelectItem>
+				),
+			)}
+		</SelectContent>
+	</Select>
 </div>
 ```
 
@@ -655,23 +722,24 @@ When models are found OR in the "not available" state, show a provider selector:
 
 ```tsx
 const handleSave = useCallback(() => {
-  const settings = {
-    provider: selectedProvider,
-    baseUrl: AI_PROVIDERS[selectedProvider].baseUrl,
-    apiKey: '',
-    model: selectedModel,
-  }
-  localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(settings))
-  onAdvance(selectedModel)
+	const settings = {
+		provider: selectedProvider,
+		baseUrl: AI_PROVIDERS[selectedProvider].baseUrl,
+		apiKey: '',
+		model: selectedModel,
+	}
+	localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(settings))
+	onAdvance(selectedModel)
 }, [selectedProvider, selectedModel, onAdvance])
 ```
 
 - [ ] **Step 6: Update the "detected" label**
 
 Change "Ollama detected" to show the actual provider name:
+
 ```tsx
-<p className="text-sm font-medium text-foreground">
-  {AI_PROVIDERS[selectedProvider].label} detected
+;<p className="text-sm font-medium text-foreground">
+	{AI_PROVIDERS[selectedProvider].label} detected
 </p>
 ```
 
@@ -689,6 +757,7 @@ git commit -m "feat(wallet-desktop): add provider selector and retry to AI onboa
 ## Task 8: Chrome-Style Profile Avatar in Toolbar
 
 **Files:**
+
 - Modify: `packages/wallet-desktop/src/mainview/components/layout/browser-layout.tsx` (the `IdentityChip` function, lines 574-752)
 
 ### Problem
@@ -700,6 +769,7 @@ The current `IdentityChip` shows a text label ("anonymous" or display name) + ch
 - [ ] **Step 1: Bump TOOLBAR_HEIGHT from 36 to 40**
 
 In `browser-layout.tsx` line 84:
+
 ```tsx
 const TOOLBAR_HEIGHT = 40
 ```
@@ -711,32 +781,32 @@ This gives 4px more breathing room for the avatar + address bar. Subtle.
 Replace the `PopoverTrigger` content in `IdentityChip` (lines 642-655). Currently it's a text button with chevron. Replace with a 24px avatar circle:
 
 ```tsx
-<PopoverTrigger asChild>
-  <button
-    type="button"
-    className="flex items-center justify-center shrink-0 rounded-full transition-all hover:ring-2 hover:ring-primary/30"
-    style={{ width: 24, height: 24 }}
-    aria-label="Profile"
-  >
-    {identity?.profile?.image ? (
-      <img
-        src={identity.profile.image as string}
-        alt=""
-        className="size-6 rounded-full object-cover"
-      />
-    ) : (
-      <div
-        className={cn(
-          'size-6 rounded-full flex items-center justify-center text-[9px] font-semibold',
-          isPublished
-            ? 'bg-primary/15 text-primary'
-            : 'bg-muted text-muted-foreground',
-        )}
-      >
-        {initials ?? <UserCircle2 size={12} />}
-      </div>
-    )}
-  </button>
+;<PopoverTrigger asChild>
+	<button
+		type="button"
+		className="flex items-center justify-center shrink-0 rounded-full transition-all hover:ring-2 hover:ring-primary/30"
+		style={{ width: 24, height: 24 }}
+		aria-label="Profile"
+	>
+		{identity?.profile?.image ? (
+			<img
+				src={identity.profile.image as string}
+				alt=""
+				className="size-6 rounded-full object-cover"
+			/>
+		) : (
+			<div
+				className={cn(
+					'size-6 rounded-full flex items-center justify-center text-[9px] font-semibold',
+					isPublished
+						? 'bg-primary/15 text-primary'
+						: 'bg-muted text-muted-foreground',
+				)}
+			>
+				{initials ?? <UserCircle2 size={12} />}
+			</div>
+		)}
+	</button>
 </PopoverTrigger>
 ```
 
@@ -749,49 +819,55 @@ After the current identity header and actions, add a section listing other accou
 const [otherAccounts, setOtherAccounts] = useState<AccountInfo[]>([])
 
 useEffect(() => {
-  if (status !== 'unlocked') return
-  rpc.request.listAccounts().then((r) => {
-    // Filter out the current account
-    setOtherAccounts(r.accounts.filter(a => !a.active))
-  }).catch(() => {})
+	if (status !== 'unlocked') return
+	rpc.request
+		.listAccounts()
+		.then((r) => {
+			// Filter out the current account
+			setOtherAccounts(r.accounts.filter((a) => !a.active))
+		})
+		.catch(() => {})
 }, [status])
 ```
 
 In the popover, after the Lock button section, add:
+
 ```tsx
-{otherAccounts.length > 0 && (
-  <>
-    <Separator />
-    <div className="p-1.5">
-      <p className="px-2.5 py-1 text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
-        Other Accounts
-      </p>
-      {otherAccounts.map((account) => (
-        <button
-          key={account.id}
-          type="button"
-          onClick={() => {
-            setOpen(false)
-            rpc.request.switchAccount({ accountId: account.id })
-          }}
-          className="w-full flex items-center gap-2.5 px-2.5 py-1.5 text-left text-[12px] text-foreground hover:bg-muted/50 transition-colors rounded-[3px] cursor-default"
-        >
-          <div
-            className={cn(
-              'size-5 rounded-full flex items-center justify-center text-[8px] font-semibold shrink-0',
-              `bg-${account.accentColor}-500/15 text-${account.accentColor}-500`,
-            )}
-          >
-            {getInitials(account.displayName)}
-          </div>
-          <span style={{ fontFamily: 'var(--font-sans)' }}>
-            {account.displayName}
-          </span>
-        </button>
-      ))}
-    </div>
-  </>
-)}
+{
+	otherAccounts.length > 0 && (
+		<>
+			<Separator />
+			<div className="p-1.5">
+				<p className="px-2.5 py-1 text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+					Other Accounts
+				</p>
+				{otherAccounts.map((account) => (
+					<button
+						key={account.id}
+						type="button"
+						onClick={() => {
+							setOpen(false)
+							rpc.request.switchAccount({ accountId: account.id })
+						}}
+						className="w-full flex items-center gap-2.5 px-2.5 py-1.5 text-left text-[12px] text-foreground hover:bg-muted/50 transition-colors rounded-[3px] cursor-default"
+					>
+						<div
+							className={cn(
+								'size-5 rounded-full flex items-center justify-center text-[8px] font-semibold shrink-0',
+								`bg-${account.accentColor}-500/15 text-${account.accentColor}-500`,
+							)}
+						>
+							{getInitials(account.displayName)}
+						</div>
+						<span style={{ fontFamily: 'var(--font-sans)' }}>
+							{account.displayName}
+						</span>
+					</button>
+				))}
+			</div>
+		</>
+	)
+}
 ```
 
 NOTE: Check if `AccountInfo` type and `getInitials` helper are importable from account-picker. If not, inline the helper.
@@ -808,6 +884,7 @@ git commit -m "feat(wallet-desktop): Chrome-style profile avatar in toolbar with
 ## Task 9: Show Avatar + Name on Identity Onboarding Step
 
 **Files:**
+
 - Modify: `packages/wallet-desktop/src/mainview/views/onboarding/setup-wizard.tsx` (the `IdentityStep` function, lines 365-506)
 
 ### Problem
@@ -819,21 +896,26 @@ The identity step shows a generic `UserCircle2` icon. Once the user has selected
 - [ ] **Step 1: Fetch the profile image from the account data**
 
 Add `avatarUrl` state and load it from the account info:
+
 ```tsx
 const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
 
 // In the existing useEffect that fetches identity:
 useEffect(() => {
-  Promise.all([
-    rpc.request.getBalance(),
-    rpc.request.getIdentity(),
-    rpc.request.getActiveAccount().catch(() => null),
-  ]).then(([bal, identity, account]) => {
-    setBalance(bal.confirmed + bal.unconfirmed)
-    setBapId(identity.bapId)
-    if (account?.avatarUrl) setAvatarUrl(account.avatarUrl)
-    if (account?.displayName && !displayName) setDisplayName(account.displayName)
-  }).catch(() => {}).finally(() => setLoading(false))
+	Promise.all([
+		rpc.request.getBalance(),
+		rpc.request.getIdentity(),
+		rpc.request.getActiveAccount().catch(() => null),
+	])
+		.then(([bal, identity, account]) => {
+			setBalance(bal.confirmed + bal.unconfirmed)
+			setBapId(identity.bapId)
+			if (account?.avatarUrl) setAvatarUrl(account.avatarUrl)
+			if (account?.displayName && !displayName)
+				setDisplayName(account.displayName)
+		})
+		.catch(() => {})
+		.finally(() => setLoading(false))
 }, [])
 ```
 
@@ -842,17 +924,22 @@ NOTE: Check if `rpc.request.getActiveAccount()` exists or if the account info co
 - [ ] **Step 2: Replace the icon with the avatar in all identity step states**
 
 In the "has balance, can publish" state (line 442-483), replace the generic icon:
+
 ```tsx
-<div className="flex size-16 items-center justify-center rounded-full bg-muted overflow-hidden">
-  {avatarUrl ? (
-    <img src={avatarUrl} alt="" className="size-16 rounded-full object-cover" />
-  ) : (
-    <UserCircle2 className="size-8 text-muted-foreground" />
-  )}
+;<div className="flex size-16 items-center justify-center rounded-full bg-muted overflow-hidden">
+	{avatarUrl ? (
+		<img src={avatarUrl} alt="" className="size-16 rounded-full object-cover" />
+	) : (
+		<UserCircle2 className="size-8 text-muted-foreground" />
+	)}
 </div>
-{displayName && (
-  <p className="text-base font-semibold text-foreground -mb-2">{displayName}</p>
-)}
+{
+	displayName && (
+		<p className="text-base font-semibold text-foreground -mb-2">
+			{displayName}
+		</p>
+	)
+}
 ```
 
 Same pattern for the "already published" state (line 422-438) — show the avatar there too.
@@ -860,6 +947,7 @@ Same pattern for the "already published" state (line 422-438) — show the avata
 - [ ] **Step 3: Pre-fill display name from account data**
 
 If `displayName` was set during `ProfileSetup`, use it as the default:
+
 ```tsx
 const [displayName, setDisplayName] = useState('')
 // ... later in the effect:

@@ -13,6 +13,7 @@ Proof-of-concept scope: single sample token, simple persistence, no production h
 **Operations the cosigner mediates.** Spending cosign-wrapped UTXOs — i.e. transfer and burn. Mint and deploy don't go through the cosigner (they don't spend cosign-wrapped inputs).
 
 **Cosigner pathway.** User's wallet builds a partial tx (token inputs + token outputs), signs token inputs SIGHASH_NONE | ANYONECANPAY (owner sig only). Ships partial atomic BEEF to backend `/sign`. Backend:
+
 1. Validates token inputs are unspent in the BSV21 overlay (HTTP lookup).
 2. Checks blacklist (any recipient address forbidden?) and freeze list (any input outpoint frozen?).
 3. Calls `wallet.createAction` on its `@1sat/wallet-node` instance — user's pre-signed token inputs supplied as external inputs with full unlocks (cosigner sig + owner sig + owner pubkey) assembled by the backend; user's outputs as the `outputs` arg; wallet auto-funds and adds its own change. Wallet broadcasts via its arcade broadcaster.
@@ -26,6 +27,7 @@ User's wallet calls `internalizeAction(BEEF, outputs)` to adopt the spend + any 
 ## Critical files / packages
 
 ### `ts-templates` — extend `Cosign` template (currently decode-only)
+
 - [ts-templates/src/template/cosign/Cosign.ts](../../../ts-templates/src/template/cosign/Cosign.ts) — currently has `decode` and `isCosign` only. Add:
   - `static lock(address: string, cosignerPubKey: string): LockingScript`.
   - Owner-sig builder (works against a wallet's `createSignature` BRC-29 path, returns the 2-element `<owner-sig><owner-pubkey>` stack the cosigner can prepend its sig to).
@@ -33,13 +35,16 @@ User's wallet calls `internalizeAction(BEEF, outputs)` to adopt the spend + any 
 - Reference Go counterpart at `go-templates/template/cosign/cosign.go` for parity (`Lock` / `OwnerUnlock` / `ApproverUnlock` already exist there).
 
 ### `@1sat/actions`
+
 - No change needed. `mintBsv21` already accepts a `Destination` that supports `lockingScript`. Caller constructs the cosign locking script via `Cosign.lock(recipientAddress, cosignerPubKey)` and passes the hex as the destination's `lockingScript` field; `resolveDestination` flows it through to `BSV21.mint(...).lock(<cosign-script>)`. Auth destination stays plain `address`.
 
 ### `@1sat/wallet`
+
 - [packages/wallet/src/indexers/CosignIndexer.ts](../../packages/wallet/src/indexers/CosignIndexer.ts) — already populates `{address, cosigner}` via `Cosign.decode`. Verify (and adjust if needed) that `cosigner` flows into `customInstructions` so it survives `listOutputs` and is available per-UTXO when a transfer-builder needs it.
 - [packages/wallet/src/indexers/Bsv21Indexer.ts](../../packages/wallet/src/indexers/Bsv21Indexer.ts) — no change. Existing composition with `CosignIndexer` already handles cosign-wrapped BSV21 UTXOs (each indexer parses independently; both contribute data on the same `Txo`).
 
 ### New repo: `stablecoin-mgr` (top-level sibling of `1sat-website`)
+
 - **Backend** (`packages/server/`):
   - Bun + lightweight HTTP framework. Bootstraps `@1sat/wallet-node` with WIF from env (`COSIGNER_WIF`), `OneSatServices` client pointed at the overlay.
   - `src/cosigner/sign.ts` — `POST /sign` handler. Decodes incoming partial atomic BEEF, runs overlay-lookup validation, blacklist + freeze checks, builds full unlocks (owner sig from request + cosigner sig from `wallet.createSignature`), `wallet.createAction` with user's pre-signed inputs as externals + user-supplied outputs, wallet auto-funds + broadcasts, then POSTs final BEEF to overlay `/submit` for admission. Returns `{ beef, txid, status }`.

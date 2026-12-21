@@ -10,6 +10,7 @@
 Multiple alias outputs accumulate from remote-storage sync (history preserved by the backend), concurrent updates from multiple wallet instances, and partial failures mid-update.
 
 Existing nearby signals don't help:
+
 - `created_at` on `TableTransaction` is local insertion time, not chain time — sync overwrites it.
 - `listOutputs` / `listActions` sort by local auto-increment keys (`outputId` / `transactionId`), also set at sync time.
 - `TableProvenTx.height` exists but is not exposed or sortable via `listOutputs` / `listActions`.
@@ -53,6 +54,7 @@ No public API changes. `ProfileResponse` shape unchanged.
 Pure function over `WalletOutput[]` with tag strings. No wallet dependency. Fully unit-testable.
 
 **Files:**
+
 - Create: `packages/actions/src/identity/pickNewestAlias.ts`
 
 - [ ] **Step 1.1 — Create helper module**
@@ -136,6 +138,7 @@ git commit -m "feat(actions): add pickNewestAlias helper for deterministic profi
 ### Task 2 — Unit tests for the helper
 
 **Files:**
+
 - Create: `packages/actions/test/pickNewestAlias.test.ts`
 
 - [ ] **Step 2.1 — Write the tests**
@@ -196,7 +199,11 @@ describe('pickNewestAlias', () => {
 
 	test('malformed publishedAt values are ignored', () => {
 		const good = out('aaaa.0', ['type:alias', 'id:A', 'publishedAt:1000'])
-		const bad = out('bbbb.0', ['type:alias', 'id:B', 'publishedAt:not-a-number'])
+		const bad = out('bbbb.0', [
+			'type:alias',
+			'id:B',
+			'publishedAt:not-a-number',
+		])
 
 		const result = pickNewestAlias([good, bad])
 		expect(result!.winner.id).toBe('A')
@@ -232,6 +239,7 @@ git commit -m "test(actions): cover pickNewestAlias sort and tie-break behavior"
 ### Task 3 — Tag new ALIAS outputs with `publishedAt:`
 
 **Files:**
+
 - Modify: `packages/actions/src/identity/index.ts` (updateProfile body)
 
 - [ ] **Step 3.1 — Edit the alias output tags in `updateProfile`**
@@ -304,6 +312,7 @@ git commit -m "feat(actions): tag ALIAS outputs with publishedAt for determinist
 ### Task 4 — Rewrite `getProfile` with two-pass selection
 
 **Files:**
+
 - Modify: `packages/actions/src/identity/index.ts` (getProfile body)
 
 - [ ] **Step 4.1 — Replace `getProfile.execute`**
@@ -493,6 +502,7 @@ Capture the three scenarios above with outpoints and returned `profile` payloads
 ## Self-review
 
 **Spec coverage:**
+
 - Deterministic newest-pick across synced records → Tasks 1, 4 (helper + two-pass selection)
 - Sort signal that survives sync → Task 3 (`publishedAt:<ms>` tag)
 - Targeted fetch without scanning all scripts → Task 4 (uses `id:<hex>` tag stamped by existing [createTrackedAction](/Users/davidcase/Source/1sat/1sat-sdk/packages/actions/src/utils/createTrackedAction.ts#L26-L35))

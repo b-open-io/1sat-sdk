@@ -14,16 +14,16 @@ one process may start first.
 
 ## Current layout (surveyed 2026-09-30)
 
-| Item | Value |
-|---|---|
-| PM2 apps | `wallet-host` (cluster ×4, ids 67–70, `serve`), `wallet-monitor` (fork, id 71, `serve monitor`) |
-| Ecosystem | `/home/gorillapool/pm2/wallet.config.js` (loads `~/.1sat/cli/wallet.env` at load time) |
-| Script | `node /home/gorillapool/Code/1sat-cli/node_modules/@1sat/cli/dist/cli.js` (npm project, `package-lock.json`, `"@1sat/cli": "^0.0.104"`) |
-| Runtime | Node v22.23.1 (`/usr/bin/node`), npm 10.9.8 |
-| Listen | PM2 cluster master on 127.0.0.1:8100; nginx `wallet_backend` → 8100 for `wallet.1sat.app` and `messagebox.1sat.app` |
-| Database | `account_wallet` 2.8 GB, via HAProxy `localhost:5000` → Patroni leader `postgres01` (this box, PG 16.14), replica `postgres03` |
-| Backup tools | `pg_dump` 16.14 in `/usr/sbin`; no existing backup covers `account_wallet`; precedent dir `~/predeploy-backups/20260806/` |
-| Disk | 4.0 TB free on `/dev/md3` (`/`, `/home`, `/backup`) |
+| Item         | Value                                                                                                                                   |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| PM2 apps     | `wallet-host` (cluster ×4, ids 67–70, `serve`), `wallet-monitor` (fork, id 71, `serve monitor`)                                         |
+| Ecosystem    | `/home/gorillapool/pm2/wallet.config.js` (loads `~/.1sat/cli/wallet.env` at load time)                                                  |
+| Script       | `node /home/gorillapool/Code/1sat-cli/node_modules/@1sat/cli/dist/cli.js` (npm project, `package-lock.json`, `"@1sat/cli": "^0.0.104"`) |
+| Runtime      | Node v22.23.1 (`/usr/bin/node`), npm 10.9.8                                                                                             |
+| Listen       | PM2 cluster master on 127.0.0.1:8100; nginx `wallet_backend` → 8100 for `wallet.1sat.app` and `messagebox.1sat.app`                     |
+| Database     | `account_wallet` 2.8 GB, via HAProxy `localhost:5000` → Patroni leader `postgres01` (this box, PG 16.14), replica `postgres03`          |
+| Backup tools | `pg_dump` 16.14 in `/usr/sbin`; no existing backup covers `account_wallet`; precedent dir `~/predeploy-backups/20260806/`               |
+| Disk         | 4.0 TB free on `/dev/md3` (`/`, `/home`, `/backup`)                                                                                     |
 
 The `wallet-host` restarts (310 of 314 since 09-03) are PM2's 1G `max_memory_restart`, triggered by
 `listOutputs` calls with `include: 'entire transactions'` and up to 10,000 outputs. This deploy raises
@@ -33,14 +33,17 @@ installed, the new version is installed only after the apps are stopped.
 ## Prepare (services keep running)
 
 1. Ecosystem file: raise the cap and keep a copy of the current file for rollback.
+
    ```bash
    cd ~/pm2 && cp wallet.config.js wallet.config.js.bak.0.0.104
    sed -i 's/max_memory_restart: *.1G./max_memory_restart: "5G"/' wallet.config.js
    diff wallet.config.js.bak.0.0.104 wallet.config.js
    ```
+
    The file is only read on `pm2 start|reload`, so the running apps are unaffected.
 2. Pre-fetch the package so the in-window install is quick: `npm cache add @1sat/cli@0.0.124`.
 3. Record counts for the after/before comparison (read-only):
+
    ```sql
    SELECT count(*) FROM knex_migrations;                                  -- 15
    SELECT count(*) FROM sync_states;                                       -- 2134
@@ -70,24 +73,29 @@ The password is the one in `~/.1sat/cli/config.json` → `server.storage.dbUrl`;
 1. Stop both apps: `pm2 stop wallet-host wallet-monitor`
 2. Backup (above).
 3. Install 0.0.124 in place (updates the `^0.0.104` pin in package.json):
+
    ```bash
    cd ~/Code/1sat-cli && npm install @1sat/cli@0.0.124
    node node_modules/@1sat/cli/dist/cli.js --version        # 0.0.124
    ```
 4. Start the monitor alone; it runs the migrations, then start the hosts:
+
    ```bash
    pm2 delete wallet-monitor && pm2 start ~/pm2/wallet.config.js --only wallet-monitor
    pm2 logs wallet-monitor --lines 100
    # wait until knex_migrations has 22 rows
    pm2 delete wallet-host && pm2 start ~/pm2/wallet.config.js --only wallet-host
    ```
+
    `delete` + `start` from the file applies the new cap and re-reads `wallet.env`.
 5. Verify, then persist:
+
    ```bash
    curl -s -o /dev/null -w '%{http_code}\n' https://wallet.1sat.app/        # 401 unauthenticated
    pm2 logs wallet-host --lines 200 | grep -iE 'error|rpc_error'
    pm2 save
    ```
+
    Re-run the counts: 22 migrations; no duplicate `sync_states` pairs; no outputs left in legacy
    baskets. Then test the yours-wallet build (`dave/storage-repair-basket-migration`).
 

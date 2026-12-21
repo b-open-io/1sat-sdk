@@ -116,6 +116,7 @@ function Carousel({
 				canScrollNext,
 			}}
 		>
+			{/* biome-ignore lint/a11y/useSemanticElements: shadcn/ui carousel: its props are typed for <div>, and the region role with aria-roledescription is the documented carousel pattern */}
 			<div
 				onKeyDownCapture={handleKeyDown}
 				className={cn('relative', className)}
@@ -155,6 +156,7 @@ function CarouselItem({ className, ...props }: React.ComponentProps<'div'>) {
 	const { orientation } = useCarousel()
 
 	return (
+		// biome-ignore lint/a11y/useSemanticElements: a generic role=group container is the intended ARIA pattern; <fieldset> implies a form-control group and brings UA styles (min-inline-size, border, padding) that would change layout
 		<div
 			role="group"
 			aria-roledescription="slide"
@@ -230,10 +232,10 @@ function CarouselNext({
 }
 
 export {
-	type CarouselApi,
 	Carousel,
+	type CarouselApi,
 	CarouselContent,
 	CarouselItem,
-	CarouselPrevious,
 	CarouselNext,
+	CarouselPrevious,
 }

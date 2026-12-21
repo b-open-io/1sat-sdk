@@ -1,11 +1,7 @@
 // Shared AI provider definitions used by both settings and onboarding.
 
 export type AiProvider =
-	| 'ollama'
-	| 'lmstudio'
-	| 'openrouter'
-	| 'openai'
-	| 'anthropic'
+	'ollama' | 'lmstudio' | 'openrouter' | 'openai' | 'anthropic'
 
 export const AI_SETTINGS_KEY = '1sat-ai-settings'
 

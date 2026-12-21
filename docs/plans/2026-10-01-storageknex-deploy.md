@@ -38,14 +38,14 @@ local rehearsal: `2026-10-01-storagepg-to-storageknex-migration.md`.
 
 ## Current layout (surveyed 2026-10-01, read-only)
 
-| Item | Value |
-|---|---|
-| PM2 | `wallet-monitor` (fork, id 83, cwd `~`, `serve monitor`), `wallet-host` (cluster ×4, ids 84–87, cwd `~/pm2`, `serve`), both `max_memory_restart` 5G |
-| Install | `~/Code/1sat-cli` (npm project, `"@1sat/cli": "^0.0.125"`), run with `node`; Node 22.23.1, npm 10.9.8 |
-| Config | `server.storage` = `pg`, `onesat@localhost:5000/account_wallet` (HAProxy → Patroni leader, PG 16.14); no pool settings |
-| Database | 2975 MB, 22 `knex_migrations` rows; role `onesat` owns the tables, not superuser, no CREATEDB |
-| nginx | `wallet.1sat.app`, `messagebox.1sat.app`, `1sat.app` → `127.0.0.1:8100`; sets `X-Forwarded-For $proxy_add_x_forwarded_for`; DNS points straight at the box (no CDN) |
-| Tools | `pg_dump`/`pg_restore`/`psql` 16.14 in `/usr/sbin`; 4.1 TB free |
+| Item     | Value                                                                                                                                                               |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PM2      | `wallet-monitor` (fork, id 83, cwd `~`, `serve monitor`), `wallet-host` (cluster ×4, ids 84–87, cwd `~/pm2`, `serve`), both `max_memory_restart` 5G                 |
+| Install  | `~/Code/1sat-cli` (npm project, `"@1sat/cli": "^0.0.125"`), run with `node`; Node 22.23.1, npm 10.9.8                                                               |
+| Config   | `server.storage` = `pg`, `onesat@localhost:5000/account_wallet` (HAProxy → Patroni leader, PG 16.14); no pool settings                                              |
+| Database | 2975 MB, 22 `knex_migrations` rows; role `onesat` owns the tables, not superuser, no CREATEDB                                                                       |
+| nginx    | `wallet.1sat.app`, `messagebox.1sat.app`, `1sat.app` → `127.0.0.1:8100`; sets `X-Forwarded-For $proxy_add_x_forwarded_for`; DNS points straight at the box (no CDN) |
+| Tools    | `pg_dump`/`pg_restore`/`psql` 16.14 in `/usr/sbin`; 4.1 TB free                                                                                                     |
 
 `wallet-monitor` rewrites `config.json` every 15 minutes (repricer: `server.exchangeRate`,
 `server.accounts.satsPerUnit`); the script writes the file atomically and re-checks `trustProxy`
@@ -63,6 +63,7 @@ request counts against 127.0.0.1.
 
 1. `@1sat/cli` 0.0.127 is published and set as `VERSION` at the top of the script.
 2. Copy the files (from `1sat-sdk/`):
+
    ```bash
    ssh ovh-n0001 'mkdir -p ~/pm2/storageknex'
    scp docs/plans/2026-10-01-storageknex-deploy.sh ovh-n0001:pm2/deploy-storageknex.sh
@@ -73,6 +74,7 @@ request counts against 127.0.0.1.
        scripts/migrations/storageknex-schema-describe.sql \
        scripts/migrations/2026-10-01-storageknex-schema.expected.txt
    ```
+
    Preflight prints the server-side hashes to compare. The expected schema file must come from the
    toolbox build being deployed (26 migrations). It was regenerated against `2.15.0-bopen.2` (same build as `2.14.5`) on
    2026-10-01 (empty Postgres 17 database, `StorageKnexPg.migrate`) and matches the committed file
@@ -83,6 +85,7 @@ request counts against 127.0.0.1.
 3. Add the `wallet-storage` app to `~/pm2/wallet.config.js` (next to `wallet-host`; same `PATH` and
    `walletEnv` as the other entries). Preflight and the window check it; PM2 does not start it until
    the window.
+
    ```js
    {
      name: "wallet-storage",
@@ -95,6 +98,7 @@ request counts against 127.0.0.1.
      env: { NODE_ENV: "production", PATH, ...walletEnv, ONESAT_PORT: 8110 },
    },
    ```
+
    `ONESAT_PORT` overrides `server.port` (8100, which `wallet-host` keeps). No monitor runs in it.
 4. Prepare the nginx change below (do not apply it until the window asks).
 
@@ -148,17 +152,17 @@ connections, row counts. Then `npm cache add @1sat/cli@VERSION` and a scratch in
 
 ## window (downtime: wallet.1sat.app, messagebox.1sat.app, 1sat.app paymail)
 
-| Step | What | Expected time |
-|---|---|---|
-| 1 | `pm2 stop` both; wait until no other connections to `account_wallet`; re-check `trustProxy` | < 1 min |
-| 2 | Row counts → `counts.before`; `pg_dump -Fc` → `account_wallet.pre-storageknex.dump`; TOC must list 18 tables | ~3 min (the 09-30 dump took ~3 min) |
-| 3 | `npm install @1sat/cli@VERSION` in place; same tree checks as preflight | < 1 min |
-| 4 | Conversion SQL (prints `altered <table> in <ms>`); state must be converted, 18 migrations | 18–33 s in rehearsal; budget 2 min |
-| 5 | Start `wallet-monitor` alone; wait for `2026-09-16-001 add auth message replay claims` | seconds |
-| 6 | Gate (hosts not started on failure): 26 migrations, none of the 4 StoragePg-only names, the 8 toolbox ones present, lock free, `settings.dbtype` = `Postgres`, no `smallint`/identity columns, `sync_states_user_storage_identity` unique index present, every sequence ≥ max(id), row counts identical to `counts.before`, schema matches the expected file except that index | < 1 min |
-| 7 | Start `wallet-storage`, wait for 127.0.0.1:8110 (`GET /` = StorageServer banner); start `wallet-host`, wait for 127.0.0.1:8100; `pm2 save` | < 1 min |
-| 8 | Operator applies the nginx change ("nginx"), script waits for `yes` | 1–2 min |
-| 9 | `wallet.1sat.app`: `GET /` banner, `/healthz` 200, unauthenticated `POST /` 401 with `RateLimit` headers; messagebox and `1sat.app/.well-known/bsvalias` status; `trustProxy`; error lines in the three apps' new logs (new PM2 ids, so fresh log files) | 30 s |
+| Step | What                                                                                                                                                                                                                                                                                                                                                                           | Expected time                       |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+| 1    | `pm2 stop` both; wait until no other connections to `account_wallet`; re-check `trustProxy`                                                                                                                                                                                                                                                                                    | < 1 min                             |
+| 2    | Row counts → `counts.before`; `pg_dump -Fc` → `account_wallet.pre-storageknex.dump`; TOC must list 18 tables                                                                                                                                                                                                                                                                   | ~3 min (the 09-30 dump took ~3 min) |
+| 3    | `npm install @1sat/cli@VERSION` in place; same tree checks as preflight                                                                                                                                                                                                                                                                                                        | < 1 min                             |
+| 4    | Conversion SQL (prints `altered <table> in <ms>`); state must be converted, 18 migrations                                                                                                                                                                                                                                                                                      | 18–33 s in rehearsal; budget 2 min  |
+| 5    | Start `wallet-monitor` alone; wait for `2026-09-16-001 add auth message replay claims`                                                                                                                                                                                                                                                                                         | seconds                             |
+| 6    | Gate (hosts not started on failure): 26 migrations, none of the 4 StoragePg-only names, the 8 toolbox ones present, lock free, `settings.dbtype` = `Postgres`, no `smallint`/identity columns, `sync_states_user_storage_identity` unique index present, every sequence ≥ max(id), row counts identical to `counts.before`, schema matches the expected file except that index | < 1 min                             |
+| 7    | Start `wallet-storage`, wait for 127.0.0.1:8110 (`GET /` = StorageServer banner); start `wallet-host`, wait for 127.0.0.1:8100; `pm2 save`                                                                                                                                                                                                                                     | < 1 min                             |
+| 8    | Operator applies the nginx change ("nginx"), script waits for `yes`                                                                                                                                                                                                                                                                                                            | 1–2 min                             |
+| 9    | `wallet.1sat.app`: `GET /` banner, `/healthz` 200, unauthenticated `POST /` 401 with `RateLimit` headers; messagebox and `1sat.app/.well-known/bsvalias` status; `trustProxy`; error lines in the three apps' new logs (new PM2 ids, so fresh log files)                                                                                                                       | 30 s                                |
 
 Total downtime about 8–10 minutes; budget 15. Every run is kept in
 `~/predeploy-backups/storageknex/` (`counts.*`, `schema.after.txt`, `schema.diff`).

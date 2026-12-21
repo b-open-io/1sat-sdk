@@ -12,8 +12,8 @@ import { type MimeEntity, parseMimeEntity } from '@1sat/utils'
 import { Hash, Utils, type WalletInterface } from '@bsv/sdk'
 import { decryptBrc78 } from './brc78.js'
 import {
-	type ReceivedEnvelope,
 	decodeEnvelope,
+	type ReceivedEnvelope,
 	verifyEnvelope,
 } from './envelope.js'
 import { type CborMessage, messageRelay } from './relay.js'

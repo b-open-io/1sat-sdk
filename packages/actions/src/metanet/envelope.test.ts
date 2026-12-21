@@ -7,9 +7,9 @@ import {
 import {
 	ENVELOPE_SIGNATURE_KEY_ID,
 	ENVELOPE_SIGNATURE_PROTOCOL,
-	type UnsignedEnvelope,
 	envelopeSigningPreimage,
 	signEnvelope,
+	type UnsignedEnvelope,
 } from './envelope.js'
 
 // BRC-169 Appendix A.7 (crumbs → deggen), binary form with an empty beef.

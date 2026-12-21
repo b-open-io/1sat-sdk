@@ -22,8 +22,7 @@ export interface ServerStoragePgConfig {
 }
 
 export type ServerStorageConfig =
-	| ServerStorageBunSqliteConfig
-	| ServerStoragePgConfig
+	ServerStorageBunSqliteConfig | ServerStoragePgConfig
 
 /**
  * Shared repricer engine (`server.repricer`). When enabled, a monitor task

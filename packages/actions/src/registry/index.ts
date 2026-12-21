@@ -5,8 +5,13 @@
  * Used by any publisher creating ord-fs/json registry items.
  */
 
+export {
+	MANIFEST_CONTENT_TYPE,
+	REGISTRY_TYPE_SET,
+	REGISTRY_TYPES,
+	type RegistryType,
+} from './constants.js'
 export { buildPackageOutputs, detectContentType } from './package-tx.js'
-
 export type {
 	PackageBroadcastResult,
 	PackageFile,
@@ -14,10 +19,3 @@ export type {
 	PackageTxOutput,
 	PackageTxResult,
 } from './types.js'
-
-export {
-	MANIFEST_CONTENT_TYPE,
-	REGISTRY_TYPE_SET,
-	REGISTRY_TYPES,
-	type RegistryType,
-} from './constants.js'

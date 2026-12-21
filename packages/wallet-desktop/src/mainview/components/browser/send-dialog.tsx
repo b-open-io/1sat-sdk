@@ -1,3 +1,11 @@
+import {
+	AlertCircle,
+	ArrowLeft,
+	CheckCircle2,
+	Loader2,
+	SendHorizonal,
+} from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
 	Dialog,
@@ -11,14 +19,6 @@ import { Label } from '@/components/ui/label'
 import { useWallet } from '@/hooks/use-wallet'
 import { isValidRecipient, sendTarget } from '@/lib/send-recipient'
 import { cn } from '@/lib/utils'
-import {
-	AlertCircle,
-	ArrowLeft,
-	CheckCircle2,
-	Loader2,
-	SendHorizonal,
-} from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SendRecipientResolution } from '../../../shared/types'
 
 // ---------------------------------------------------------------------------

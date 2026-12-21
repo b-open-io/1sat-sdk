@@ -1,6 +1,9 @@
-import { ONESAT_MAINNET_URL, ONESAT_TESTNET_URL } from '@1sat/types'
 import type { Capability, ClientOptions, SyncOutput } from '@1sat/types'
-import { parseOutpoint } from '@1sat/types'
+import {
+	ONESAT_MAINNET_URL,
+	ONESAT_TESTNET_URL,
+	parseOutpoint,
+} from '@1sat/types'
 import {
 	Beef,
 	Hash,
@@ -12,6 +15,7 @@ import {
 import { type TableOutput, sdk as toolboxSdk } from '@bsv/wallet-toolbox-client'
 
 const { WalletError } = toolboxSdk
+
 import { HttpError } from '../errors.js'
 import type { ArcadePolicyResponse } from './ArcadeClient.js'
 import {

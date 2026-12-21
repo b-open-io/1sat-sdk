@@ -44,8 +44,8 @@ import {
 } from './delivery.js'
 import { listColorHoldings } from './listing.js'
 import {
-	INVALID_ASSET_ID,
 	colorPlanLabels,
+	INVALID_ASSET_ID,
 	isColorAssetId,
 	noAuthority,
 } from './plan.js'

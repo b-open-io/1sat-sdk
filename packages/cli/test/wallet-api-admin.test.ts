@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { InMemoryPermissionStore } from '@1sat/wallet'
 import type { WalletInterface } from '@bsv/sdk'
 import { Utils } from '@bsv/sdk'
-import { CLI_ADMIN_ORIGINATOR, adminWallet } from '../src/wallet-api/admin'
+import { adminWallet, CLI_ADMIN_ORIGINATOR } from '../src/wallet-api/admin'
 
 /**
  * Reversible stand-in for the metadata key. The 0x01 marker stands in for

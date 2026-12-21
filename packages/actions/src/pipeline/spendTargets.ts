@@ -1,9 +1,9 @@
 import type { OrdLockV2DeliveryTarget } from '@1sat/templates'
 import {
-	type PermissionSchemeId,
 	buildExternalInputLabel,
 	buildInputAssetLabel,
 	normalizeOutpoint,
+	type PermissionSchemeId,
 	parseOneInputLabel,
 	schemeForBasket,
 } from '@1sat/types'

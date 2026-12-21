@@ -8,15 +8,15 @@ import {
 	legacySendOrdinals,
 } from '../lib/legacy-send'
 import {
+	deriveAddress,
 	type EnrichedOrdinal,
 	type ScannedAssets,
-	deriveAddress,
 	scanAddresses,
 } from '../lib/scanner'
 import {
-	type SweepClass,
 	executeSweep,
 	isSweepAllDisabled,
+	type SweepClass,
 	selectAllSweepClasses,
 	showClassSkips,
 	sweepAllClasses,

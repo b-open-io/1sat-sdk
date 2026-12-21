@@ -18,7 +18,7 @@
  */
 
 import { OneColor } from '@1sat/templates'
-import { type TokenRole, assetBasket } from '@bsv/color-permission-module'
+import { assetBasket, type TokenRole } from '@bsv/color-permission-module'
 import { Beef, LockingScript, type WalletOutput } from '@bsv/sdk'
 import type { OneSatContext } from '../types.js'
 

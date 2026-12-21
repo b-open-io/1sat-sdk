@@ -2,8 +2,8 @@ import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import { AuthFetch, PrivateKey, ProtoWallet } from '@bsv/sdk'
 import type { StorageProvider, Wallet } from '@bsv/wallet-toolbox'
 import {
-	STORAGE_MAX_RESPONSE_BYTES,
 	createStorageServer,
+	STORAGE_MAX_RESPONSE_BYTES,
 } from '../src/createStorageServer'
 
 describe('createStorageServer', () => {

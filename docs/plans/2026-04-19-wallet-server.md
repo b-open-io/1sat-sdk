@@ -35,10 +35,10 @@
 
 One TS process exposes two endpoints on the same server:
 
-| Route | Auth | Intended caller |
-|---|---|---|
-| `POST /` | BRC-100 mutual auth (stock) | Direct wallet clients; 1sat-stack's existing internal `storage.NewClient` path |
-| `POST /internal` | `Authorization: Bearer <token>` + `X-Identity-Key: <pubkey>` | 1sat-stack's public proxy handler (firewalled leg) |
+| Route            | Auth                                                         | Intended caller                                                                |
+| ---------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `POST /`         | BRC-100 mutual auth (stock)                                  | Direct wallet clients; 1sat-stack's existing internal `storage.NewClient` path |
+| `POST /internal` | `Authorization: Bearer <token>` + `X-Identity-Key: <pubkey>` | 1sat-stack's public proxy handler (firewalled leg)                             |
 
 Both routes back the **same** `StorageKnex` instance. Wallet state is identical whether a client reaches it via `/` directly or via 1sat-stack's proxy → `/internal`.
 
@@ -106,15 +106,15 @@ Framework-agnostic core. Returns a Web-standard `(req: Request) => Promise<Respo
 
 ```ts
 interface WalletRpcHandlerConfig {
-  storage: WalletStorageProvider   // typically StorageKnex
-  resolveIdentity: IdentityResolver
-  adminIdentityKeys?: string[]
-  makeLogger?: MakeWalletLogger
+	storage: WalletStorageProvider // typically StorageKnex
+	resolveIdentity: IdentityResolver
+	adminIdentityKeys?: string[]
+	makeLogger?: MakeWalletLogger
 }
 
 type IdentityResolver = (req: Request) => Promise<{
-  identityKey: string
-  userId?: number
+	identityKey: string
+	userId?: number
 }>
 ```
 
@@ -131,19 +131,19 @@ Full-stack factory. Wires two handlers (one per route), optionally starts the mo
 
 ```ts
 interface WalletServerConfig {
-  chain: 'main' | 'test'
-  serverPrivateKey: string           // BRC-100 identity for root route
-  storage: { knex: Knex.Config; storageName: string }
-  services?: WalletServices           // default: new OneSatServices(chain, onesatURL)
-  onesatURL?: string
-  listen: { port: number; host?: string }
-  routes: {
-    publicPath?: string               // default '/'; set null to disable
-    internalPath?: string              // default '/internal'; set null to disable
-    internalAPIKey?: string           // required if internal route enabled
-  }
-  monitor?: { enabled: boolean }
-  adminIdentityKeys?: string[]
+	chain: 'main' | 'test'
+	serverPrivateKey: string // BRC-100 identity for root route
+	storage: { knex: Knex.Config; storageName: string }
+	services?: WalletServices // default: new OneSatServices(chain, onesatURL)
+	onesatURL?: string
+	listen: { port: number; host?: string }
+	routes: {
+		publicPath?: string // default '/'; set null to disable
+		internalPath?: string // default '/internal'; set null to disable
+		internalAPIKey?: string // required if internal route enabled
+	}
+	monitor?: { enabled: boolean }
+	adminIdentityKeys?: string[]
 }
 ```
 
@@ -153,10 +153,17 @@ interface WalletServerConfig {
 export { createWalletRpcHandler } from './createWalletRpcHandler'
 export { createWalletServer } from './createWalletServer'
 export { brc100Resolver, bearerResolver } from './resolvers'
-export type { WalletRpcHandlerConfig, WalletServerConfig, IdentityResolver } from './types'
+export type {
+	WalletRpcHandlerConfig,
+	WalletServerConfig,
+	IdentityResolver,
+} from './types'
 
 // Convenience re-exports
-export { StorageKnex, Monitor } from '@bsv/wallet-toolbox/out/src/index.client.js'
+export {
+	StorageKnex,
+	Monitor,
+} from '@bsv/wallet-toolbox/out/src/index.client.js'
 ```
 
 ---
@@ -227,6 +234,7 @@ Binary distribution: `@1sat/cli` already compiles to a single Bun binary. `serve
 ## Phases
 
 ### Phase 1 — Package skeleton and dispatcher
+
 - [ ] Scaffold `packages/wallet-server/` with package.json, tsconfig, README
 - [ ] Implement `dispatch.ts` (method switch, entity validation, error marshaling)
 - [ ] Implement `createWalletRpcHandler.ts` (Web-standard handler over `StorageKnex`)
@@ -234,22 +242,26 @@ Binary distribution: `@1sat/cli` already compiles to a single Bun binary. `serve
 - [ ] Unit tests: bearer auth paths, identity injection, method rejection, error marshaling
 
 ### Phase 2 — Full-stack factory and monitor
+
 - [ ] `createWalletServer` — dual-route listener, monitor lifecycle
 - [ ] Postgres smoke test via docker-compose
 - [ ] Round-trip test: Go `storage.NewClient` → TS root route → StorageKnex (validates wire compat)
 
 ### Phase 3 — CLI integration
+
 - [ ] `1sat serve` subcommand tree
 - [ ] Config loading (yaml + env)
 - [ ] Build integration into existing Bun binary
 
 ### Phase 4 — 1sat-stack public proxy
+
 - [ ] `ProxyHandler` Go package
 - [ ] Wire into existing auth middleware
 - [ ] `AccountService` interface stub (implementation deferred)
 - [ ] Config fields for `InternalURL`, `InternalAPIKey`
 
 ### Phase 5 — Retire Go wallet-server
+
 - [ ] Validate production parity: run TS wallet-server alongside Go for comparison period
 - [ ] Switch 1sat-stack's `remote_url` to TS server
 - [ ] Remove `1sat-stack/cmd/wallet-server/` and `Dockerfile.wallet`

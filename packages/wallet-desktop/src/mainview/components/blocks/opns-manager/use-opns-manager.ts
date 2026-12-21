@@ -1,8 +1,8 @@
 import {
-	type OpnsOperationResponse,
 	createContext,
 	deregisterOpns,
 	listOpns,
+	type OpnsOperationResponse,
 	registerOpns,
 } from '@1sat/actions'
 import { useWallet } from '@1sat/react'

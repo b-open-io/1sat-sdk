@@ -8,24 +8,19 @@ import { BSV21, OrdLock, OrdLockV2, P2MS } from '@1sat/templates'
 import {
 	BSV21_DEPLOY_TAG,
 	type Bsv21OutputState,
-	type Destination,
 	buildInputAssetLabel,
 	buildTokenLabel,
-	type TokenStatus,
+	type Destination,
+	parseOutpoint,
 	readAssetIdTag,
+	type TokenStatus,
 } from '@1sat/types'
-import { parseOutpoint } from '@1sat/types'
 import {
-	BigNumber,
 	type CreateActionArgs,
 	type CreateActionOutput,
 	LockingScript,
-	OP,
 	P2PKH,
 	PublicKey,
-	type Transaction,
-	TransactionSignature,
-	UnlockingScript,
 	Utils,
 	type WalletOutput,
 } from '@bsv/sdk'
@@ -241,72 +236,6 @@ export interface MintBsv21Response extends TokenOperationResponse {
 // ============================================================================
 // Internal helpers
 // ============================================================================
-
-function buildSerializedOutput(satoshis: number, script: number[]): number[] {
-	const writer = new Utils.Writer()
-	writer.writeUInt64LEBn(new BigNumber(satoshis))
-	writer.writeVarIntNum(script.length)
-	writer.write(script)
-	return writer.toArray()
-}
-
-async function buildPurchaseUnlockingScript(
-	tx: Transaction,
-	inputIndex: number,
-	sourceSatoshis: number,
-	lockingScript: LockingScript,
-): Promise<UnlockingScript> {
-	if (tx.outputs.length < 2) {
-		throw new Error('Malformed transaction: requires at least 2 outputs')
-	}
-
-	const script = new UnlockingScript().writeBin(
-		buildSerializedOutput(
-			tx.outputs[0].satoshis ?? 0,
-			tx.outputs[0].lockingScript.toBinary(),
-		),
-	)
-
-	if (tx.outputs.length > 2) {
-		const writer = new Utils.Writer()
-		for (const output of tx.outputs.slice(2)) {
-			writer.write(
-				buildSerializedOutput(
-					output.satoshis ?? 0,
-					output.lockingScript.toBinary(),
-				),
-			)
-		}
-		script.writeBin(writer.toArray())
-	} else {
-		script.writeOpCode(OP.OP_0)
-	}
-
-	const input = tx.inputs[inputIndex]
-	const sourceTXID = input.sourceTXID ?? input.sourceTransaction?.id('hex')
-	if (!sourceTXID) {
-		throw new Error('sourceTXID is required')
-	}
-
-	const preimage = TransactionSignature.format({
-		sourceTXID,
-		sourceOutputIndex: input.sourceOutputIndex,
-		sourceSatoshis,
-		transactionVersion: tx.version,
-		otherInputs: [],
-		inputIndex,
-		outputs: tx.outputs,
-		inputSequence: input.sequence ?? 0xffffffff,
-		subscript: lockingScript,
-		lockTime: tx.lockTime,
-		scope:
-			TransactionSignature.SIGHASH_ALL |
-			TransactionSignature.SIGHASH_ANYONECANPAY |
-			TransactionSignature.SIGHASH_FORKID,
-	})
-
-	return script.writeBin(preimage).writeOpCode(OP.OP_0)
-}
 
 async function listTokensInternal(
 	ctx: OneSatContext,

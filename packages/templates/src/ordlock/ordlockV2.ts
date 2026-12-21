@@ -246,6 +246,7 @@ function resolveSource(
  * slots; {@link decode} is the exact inverse and needs no contract-specific
  * parsing.
  */
+// biome-ignore lint/complexity/noStaticOnlyClass: public API of @1sat/templates (exported as OrdLockV2 from the package index); turning it into functions would break consumers
 export default class OrdLockV2 {
 	/**
 	 * Creates an OrdLock v2 locking script for listing an ordinal.
@@ -304,7 +305,7 @@ export default class OrdLockV2 {
 			)
 			if (!read) return null
 			const [sellerPkh, payout] = read.args
-			if (!sellerPkh || sellerPkh.length !== 20) return null
+			if (sellerPkh?.length !== 20) return null
 			if (!payout || payout.length < 9) return null
 			let price = BigInt(0)
 			for (let i = 0; i < 8; i++) {

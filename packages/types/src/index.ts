@@ -175,11 +175,7 @@ export type Inscription = {
 }
 
 export type ImageContentType =
-	| 'image/png'
-	| 'image/jpeg'
-	| 'image/gif'
-	| 'image/svg+xml'
-	| 'image/webp'
+	'image/png' | 'image/jpeg' | 'image/gif' | 'image/svg+xml' | 'image/webp'
 
 export type IconInscription = {
 	dataB64: string
@@ -574,13 +570,13 @@ export interface CreateOrdTokenListingsConfig {
 // Additional exports
 // ============================================================================
 
+export * from './address-sync.js'
 export * from './constants.js'
+export * from './destination.js'
+export * from './indexer.js'
+export * from './ordinalTags.js'
 export { ORD_LOCK_V2_ARTIFACT } from './ordlockV2Artifact.js'
+export * from './outpoint.js'
 export type * from './runar.js'
 export { parseRunarArtifact } from './runar.js'
-export * from './ordinalTags.js'
-export * from './outpoint.js'
-export * from './destination.js'
 export * from './services.js'
-export * from './indexer.js'
-export * from './address-sync.js'

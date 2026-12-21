@@ -1,24 +1,24 @@
 import {
 	buyOpns,
-	listOpns,
-	registerOpns,
 	deregisterOpns,
 	type ListOpnsResult,
+	listOpns,
+	registerOpns,
 } from '@1sat/actions'
 import { readAssetIdTag } from '@1sat/types'
 import { useState } from 'react'
+import { useLog } from './LogContext'
 import {
-	card,
-	heading,
-	input,
 	button,
 	buttonDisabled,
-	successText,
+	card,
 	errorText,
+	heading,
+	input,
 	label,
 	mono,
+	successText,
 } from './styles'
-import { useLog } from './LogContext'
 import { useActionFlags } from './useActionFlags'
 import { useOneSatContext } from './useActions'
 
@@ -144,6 +144,7 @@ export function OpnsPanel() {
 			>
 				<div style={heading}>OpNS (permission test)</div>
 				<button
+					type="button"
 					style={
 						!ctx || loading
 							? buttonDisabled
@@ -159,8 +160,11 @@ export function OpnsPanel() {
 				Publish should show one “Publish name” card (no bare Sign payload).
 			</p>
 
-			<label style={label}>Asset id</label>
+			<label style={label} htmlFor="opns-panel-asset-id">
+				Asset id
+			</label>
 			<input
+				id="opns-panel-asset-id"
 				style={input}
 				placeholder="from list below"
 				value={id}
@@ -176,15 +180,21 @@ export function OpnsPanel() {
 				value={domain}
 				onChange={(e) => setDomain(e.target.value)}
 			/>
-			<label style={label}>Name (optional)</label>
+			<label style={label} htmlFor="opns-panel-name-optional">
+				Name (optional)
+			</label>
 			<input
+				id="opns-panel-name-optional"
 				style={input}
 				placeholder="display name for paymail public-profile"
 				value={name}
 				onChange={(e) => setName(e.target.value)}
 			/>
-			<label style={label}>Avatar origin (optional)</label>
+			<label style={label} htmlFor="opns-panel-avatar-origin-optional">
+				Avatar origin (optional)
+			</label>
 			<input
+				id="opns-panel-avatar-origin-optional"
 				style={input}
 				placeholder="txid_vout of an image ordinal"
 				value={avatar}
@@ -192,6 +202,7 @@ export function OpnsPanel() {
 			/>
 			<div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
 				<button
+					type="button"
 					style={actDisabled ? buttonDisabled : button}
 					disabled={actDisabled}
 					onClick={handleRegister}
@@ -199,7 +210,10 @@ export function OpnsPanel() {
 					Publish (register)
 				</button>
 				<button
-					style={actDisabled ? buttonDisabled : { ...button, background: '#444' }}
+					type="button"
+					style={
+						actDisabled ? buttonDisabled : { ...button, background: '#444' }
+					}
 					disabled={actDisabled}
 					onClick={handleDeregister}
 				>
@@ -207,14 +221,18 @@ export function OpnsPanel() {
 				</button>
 			</div>
 
-			<label style={label}>Buy listing (outpoint)</label>
+			<label style={label} htmlFor="opns-panel-buy-listing-outpoint">
+				Buy listing (outpoint)
+			</label>
 			<input
+				id="opns-panel-buy-listing-outpoint"
 				style={input}
 				placeholder="txid.vout"
 				value={buyOutpoint}
 				onChange={(e) => setBuyOutpoint(e.target.value)}
 			/>
 			<button
+				type="button"
 				style={!ctx || loading || !buyOutpoint ? buttonDisabled : button}
 				disabled={!ctx || loading || !buyOutpoint}
 				onClick={handleBuy}
@@ -238,7 +256,9 @@ export function OpnsPanel() {
 							style={rowBtn}
 						>
 							<div style={{ fontWeight: 600 }}>{name ?? '(unnamed)'}</div>
-							{assetId && <div style={{ ...mono, color: '#7dd3fc' }}>id: {assetId}</div>}
+							{assetId && (
+								<div style={{ ...mono, color: '#7dd3fc' }}>id: {assetId}</div>
+							)}
 							<div style={mono}>{o.outpoint}</div>
 							<div style={{ color: '#888', fontSize: '0.7rem' }}>
 								{published ? 'published' : 'unpublished'}
@@ -247,7 +267,9 @@ export function OpnsPanel() {
 					)
 				})}
 				{list && list.outputs.length === 0 && (
-					<p style={{ color: '#666', fontSize: '0.8rem' }}>No OpNS names in wallet</p>
+					<p style={{ color: '#666', fontSize: '0.8rem' }}>
+						No OpNS names in wallet
+					</p>
 				)}
 			</div>
 		</div>

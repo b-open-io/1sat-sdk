@@ -113,10 +113,10 @@ Any one of these would have caught it:
 
 Only two packages depend on `@1sat/permission-module`:
 
-| Consumer | Crosses serialization | Broken |
-|---|---|---|
-| yours-wallet (extension popup) | yes, twice | yes — purchase prompts |
-| 1sat-sdk/test-app | no | no |
+| Consumer                       | Crosses serialization | Broken                 |
+| ------------------------------ | --------------------- | ---------------------- |
+| yours-wallet (extension popup) | yes, twice            | yes — purchase prompts |
+| 1sat-sdk/test-app              | no                    | no                     |
 
 wallet-desktop, wallet-browser, sigma-auth and 1sat-website do not consume this
 bridge, despite the design doc naming wallet-desktop as a host. The
@@ -174,7 +174,7 @@ You pushed back — on rendering, not on hosts:
 > "What? The host will return synchronously. You were just asking if we needed to
 > wait for it to render the page, right?"
 
-The assistant read a correction about *timing* as a refutation of the *host*
+The assistant read a correction about _timing_ as a refutation of the _host_
 concern, and dropped both:
 
 > "You're right, I overcomplicated it... the intent carries an optional promise
@@ -204,8 +204,8 @@ the implication did not register.
 The badge flipping Unverified → Verified inside `1sat-sdk/test-app`, an
 in-process host. The assistant's own readiness list flagged three gaps — a
 wallet-desktop build failure, an unfinished indexer consolidation, and untested
-`bsv21.purchase` / `ordinal.burn` paths. Every gap was about *which intents* were
-untested. None was about *which hosts*.
+`bsv21.purchase` / `ordinal.burn` paths. Every gap was about _which intents_ were
+untested. None was about _which hosts_.
 
 At publish time you said plainly:
 

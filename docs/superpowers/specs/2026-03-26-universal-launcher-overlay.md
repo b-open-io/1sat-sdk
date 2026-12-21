@@ -18,6 +18,7 @@ The current `1sat://apps` page is a flat catalog that requires full page navigat
 **1. Idle** — Normal address bar showing current URL. No overlay.
 
 **2. Focused** (Cmd+K, Cmd+L, or click) — Overlay appears centered in the viewport:
+
 - Semi-transparent backdrop (`bg-background/70` with `backdrop-blur-sm`) dims the page content
 - Centered panel (580px wide, `bg-card` background, `border-border` stroke, 12px radius, heavy shadow)
 - Search input at top, auto-focused, placeholder: "Search apps, URLs, or ask AI..."
@@ -27,6 +28,7 @@ The current `1sat://apps` page is a flat catalog that requires full page navigat
 - Empty state (no bookmarks): "Bookmark apps to see them here" with link to catalog
 
 **3. Typing** — Real-time filtering as user types:
+
 - App icons filter by fuzzy match on name/domain
 - If input matches URL pattern -> shows "Navigate to..." suggestion
 - If input matches outpoint pattern -> shows "Open on-chain content" suggestion
@@ -46,11 +48,11 @@ When bookmarks match AND the input also looks like a URL (e.g., `bitcoin.com` is
 
 ```typescript
 type InputClassification =
-  | { type: 'app-match'; apps: Bookmark[] }
-  | { type: 'url'; url: string }
-  | { type: 'outpoint'; txid: string; vout: number }
-  | { type: 'internal'; page: string }
-  | { type: 'ai-query'; text: string }
+	| { type: 'app-match'; apps: Bookmark[] }
+	| { type: 'url'; url: string }
+	| { type: 'outpoint'; txid: string; vout: number }
+	| { type: 'internal'; page: string }
+	| { type: 'ai-query'; text: string }
 ```
 
 ### Data Sources
@@ -71,13 +73,13 @@ type InputClassification =
 
 ### Component Structure
 
-| Component | File | Responsibility |
-|-----------|------|---------------|
+| Component         | File                                       | Responsibility                                       |
+| ----------------- | ------------------------------------------ | ---------------------------------------------------- |
 | `LauncherOverlay` | `components/launcher/launcher-overlay.tsx` | Root overlay with backdrop, manages open/close state |
-| `LauncherInput` | `components/launcher/launcher-input.tsx` | Search input with `classifyInput()` logic |
-| `AppGrid` | `components/launcher/app-grid.tsx` | Renders bookmarked app icons in filterable grid |
-| `SuggestionList` | `components/launcher/suggestion-list.tsx` | Shows URL/outpoint/AI suggestions when typing |
-| `classifyInput()` | `lib/classify-input.ts` | Pure function: text -> InputClassification |
+| `LauncherInput`   | `components/launcher/launcher-input.tsx`   | Search input with `classifyInput()` logic            |
+| `AppGrid`         | `components/launcher/app-grid.tsx`         | Renders bookmarked app icons in filterable grid      |
+| `SuggestionList`  | `components/launcher/suggestion-list.tsx`  | Shows URL/outpoint/AI suggestions when typing        |
+| `classifyInput()` | `lib/classify-input.ts`                    | Pure function: text -> InputClassification           |
 
 The overlay is rendered as a portal at the `BrowserLayout` level, controlled by `isLauncherOpen` state. It reads from `useBookmarks()` for the app grid.
 

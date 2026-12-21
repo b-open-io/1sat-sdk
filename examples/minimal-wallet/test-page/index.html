@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <title>Minimal Wallet Test Page</title>
@@ -176,8 +176,8 @@
       <span class="status-text" id="status-text">Checking...</span>
     </div>
     <div class="actions">
-      <button class="primary" id="connect-btn">Connect</button>
-      <button class="danger" id="disconnect-btn" disabled>Disconnect</button>
+      <button type="button" class="primary" id="connect-btn">Connect</button>
+      <button type="button" class="danger" id="disconnect-btn" disabled>Disconnect</button>
     </div>
     <div class="address" id="address" style="display: none;"></div>
   </div>
@@ -186,13 +186,13 @@
     <h2>Balance</h2>
     <div class="balance-value" id="balance">--</div>
     <div class="balance-label">satoshis</div>
-    <button class="secondary" id="refresh-balance-btn" style="margin-top: 16px;" disabled>Refresh Balance</button>
+    <button type="button" class="secondary" id="refresh-balance-btn" style="margin-top: 16px;" disabled>Refresh Balance</button>
   </div>
 
   <div class="card">
     <h2>Sign Message</h2>
     <input type="text" id="message-input" placeholder="Enter message to sign..." />
-    <button class="primary" id="sign-btn" disabled>Sign Message</button>
+    <button type="button" class="primary" id="sign-btn" disabled>Sign Message</button>
   </div>
 
   <div class="card">

@@ -1,8 +1,4 @@
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { type Royalty, RoytaltyType } from '@1sat/types'
 import {
 	AlertCircle,
 	CheckCircle2,
@@ -12,8 +8,12 @@ import {
 	Trash2,
 	Upload,
 } from 'lucide-react'
-import { type Royalty, RoytaltyType } from '@1sat/types'
 import { useCallback, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Separator } from '@/components/ui/separator'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { rpc } from '../../rpc'
 
 // ---------------------------------------------------------------------------

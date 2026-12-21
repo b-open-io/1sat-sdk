@@ -27,33 +27,47 @@ Current content.ts listener (from `yours-wallet/src/content.ts:13`):
 
 ```ts
 self.addEventListener(CustomListenerName.YOURS_REQUEST, (e: Event) => {
-  const { type, messageId, params: originalParams = {} } = (e as CustomEvent<RequestEventDetail>).detail;
-  if (!type) return;
+	const {
+		type,
+		messageId,
+		params: originalParams = {},
+	} = (e as CustomEvent<RequestEventDetail>).detail
+	if (!type) return
 
-  let params: RequestParams = {};
-  // ...params normalization...
+	let params: RequestParams = {}
+	// ...params normalization...
 
-  const originator = window.location.host;
-  chrome.runtime.sendMessage({ action: type, params, originator }, buildResponseCallback(messageId));
-});
+	const originator = window.location.host
+	chrome.runtime.sendMessage(
+		{ action: type, params, originator },
+		buildResponseCallback(messageId),
+	)
+})
 ```
 
 After the change:
 
 ```ts
-import { isCWIEventName } from '@1sat/wallet-browser';
+import { isCWIEventName } from '@1sat/wallet-browser'
 
 self.addEventListener(CustomListenerName.YOURS_REQUEST, (e: Event) => {
-  const { type, messageId, params: originalParams = {} } = (e as CustomEvent<RequestEventDetail>).detail;
-  if (!type) return;
-  if (!isCWIEventName(type)) return;
+	const {
+		type,
+		messageId,
+		params: originalParams = {},
+	} = (e as CustomEvent<RequestEventDetail>).detail
+	if (!type) return
+	if (!isCWIEventName(type)) return
 
-  let params: RequestParams = {};
-  // ...params normalization unchanged...
+	let params: RequestParams = {}
+	// ...params normalization unchanged...
 
-  const originator = window.location.host;
-  chrome.runtime.sendMessage({ action: type, params, originator }, buildResponseCallback(messageId));
-});
+	const originator = window.location.host
+	chrome.runtime.sendMessage(
+		{ action: type, params, originator },
+		buildResponseCallback(messageId),
+	)
+})
 ```
 
 This ensures web pages can only dispatch legitimate BRC-100 `WalletInterface` methods through the content script. Any new action added to `CWIEventName` in the SDK is automatically allowed on the next SDK bump; anything else is dropped silently.

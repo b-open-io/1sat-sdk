@@ -4,8 +4,8 @@ import {
 	COLOR_KEY_ID,
 	ColorPermissionModule,
 	ColorPlan,
-	ISSUE,
 	colorProtocolID,
+	ISSUE,
 } from '@bsv/color-permission-module'
 import {
 	type CreateActionArgs,

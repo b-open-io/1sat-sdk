@@ -22,10 +22,10 @@
  */
 
 import {
+	assetBasket,
 	type COLOR_OPERATIONS,
 	ColorPlan,
 	type ColorRemittance,
-	assetBasket,
 } from '@bsv/color-permission-module'
 
 /** The message every 1Color action returns for an asset id it cannot parse. */

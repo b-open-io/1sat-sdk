@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type NodeWalletResult, createNodeWallet } from '@1sat/wallet-node'
+import { createNodeWallet, type NodeWalletResult } from '@1sat/wallet-node'
 import { createStorageServer } from '@1sat/wallet-server'
 import {
 	PrivateKey,

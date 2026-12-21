@@ -15,7 +15,7 @@ import {
 } from '@bsv/sdk'
 import { ScriptTemplateBRC29 } from '@bsv/wallet-toolbox'
 import pg from 'pg'
-import { type StorageKnexPg, createNodeWallet } from '../src/index.js'
+import { createNodeWallet, type StorageKnexPg } from '../src/index.js'
 
 const serverUrl = process.env.WALLET_NODE_PG_URL
 const database = `wallet_node_test_${Date.now()}`

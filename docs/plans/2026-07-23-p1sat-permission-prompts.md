@@ -23,13 +23,13 @@ see a clear verb + asset facts (name, price, recipient, …). Technical proofs
 
 ## Locked product direction (discussion so far)
 
-| Topic | Direction |
-|-------|-----------|
-| Intent source | App/action layer **declares** intent (claim). Tx alone cannot name “publish” vs “unpublish”. |
-| Trust | Module **validates** claim against wallet storage + committed scripts/tags. Do not trust free-text descriptions (encrypted away) or unverified output tags alone. |
-| Claim labels | Anyone can emit them. They are a **switch** to run a validator, not auth. Fail closed on bad claims. |
-| Unlabeled `p 1sat` txs | **Allow** for now (custom clients, partial coverage). Later optional: require claims for rich UI only, or harden unknown path. |
-| First UI bar | Verb + identity of asset (+ what changes in plain language). Not full cryptographic disclosure. |
+| Topic                  | Direction                                                                                                                                                         |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Intent source          | App/action layer **declares** intent (claim). Tx alone cannot name “publish” vs “unpublish”.                                                                      |
+| Trust                  | Module **validates** claim against wallet storage + committed scripts/tags. Do not trust free-text descriptions (encrypted away) or unverified output tags alone. |
+| Claim labels           | Anyone can emit them. They are a **switch** to run a validator, not auth. Fail closed on bad claims.                                                              |
+| Unlabeled `p 1sat` txs | **Allow** for now (custom clients, partial coverage). Later optional: require claims for rich UI only, or harden unknown path.                                    |
+| First UI bar           | Verb + identity of asset (+ what changes in plain language). Not full cryptographic disclosure.                                                                   |
 
 ## Current architecture (what exists)
 
@@ -101,65 +101,65 @@ Anything using `executeTrackedAction` / `createTrackedAction` without
 
 ### OpNS
 
-| Action | File | Basket | Input labels today | Current kind | Notes |
-|--------|------|--------|--------------------|--------------|-------|
-| `opnsRegister` | opns/ | opns | **No** | `opns` → “Update” | Publish / identity bind (PushDrop) |
-| `opnsDeregister` | opns/ | opns | via transfer builder if `id:` | `opns` → “Update” | Clears bind |
-| `opnsList` | → `listOrdinal` | opns | if `id:` | `listing` | OrdLock + price tag |
-| `opnsTransfer` | → `transferOrdinals` | opns / none | if `id:` | `opns` transfer if external recipient | Bind does not carry |
-| (market buy name) | `purchaseOrdinal` + op-ns type | opns | n/a (external listing) | often mis-`opns` | Should be purchase |
+| Action            | File                           | Basket      | Input labels today            | Current kind                          | Notes                              |
+| ----------------- | ------------------------------ | ----------- | ----------------------------- | ------------------------------------- | ---------------------------------- |
+| `opnsRegister`    | opns/                          | opns        | **No**                        | `opns` → “Update”                     | Publish / identity bind (PushDrop) |
+| `opnsDeregister`  | opns/                          | opns        | via transfer builder if `id:` | `opns` → “Update”                     | Clears bind                        |
+| `opnsList`        | → `listOrdinal`                | opns        | if `id:`                      | `listing`                             | OrdLock + price tag                |
+| `opnsTransfer`    | → `transferOrdinals`           | opns / none | if `id:`                      | `opns` transfer if external recipient | Bind does not carry                |
+| (market buy name) | `purchaseOrdinal` + op-ns type | opns        | n/a (external listing)        | often mis-`opns`                      | Should be purchase                 |
 
 ### Ordinals
 
-| Action | Current kind | Notes |
-|--------|--------------|-------|
-| `transferOrdinals` | ordinal-transfer / opns if basket | Self vs external |
-| `listOrdinal` | listing | |
-| `cancelListing` | cancel-listing | Needs ordlock/price on input tags |
-| `purchaseOrdinal` | purchase (ordinals/bsv21 only) | Fix OPNS |
-| `burnOrdinals` | unknown / thin | Needs kind |
-| `inscribe` | inscription | Multi-step; anchor uses bypassP1Sat |
-| `mintCollection` / `mintCollectionItem` | inscription-like | |
+| Action                                  | Current kind                      | Notes                               |
+| --------------------------------------- | --------------------------------- | ----------------------------------- |
+| `transferOrdinals`                      | ordinal-transfer / opns if basket | Self vs external                    |
+| `listOrdinal`                           | listing                           |                                     |
+| `cancelListing`                         | cancel-listing                    | Needs ordlock/price on input tags   |
+| `purchaseOrdinal`                       | purchase (ordinals/bsv21 only)    | Fix OPNS                            |
+| `burnOrdinals`                          | unknown / thin                    | Needs kind                          |
+| `inscribe`                              | inscription                       | Multi-step; anchor uses bypassP1Sat |
+| `mintCollection` / `mintCollectionItem` | inscription-like                  |                                     |
 
 ### Tokens (BSV21)
 
-| Action | Current kind | Notes |
-|--------|--------------|-------|
-| `sendBsv21` | token-transfer | |
-| `purchaseBsv21` | purchase | |
-| `mintBsv21` | token-transfer / unknown | |
-| `deployBsv21Mint` / `deployBsv21Auth` | thin | Deploy semantics |
+| Action                                | Current kind             | Notes            |
+| ------------------------------------- | ------------------------ | ---------------- |
+| `sendBsv21`                           | token-transfer           |                  |
+| `purchaseBsv21`                       | purchase                 |                  |
+| `mintBsv21`                           | token-transfer / unknown |                  |
+| `deployBsv21Mint` / `deployBsv21Auth` | thin                     | Deploy semantics |
 
 ### Locks
 
-| Action | Current kind |
-|--------|--------------|
-| `lockBsv` | lock |
-| `unlockBsv` | unlock |
+| Action      | Current kind |
+| ----------- | ------------ |
+| `lockBsv`   | lock         |
+| `unlockBsv` | unlock       |
 
 ### Identity / social
 
-| Action | Current kind | Notes |
-|--------|--------------|-------|
+| Action                                                            | Current kind   | Notes                                |
+| ----------------------------------------------------------------- | -------------- | ------------------------------------ |
 | `publishIdentity` / `rotateIdentity` / `attest` / `updateProfile` | unknown / weak | BAP basket — enrich may not classify |
-| `createSocialPost` | social-post | Empty rows |
+| `createSocialPost`                                                | social-post    | Empty rows                           |
 
 ### Sweep / deposit
 
-| Action | Notes |
-|--------|-------|
+| Action                                                       | Notes                                                               |
+| ------------------------------------------------------------ | ------------------------------------------------------------------- |
 | `sweepBsv` / `sweepOrdinals` / `sweepBsv21` / `sweepDeposit` | Batch internalize-ish creates; need clear “import into wallet” copy |
 
 ### Explicitly outside module (by design today)
 
-| Action | Why |
-|--------|-----|
-| `sendBsv` / `sendAllBsv` | Bypass tracked path — plain BSV / WPM spending |
-| Inscribe Sigma anchor | `bypassP1Sat: true` |
-| Reads (`getOpnsNames`, `listOutputs`, …) | Basket access prompts only, not tx intent |
+| Action                                    | Why                                             |
+| ----------------------------------------- | ----------------------------------------------- |
+| `sendBsv` / `sendAllBsv`                  | Bypass tracked path — plain BSV / WPM spending  |
+| Inscribe Sigma anchor                     | `bypassP1Sat: true`                             |
+| Reads (`getOpnsNames`, `listOutputs`, …)  | Basket access prompts only, not tx intent       |
 | `internalizeAction` (e.g. 1sat-name mint) | Basket insertion grant, not createAction enrich |
-| AuthFetch / BRC-29 pay | Protocol + spending, not 1Sat asset module |
-| MNEE | Separate stack |
+| AuthFetch / BRC-29 pay                    | Protocol + spending, not 1Sat asset module      |
+| MNEE                                      | Separate stack                                  |
 
 ## Per-intent work items (to fill as we implement)
 
@@ -175,14 +175,14 @@ For each claim, document before coding:
 
 ### Priority slice (1sat-name)
 
-| Claim (draft) | Title (draft) | Validation sketch |
-|---------------|---------------|-------------------|
-| `opns.register` | Publish name | Input in opns basket; output PushDrop bind + `opns:published`; name from input storage |
-| `opns.deregister` | Unpublish name | Input published/PushDrop; output plain P2PKH self; published tag dropped |
-| `opns.transfer` | Transfer name | Input opns; external recipient script; no bind carry |
-| `opns.list` | List name for sale | Input opns; output OrdLock; price tag matches script |
-| `opns.cancel-listing` | Cancel listing | Input ordlock; output plain opns |
-| `opns.purchase` / shared `ordinal.purchase` | Buy name | Incoming opns output + seller payment; price from payment out |
+| Claim (draft)                               | Title (draft)      | Validation sketch                                                                      |
+| ------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------- |
+| `opns.register`                             | Publish name       | Input in opns basket; output PushDrop bind + `opns:published`; name from input storage |
+| `opns.deregister`                           | Unpublish name     | Input published/PushDrop; output plain P2PKH self; published tag dropped               |
+| `opns.transfer`                             | Transfer name      | Input opns; external recipient script; no bind carry                                   |
+| `opns.list`                                 | List name for sale | Input opns; output OrdLock; price tag matches script                                   |
+| `opns.cancel-listing`                       | Cancel listing     | Input ordlock; output plain opns                                                       |
+| `opns.purchase` / shared `ordinal.purchase` | Buy name           | Incoming opns output + seller payment; price from payment out                          |
 
 Then ordinals/tokens/locks/identity/sweep in later phases.
 

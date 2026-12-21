@@ -4,6 +4,7 @@ Date: 2026-04-21
 Scope: TS wallet-toolbox sync chunk pipeline across the three TS storage providers.
 Canon: [StorageKnex](../../wallet-toolbox/src/storage/StorageKnex.ts).
 Other implementations:
+
 - [StorageIdb](../../wallet-toolbox/src/storage/StorageIdb.ts)
 - [StorageBunSqlite](../../packages/wallet-node/src/storage-bun-sqlite.ts)
 
@@ -16,10 +17,10 @@ Other implementations:
 1. `provenTx` (via [getProvenTxsForUser](../../wallet-toolbox/src/storage/StorageKnex.ts#L164))
 2. `outputBasket` — generic `findOutputBaskets({partial:{userId},since,paged})`
 3. `outputTag`, 4. `txLabel` — same generic shape
-5. `transaction`, 6. `output`, 9. `certificate`, 10. `certificateField`, 11. `commission` — generic
-7. `txLabelMap` (via [getTxLabelMapsForUser](../../wallet-toolbox/src/storage/StorageKnex.ts#L208))
-8. `outputTagMap` (via [getOutputTagMapsForUser](../../wallet-toolbox/src/storage/StorageKnex.ts#L229))
-12. `provenTxReq` (via [getProvenTxReqsForUser](../../wallet-toolbox/src/storage/StorageKnex.ts#L187))
+4. `transaction`, 6. `output`, 9. `certificate`, 10. `certificateField`, 11. `commission` — generic
+5. `txLabelMap` (via [getTxLabelMapsForUser](../../wallet-toolbox/src/storage/StorageKnex.ts#L208))
+6. `outputTagMap` (via [getOutputTagMapsForUser](../../wallet-toolbox/src/storage/StorageKnex.ts#L229))
+7. `provenTxReq` (via [getProvenTxReqsForUser](../../wallet-toolbox/src/storage/StorageKnex.ts#L187))
 
 The five `*ForUser` helpers exist because their tables either lack a `userId` column (`provenTx`, `provenTxReq`) or are join tables (`tx_labels_map`, `output_tags_map`) where user scope must be derived via a related table. Everything else uses the generic find with `partial:{userId:args.userId}` — this is what the prior audit referenced when it noted that `filterOutputTagMaps` no longer leaks across accounts: prior code had a path where the user-scope was dead because `partial.userId` was being silently dropped before reaching the cursor.
 
@@ -35,11 +36,11 @@ If a sender ever returns a row with `updated_at === undefined`, [checkEntityValu
 
 Sender computes `limit = Math.min(itemCount, Math.max(10, args.maxItems / a.maxDivider))` per chunker call ([getSyncChunk](../../wallet-toolbox/src/storage/methods/getSyncChunk.ts#L240)). The 10-item floor is important: even tiny remaining budgets still try at least 10 rows. `offset` starts at the per-entity `count` value carried in the previous `EntitySyncMap.count`.
 
-| Provider | Limit semantics | Offset semantics |
-|---|---|---|
-| Knex | `q.limit(args.paged.limit); q.offset(args.paged.offset || 0)` ([line 564-565](../../wallet-toolbox/src/storage/StorageKnex.ts#L564-L565)) | Raw SQL OFFSET — DB sorts by primary key by default. |
-| Idb | `if (args.paged?.limit && count >= args.paged.limit) break` (see [filterOutputBaskets](../../wallet-toolbox/src/storage/StorageIdb.ts#L1555)) | Walks cursor and increments `skipped` until `>= offset`. |
-| BunSqlite | `LIMIT ?` always when paged, `OFFSET ?` only `if (args.paged.offset)` (see [selectQuery](../../packages/wallet-node/src/storage-bun-sqlite.ts#L927-L933)) | OFFSET 0 is omitted — equivalent to OFFSET 0 in SQLite. |
+| Provider  | Limit semantics                                                                                                                                           | Offset semantics                                         |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Knex      | `q.limit(args.paged.limit); q.offset(args.paged.offset                                                                                                    |                                                          | 0)` ([line 564-565](../../wallet-toolbox/src/storage/StorageKnex.ts#L564-L565)) | Raw SQL OFFSET — DB sorts by primary key by default. |
+| Idb       | `if (args.paged?.limit && count >= args.paged.limit) break` (see [filterOutputBaskets](../../wallet-toolbox/src/storage/StorageIdb.ts#L1555))             | Walks cursor and increments `skipped` until `>= offset`. |
+| BunSqlite | `LIMIT ?` always when paged, `OFFSET ?` only `if (args.paged.offset)` (see [selectQuery](../../packages/wallet-node/src/storage-bun-sqlite.ts#L927-L933)) | OFFSET 0 is omitted — equivalent to OFFSET 0 in SQLite.  |
 
 **Observable difference (severity: medium):** Knex and BunSqlite perform LIMIT/OFFSET in SQL. SQLite/MySQL guarantee a consistent row order only if `ORDER BY` is specified. **Neither Knex `setupQuery` nor BunSqlite `selectQuery` specify ORDER BY for sync paths** (only when `args.orderDescending` is set, which `getSyncChunk` never does). For a stable sync chunk you rely on the engine returning rows in insertion / rowid order. SQLite happens to do that for tables without explicit ORDER BY, but MySQL/Postgres do not guarantee it. Idb walks the natural store order, which is keyPath-ascending — also stable in practice.
 
@@ -70,7 +71,7 @@ After all entities, `processSyncChunk` advances `this.when = maxUpdated_at` ONLY
 
 [mergeFind](../../wallet-toolbox/src/storage/schema/entities/EntityProvenTxReq.ts#L467) keys on `txid` only (no userId — req is shared the same way provenTx is, even though only relevant via `transactions` join). [mergeExisting](../../wallet-toolbox/src/storage/schema/entities/EntityProvenTxReq.ts#L541) merges history + notify and unconditionally calls `updateProvenTxReq` (returns false meaning "not counted as updated", but writes happen anyway — minor `updates` counter underreporting).
 
-**provenTxId resolution path:** [mergeNew line 523](../../wallet-toolbox/src/storage/schema/entities/EntityProvenTxReq.ts#L523) does `if (this.provenTxId) this.provenTxId = syncMap.provenTx.idMap[this.provenTxId]`. If the upstream provenTx was sent in an *earlier* chunk, `syncMap` is loaded from storage at the start of every chunk so the mapping is present. If it was *never* sent (genuinely unmapped), `idMap[id]` is `undefined` and the local provenTxId becomes `undefined` — silent loss of the linkage. Severity: medium. The local req row is created with no provenTx FK, the local monitor will eventually try to re-prove it on its own (status='unknown'). Not a corruption, but quietly degrades to re-prove.
+**provenTxId resolution path:** [mergeNew line 523](../../wallet-toolbox/src/storage/schema/entities/EntityProvenTxReq.ts#L523) does `if (this.provenTxId) this.provenTxId = syncMap.provenTx.idMap[this.provenTxId]`. If the upstream provenTx was sent in an _earlier_ chunk, `syncMap` is loaded from storage at the start of every chunk so the mapping is present. If it was _never_ sent (genuinely unmapped), `idMap[id]` is `undefined` and the local provenTxId becomes `undefined` — silent loss of the linkage. Severity: medium. The local req row is created with no provenTx FK, the local monitor will eventually try to re-prove it on its own (status='unknown'). Not a corruption, but quietly degrades to re-prove.
 
 ### 2.3 EntityTransaction
 
@@ -80,7 +81,7 @@ After all entities, `processSyncChunk` advances `this.when = maxUpdated_at` ONLY
 
 ### 2.4 EntityOutput
 
-[mergeFind](../../wallet-toolbox/src/storage/schema/entities/EntityOutput.ts#L231) keys on `(userId, transactionId, vout)` where `transactionId` is the *mapped* local id. Critical correctness point: this works only if the parent transaction was sent in the same or an earlier chunk and its mapping is in `syncMap.transaction.idMap`. The chunker order in [getSyncChunk](../../wallet-toolbox/src/storage/methods/getSyncChunk.ts#L121-L137) puts `transaction` before `output`, so within a single chunk this is fine. Across chunks, the syncMap persistence covers it.
+[mergeFind](../../wallet-toolbox/src/storage/schema/entities/EntityOutput.ts#L231) keys on `(userId, transactionId, vout)` where `transactionId` is the _mapped_ local id. Critical correctness point: this works only if the parent transaction was sent in the same or an earlier chunk and its mapping is in `syncMap.transaction.idMap`. The chunker order in [getSyncChunk](../../wallet-toolbox/src/storage/methods/getSyncChunk.ts#L121-L137) puts `transaction` before `output`, so within a single chunk this is fine. Across chunks, the syncMap persistence covers it.
 
 If an output's parent transactionId is not in idMap, `transactionId` becomes `undefined` and the lookup returns nothing → falls into `mergeNew`, which then writes `undefined` for transactionId via [line 256](../../wallet-toolbox/src/storage/schema/entities/EntityOutput.ts#L256). The row will be rejected by NOT NULL constraints in Knex/SQLite, but Idb has no schema-level NOT NULL, so an orphan output may be silently inserted. Severity: high for IDB.
 
@@ -114,11 +115,11 @@ Special handling at top of `processSyncChunk` ([line 354-363](../../wallet-toolb
 
 ### 3.1 `getProvenTxsForUser`
 
-| Provider | Mechanism |
-|---|---|
-| Knex | `WHERE EXISTS (SELECT * FROM transactions WHERE proven_txs.provenTxId = transactions.provenTxId AND transactions.userId = ?)` ([line 147-163](../../wallet-toolbox/src/storage/StorageKnex.ts#L147)). Single SQL query. |
-| BunSqlite | Same SQL via `EXISTS` subquery ([line 1405-1432](../../packages/wallet-node/src/storage-bun-sqlite.ts#L1405)). Equivalent. |
-| Idb | Cursor walks every `proven_txs` row, then for each calls `countTransactions({partial:{userId, provenTxId}})` ([line 730-733](../../wallet-toolbox/src/storage/StorageIdb.ts#L730)). N+1 query pattern over a shared table. |
+| Provider  | Mechanism                                                                                                                                                                                                                  |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Knex      | `WHERE EXISTS (SELECT * FROM transactions WHERE proven_txs.provenTxId = transactions.provenTxId AND transactions.userId = ?)` ([line 147-163](../../wallet-toolbox/src/storage/StorageKnex.ts#L147)). Single SQL query.    |
+| BunSqlite | Same SQL via `EXISTS` subquery ([line 1405-1432](../../packages/wallet-node/src/storage-bun-sqlite.ts#L1405)). Equivalent.                                                                                                 |
+| Idb       | Cursor walks every `proven_txs` row, then for each calls `countTransactions({partial:{userId, provenTxId}})` ([line 730-733](../../wallet-toolbox/src/storage/StorageIdb.ts#L730)). N+1 query pattern over a shared table. |
 
 **Observable difference:** in IDB, with two accounts sharing the same provenTx (legitimate — provenTxs are global by txid), the count check inside `filterProvenTxs` uses `partial:{userId, provenTxId:r.provenTxId}` and is therefore correctly user-scoped. The result is the same as Knex/BunSqlite, just slow.
 
@@ -144,32 +145,32 @@ The Go wallet-toolbox `.Unscoped()` call mentioned in the prompt is the GORM equ
 
 ## 4. count vs find filter consistency
 
-`mergeFind` uses `findX` which always returns at most one row per natural key (then `verifyOneOrNone` throws if multiple). The `countX` methods that back the `*ForUser` helpers in IDB run the same `filterX` function with the same partial — verified by inspection at [countOutputTags](../../wallet-toolbox/src/storage/StorageIdb.ts#L2142), [countTxLabels](../../wallet-toolbox/src/storage/StorageIdb.ts#L2168), [countTransactions](../../wallet-toolbox/src/storage/StorageIdb.ts#L2156). BunSqlite countX uses the same `selectQuery` + COUNT(*) variant. Knex countX uses the same `setupQuery` + count('*'). All three preserve filter consistency between find and count.
+`mergeFind` uses `findX` which always returns at most one row per natural key (then `verifyOneOrNone` throws if multiple). The `countX` methods that back the `*ForUser` helpers in IDB run the same `filterX` function with the same partial — verified by inspection at [countOutputTags](../../wallet-toolbox/src/storage/StorageIdb.ts#L2142), [countTxLabels](../../wallet-toolbox/src/storage/StorageIdb.ts#L2168), [countTransactions](../../wallet-toolbox/src/storage/StorageIdb.ts#L2156). BunSqlite countX uses the same `selectQuery` + COUNT(_) variant. Knex countX uses the same `setupQuery` + count('_'). All three preserve filter consistency between find and count.
 
 ## 5. Cross-runtime field-name / format differences
 
-| Field | TS shape | Concern |
-|---|---|---|
-| `created_at` / `updated_at` | `Date` instance | Knex returns native Date (mysql) or string (sqlite) — both providers use `validateDate` to normalize. Bun SQLite stores as ISO string and parses to Date in `validateEntity`. JSON wire (between TS sender and TS receiver) goes through `Date.parse`, no field name issue. |
-| `rawTx` / `merklePath` / `lockingScript` | `number[]` | All providers store as Buffer/Blob. Wire format is `number[]`. Verified consistent via `arraysEqual` checks in equals methods. |
-| Booleans | `0/1` in SQL, `boolean` in JS | All providers normalize via `validateEntity` `booleanFields` parameter. Consistent. |
-| `inputBEEF` / `notify` / `history` | optional `number[]` / JSON string | EntityProvenTxReq has `apiHistory`/`apiNotify` round-trip via JSON.parse/stringify. Consistent. |
-| `userId` (FK) | int | Idb stores as integer keyPath. Knex uses BIGINT. BunSqlite uses INTEGER. No mismatch. |
+| Field                                    | TS shape                          | Concern                                                                                                                                                                                                                                                                     |
+| ---------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `created_at` / `updated_at`              | `Date` instance                   | Knex returns native Date (mysql) or string (sqlite) — both providers use `validateDate` to normalize. Bun SQLite stores as ISO string and parses to Date in `validateEntity`. JSON wire (between TS sender and TS receiver) goes through `Date.parse`, no field name issue. |
+| `rawTx` / `merklePath` / `lockingScript` | `number[]`                        | All providers store as Buffer/Blob. Wire format is `number[]`. Verified consistent via `arraysEqual` checks in equals methods.                                                                                                                                              |
+| Booleans                                 | `0/1` in SQL, `boolean` in JS     | All providers normalize via `validateEntity` `booleanFields` parameter. Consistent.                                                                                                                                                                                         |
+| `inputBEEF` / `notify` / `history`       | optional `number[]` / JSON string | EntityProvenTxReq has `apiHistory`/`apiNotify` round-trip via JSON.parse/stringify. Consistent.                                                                                                                                                                             |
+| `userId` (FK)                            | int                               | Idb stores as integer keyPath. Knex uses BIGINT. BunSqlite uses INTEGER. No mismatch.                                                                                                                                                                                       |
 
 A Go-wallet-toolbox sender (canonical Go reference) should produce the same shape modulo: snake_case-vs-camelCase (Go uses snake_case JSON tags but the field-by-field map matches), and `time.Time` JSON encoding (RFC3339 with timezone). Receivers will parse via `new Date(...)` which handles RFC3339 fine. No known wire-level incompatibilities for the standard chunk shape.
 
 ## 6. Severity-ranked findings
 
-| # | Finding | Severity | Fix direction |
-|---|---|---|---|
-| 1 | Unmapped foreign id (provenTxId, transactionId for output/commission, certificateId for certificateField) silently becomes `undefined` in `mergeNew`/`mergeExisting`, and for join tables hits `verifyOneOrNone` paths inconsistently across providers (Knex tolerates, Idb/BunSqlite throw). | High | Add explicit unmapped-id guard at the top of each `mergeNew`/`mergeFind` that involves syncMap-resolved FKs. Drop the row + log; do not insert orphan. Critical for IDB which has no NOT NULL FK enforcement. |
-| 2 | `getXForUser` SQL queries (Knex + BunSqlite) lack `ORDER BY` for paginated chunks. Result order across calls is engine-defined. | Medium | Add `ORDER BY <pk>` to `setupQuery` and `selectQuery` whenever `paged` is set, regardless of `orderDescending`. |
-| 3 | `EntityProvenTxReq.mergeExisting` always calls `updateProvenTxReq` even when nothing changed, then returns `false`, causing the `updates` counter to under-report. | Low | Compare history/notify before update; only write when changed; return true on actual write. |
-| 4 | `EntityOutputBasket.equals` does not check `isDeleted` even though `mergeExisting` updates it. | Low | Add `isDeleted` to the equals comparison. |
-| 5 | IDB `filterProvenTxs` reuses `count` identifier in inner scope ([StorageIdb.ts L731](../../wallet-toolbox/src/storage/StorageIdb.ts#L731)). Currently harmless, future refactor hazard. | Low | Rename inner to `txCount`. |
-| 6 | `since` filter is `>=` not `>`, so boundary rows are re-merged on each cursor advance. | Low | Either accept the redundant work or change to `>` and accept that rows updated within the same millisecond as the `when` advance are skipped (the lesser evil is the current behavior). |
-| 7 | `processSyncChunk` clears per-entity `count` only when `done=true`. If `getSyncChunk` ever returns zero items for entity X but more for entity Y in the same chunk, the X offset is preserved across the cycle, which matches sender expectations (since `done` only flips when ALL entities are empty). Verified correct. | None | — |
-| 8 | EntityProvenTx.mergeNew accepts unvalidated proof data from a peer. | Out of scope | Validate merklePath against rawTx + known block headers before insert. |
+| #   | Finding                                                                                                                                                                                                                                                                                                                    | Severity     | Fix direction                                                                                                                                                                                                 |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Unmapped foreign id (provenTxId, transactionId for output/commission, certificateId for certificateField) silently becomes `undefined` in `mergeNew`/`mergeExisting`, and for join tables hits `verifyOneOrNone` paths inconsistently across providers (Knex tolerates, Idb/BunSqlite throw).                              | High         | Add explicit unmapped-id guard at the top of each `mergeNew`/`mergeFind` that involves syncMap-resolved FKs. Drop the row + log; do not insert orphan. Critical for IDB which has no NOT NULL FK enforcement. |
+| 2   | `getXForUser` SQL queries (Knex + BunSqlite) lack `ORDER BY` for paginated chunks. Result order across calls is engine-defined.                                                                                                                                                                                            | Medium       | Add `ORDER BY <pk>` to `setupQuery` and `selectQuery` whenever `paged` is set, regardless of `orderDescending`.                                                                                               |
+| 3   | `EntityProvenTxReq.mergeExisting` always calls `updateProvenTxReq` even when nothing changed, then returns `false`, causing the `updates` counter to under-report.                                                                                                                                                         | Low          | Compare history/notify before update; only write when changed; return true on actual write.                                                                                                                   |
+| 4   | `EntityOutputBasket.equals` does not check `isDeleted` even though `mergeExisting` updates it.                                                                                                                                                                                                                             | Low          | Add `isDeleted` to the equals comparison.                                                                                                                                                                     |
+| 5   | IDB `filterProvenTxs` reuses `count` identifier in inner scope ([StorageIdb.ts L731](../../wallet-toolbox/src/storage/StorageIdb.ts#L731)). Currently harmless, future refactor hazard.                                                                                                                                    | Low          | Rename inner to `txCount`.                                                                                                                                                                                    |
+| 6   | `since` filter is `>=` not `>`, so boundary rows are re-merged on each cursor advance.                                                                                                                                                                                                                                     | Low          | Either accept the redundant work or change to `>` and accept that rows updated within the same millisecond as the `when` advance are skipped (the lesser evil is the current behavior).                       |
+| 7   | `processSyncChunk` clears per-entity `count` only when `done=true`. If `getSyncChunk` ever returns zero items for entity X but more for entity Y in the same chunk, the X offset is preserved across the cycle, which matches sender expectations (since `done` only flips when ALL entities are empty). Verified correct. | None         | —                                                                                                                                                                                                             |
+| 8   | EntityProvenTx.mergeNew accepts unvalidated proof data from a peer.                                                                                                                                                                                                                                                        | Out of scope | Validate merklePath against rawTx + known block headers before insert.                                                                                                                                        |
 
 ## 7. Representative scenario verdicts
 

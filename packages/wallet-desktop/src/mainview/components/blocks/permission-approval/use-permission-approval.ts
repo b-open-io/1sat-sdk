@@ -103,8 +103,11 @@ export function usePermissionApproval({
 
 	denyRef.current = deny
 
+	// Restart the countdown only when a different request arrives, not when
+	// the pending object is re-created for the same request.
+	const pendingRequestId = pending?.requestId
 	useEffect(() => {
-		if (!pending) return
+		if (pendingRequestId === undefined) return
 
 		timerRef.current = setInterval(() => {
 			setSecondsLeft((prev) => {
@@ -122,7 +125,7 @@ export function usePermissionApproval({
 				timerRef.current = null
 			}
 		}
-	}, [pending?.requestId])
+	}, [pendingRequestId])
 
 	return { pending, secondsLeft, responding, approve, deny }
 }

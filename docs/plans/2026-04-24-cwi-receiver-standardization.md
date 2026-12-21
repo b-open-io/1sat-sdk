@@ -45,6 +45,7 @@ Tests live in `1sat-sdk/packages/wallet/test/cwi/` (create directory).
 ## Task 1: Runtime `CWIEventName` Allowlist
 
 **Files:**
+
 - Modify: `1sat-sdk/packages/wallet/src/cwi/types.ts`
 - Test: `1sat-sdk/packages/wallet/test/cwi/allowlist.test.ts`
 
@@ -53,29 +54,33 @@ Tests live in `1sat-sdk/packages/wallet/test/cwi/` (create directory).
 ```ts
 // 1sat-sdk/packages/wallet/test/cwi/allowlist.test.ts
 import { describe, expect, it } from 'bun:test'
-import { CWI_EVENT_NAMES, CWIEventName, isCWIEventName } from '../../src/cwi/types'
+import {
+	CWI_EVENT_NAMES,
+	CWIEventName,
+	isCWIEventName,
+} from '../../src/cwi/types'
 
 describe('CWIEventName allowlist', () => {
-  it('CWI_EVENT_NAMES contains every enum value', () => {
-    expect(CWI_EVENT_NAMES.size).toBe(Object.values(CWIEventName).length)
-    for (const v of Object.values(CWIEventName)) {
-      expect(CWI_EVENT_NAMES.has(v)).toBe(true)
-    }
-  })
+	it('CWI_EVENT_NAMES contains every enum value', () => {
+		expect(CWI_EVENT_NAMES.size).toBe(Object.values(CWIEventName).length)
+		for (const v of Object.values(CWIEventName)) {
+			expect(CWI_EVENT_NAMES.has(v)).toBe(true)
+		}
+	})
 
-  it('isCWIEventName returns true for valid names', () => {
-    expect(isCWIEventName('listOutputs')).toBe(true)
-    expect(isCWIEventName('createAction')).toBe(true)
-  })
+	it('isCWIEventName returns true for valid names', () => {
+		expect(isCWIEventName('listOutputs')).toBe(true)
+		expect(isCWIEventName('createAction')).toBe(true)
+	})
 
-  it('isCWIEventName returns false for invalid names', () => {
-    expect(isCWIEventName('MASTER_BACKUP')).toBe(false)
-    expect(isCWIEventName('storageAddRemote')).toBe(false)
-    expect(isCWIEventName('')).toBe(false)
-    expect(isCWIEventName(null as unknown as string)).toBe(false)
-    expect(isCWIEventName(undefined as unknown as string)).toBe(false)
-    expect(isCWIEventName(42 as unknown as string)).toBe(false)
-  })
+	it('isCWIEventName returns false for invalid names', () => {
+		expect(isCWIEventName('MASTER_BACKUP')).toBe(false)
+		expect(isCWIEventName('storageAddRemote')).toBe(false)
+		expect(isCWIEventName('')).toBe(false)
+		expect(isCWIEventName(null as unknown as string)).toBe(false)
+		expect(isCWIEventName(undefined as unknown as string)).toBe(false)
+		expect(isCWIEventName(42 as unknown as string)).toBe(false)
+	})
 })
 ```
 
@@ -94,12 +99,12 @@ Append to `1sat-sdk/packages/wallet/src/cwi/types.ts` (keep existing enum and in
 ```ts
 /** Frozen set of every valid CWIEventName value. Use for runtime validation. */
 export const CWI_EVENT_NAMES: ReadonlySet<string> = new Set(
-  Object.values(CWIEventName),
+	Object.values(CWIEventName),
 )
 
 /** Type guard: true iff `s` is a valid CWIEventName. */
 export const isCWIEventName = (s: unknown): s is CWIEventName =>
-  typeof s === 'string' && CWI_EVENT_NAMES.has(s)
+	typeof s === 'string' && CWI_EVENT_NAMES.has(s)
 ```
 
 - [ ] **Step 4: Run test — expect pass**
@@ -122,6 +127,7 @@ git commit -m "feat(wallet): add CWIEventName runtime allowlist"
 ## Task 2: Shared Envelope Types
 
 **Files:**
+
 - Modify: `1sat-sdk/packages/wallet/src/cwi/types.ts`
 - Test: none (pure type declarations)
 
@@ -137,44 +143,44 @@ Append to `1sat-sdk/packages/wallet/src/cwi/types.ts`:
  * Each channel adapter converts its on-wire envelope to this shape.
  */
 export interface CWIRequest {
-  action: CWIEventName
-  params: unknown
-  /**
-   * BRC-100 originator string. Must be infrastructure-supplied by the channel
-   * adapter (e.g. Chrome message field or MessageEvent.origin), never from the
-   * caller-facing payload.
-   */
-  originator?: string
-  /** Correlation id for logging / tracing. Optional. */
-  id?: string
+	action: CWIEventName
+	params: unknown
+	/**
+	 * BRC-100 originator string. Must be infrastructure-supplied by the channel
+	 * adapter (e.g. Chrome message field or MessageEvent.origin), never from the
+	 * caller-facing payload.
+	 */
+	originator?: string
+	/** Correlation id for logging / tracing. Optional. */
+	id?: string
 }
 
 /** Channel-agnostic CWI response produced by handleCWIRequest. */
 export type CWIResponse<T = unknown> =
-  | { ok: true; data: T; id?: string }
-  | { ok: false; error: { message: string; code?: string }; id?: string }
+	| { ok: true; data: T; id?: string }
+	| { ok: false; error: { message: string; code?: string }; id?: string }
 
 /**
  * BRC-100 postMessage request envelope used by iframe/popup channels
  * (web, sigma, @1sat/connect). Previously duplicated per channel.
  */
 export interface CWIRequestMessage {
-  type: 'CWI'
-  isInvocation: true
-  id: string
-  call: string
-  args?: unknown
+	type: 'CWI'
+	isInvocation: true
+	id: string
+	call: string
+	args?: unknown
 }
 
 /** BRC-100 postMessage response envelope used by iframe/popup channels. */
 export interface CWIResponseMessage {
-  type: 'CWI'
-  isInvocation: false
-  id: string
-  result?: unknown
-  status?: 'error'
-  description?: string
-  code?: number
+	type: 'CWI'
+	isInvocation: false
+	id: string
+	result?: unknown
+	status?: 'error'
+	description?: string
+	code?: number
 }
 ```
 
@@ -199,6 +205,7 @@ git commit -m "feat(wallet): add shared CWI envelope types"
 ## Task 3: `handleCWIRequest` Core
 
 **Files:**
+
 - Create: `1sat-sdk/packages/wallet/src/cwi/receiver.ts`
 - Test: `1sat-sdk/packages/wallet/test/cwi/receiver.test.ts`
 
@@ -211,77 +218,79 @@ import { describe, expect, it, mock } from 'bun:test'
 import { handleCWIRequest } from '../../src/cwi/receiver'
 import { CWIEventName } from '../../src/cwi/types'
 
-const stubWallet = (overrides: Partial<WalletInterface> = {}): WalletInterface =>
-  ({
-    getVersion: mock(async () => ({ version: '1.0.0' })),
-    getNetwork: mock(async () => ({ network: 'mainnet' })),
-    createSignature: mock(async () => ({ signature: new Uint8Array() })),
-    ...overrides,
-  }) as unknown as WalletInterface
+const stubWallet = (
+	overrides: Partial<WalletInterface> = {},
+): WalletInterface =>
+	({
+		getVersion: mock(async () => ({ version: '1.0.0' })),
+		getNetwork: mock(async () => ({ network: 'mainnet' })),
+		createSignature: mock(async () => ({ signature: new Uint8Array() })),
+		...overrides,
+	}) as unknown as WalletInterface
 
 describe('handleCWIRequest', () => {
-  it('dispatches a valid action and returns ok', async () => {
-    const wallet = stubWallet()
-    const res = await handleCWIRequest(wallet, {
-      action: CWIEventName.GET_VERSION,
-      params: {},
-    })
-    expect(res).toEqual({ ok: true, data: { version: '1.0.0' } })
-  })
+	it('dispatches a valid action and returns ok', async () => {
+		const wallet = stubWallet()
+		const res = await handleCWIRequest(wallet, {
+			action: CWIEventName.GET_VERSION,
+			params: {},
+		})
+		expect(res).toEqual({ ok: true, data: { version: '1.0.0' } })
+	})
 
-  it('rejects an unknown action with a structured error', async () => {
-    const wallet = stubWallet()
-    const res = await handleCWIRequest(wallet, {
-      action: 'MASTER_BACKUP' as unknown as CWIEventName,
-      params: {},
-    })
-    expect(res.ok).toBe(false)
-    if (res.ok) throw new Error('expected error')
-    expect(res.error.code).toBe('UNKNOWN_ACTION')
-  })
+	it('rejects an unknown action with a structured error', async () => {
+		const wallet = stubWallet()
+		const res = await handleCWIRequest(wallet, {
+			action: 'MASTER_BACKUP' as unknown as CWIEventName,
+			params: {},
+		})
+		expect(res.ok).toBe(false)
+		if (res.ok) throw new Error('expected error')
+		expect(res.error.code).toBe('UNKNOWN_ACTION')
+	})
 
-  it('catches wallet throws and returns structured error', async () => {
-    const wallet = stubWallet({
-      getVersion: mock(async () => {
-        throw new Error('boom')
-      }),
-    })
-    const res = await handleCWIRequest(wallet, {
-      action: CWIEventName.GET_VERSION,
-      params: {},
-    })
-    expect(res.ok).toBe(false)
-    if (res.ok) throw new Error('expected error')
-    expect(res.error.message).toBe('boom')
-  })
+	it('catches wallet throws and returns structured error', async () => {
+		const wallet = stubWallet({
+			getVersion: mock(async () => {
+				throw new Error('boom')
+			}),
+		})
+		const res = await handleCWIRequest(wallet, {
+			action: CWIEventName.GET_VERSION,
+			params: {},
+		})
+		expect(res.ok).toBe(false)
+		if (res.ok) throw new Error('expected error')
+		expect(res.error.message).toBe('boom')
+	})
 
-  it('preserves correlation id on both success and error paths', async () => {
-    const wallet = stubWallet()
-    const ok = await handleCWIRequest(wallet, {
-      action: CWIEventName.GET_VERSION,
-      params: {},
-      id: 'req-1',
-    })
-    expect(ok.id).toBe('req-1')
+	it('preserves correlation id on both success and error paths', async () => {
+		const wallet = stubWallet()
+		const ok = await handleCWIRequest(wallet, {
+			action: CWIEventName.GET_VERSION,
+			params: {},
+			id: 'req-1',
+		})
+		expect(ok.id).toBe('req-1')
 
-    const err = await handleCWIRequest(wallet, {
-      action: 'nope' as CWIEventName,
-      params: {},
-      id: 'req-2',
-    })
-    expect(err.id).toBe('req-2')
-  })
+		const err = await handleCWIRequest(wallet, {
+			action: 'nope' as CWIEventName,
+			params: {},
+			id: 'req-2',
+		})
+		expect(err.id).toBe('req-2')
+	})
 
-  it('forwards originator as second argument to the wallet method', async () => {
-    const spy = mock(async () => ({ version: '1.0.0' }))
-    const wallet = stubWallet({ getVersion: spy })
-    await handleCWIRequest(wallet, {
-      action: CWIEventName.GET_VERSION,
-      params: { a: 1 },
-      originator: 'dapp.example.com',
-    })
-    expect(spy).toHaveBeenCalledWith({ a: 1 }, 'dapp.example.com')
-  })
+	it('forwards originator as second argument to the wallet method', async () => {
+		const spy = mock(async () => ({ version: '1.0.0' }))
+		const wallet = stubWallet({ getVersion: spy })
+		await handleCWIRequest(wallet, {
+			action: CWIEventName.GET_VERSION,
+			params: { a: 1 },
+			originator: 'dapp.example.com',
+		})
+		expect(spy).toHaveBeenCalledWith({ a: 1 }, 'dapp.example.com')
+	})
 })
 ```
 
@@ -298,46 +307,46 @@ Expected: FAIL — module doesn't exist.
 ```ts
 // 1sat-sdk/packages/wallet/src/cwi/receiver.ts
 import type { WalletInterface } from '@bsv/sdk'
-import {
-  type CWIRequest,
-  type CWIResponse,
-  isCWIEventName,
-} from './types'
+import { type CWIRequest, type CWIResponse, isCWIEventName } from './types'
 
 export const handleCWIRequest = async <T = unknown>(
-  wallet: WalletInterface,
-  request: CWIRequest,
+	wallet: WalletInterface,
+	request: CWIRequest,
 ): Promise<CWIResponse<T>> => {
-  const { action, params, originator, id } = request
+	const { action, params, originator, id } = request
 
-  if (!isCWIEventName(action)) {
-    return {
-      ok: false,
-      id,
-      error: { code: 'UNKNOWN_ACTION', message: `Unknown CWI action: ${String(action)}` },
-    }
-  }
+	if (!isCWIEventName(action)) {
+		return {
+			ok: false,
+			id,
+			error: {
+				code: 'UNKNOWN_ACTION',
+				message: `Unknown CWI action: ${String(action)}`,
+			},
+		}
+	}
 
-  const method = (wallet as unknown as Record<string, unknown>)[action]
-  if (typeof method !== 'function') {
-    return {
-      ok: false,
-      id,
-      error: { code: 'METHOD_NOT_IMPLEMENTED', message: `Wallet does not implement ${action}` },
-    }
-  }
+	const method = (wallet as unknown as Record<string, unknown>)[action]
+	if (typeof method !== 'function') {
+		return {
+			ok: false,
+			id,
+			error: {
+				code: 'METHOD_NOT_IMPLEMENTED',
+				message: `Wallet does not implement ${action}`,
+			},
+		}
+	}
 
-  try {
-    const data = await (method as (args: unknown, originator?: string) => Promise<unknown>).call(
-      wallet,
-      params,
-      originator,
-    )
-    return { ok: true, id, data: data as T }
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err)
-    return { ok: false, id, error: { message } }
-  }
+	try {
+		const data = await (
+			method as (args: unknown, originator?: string) => Promise<unknown>
+		).call(wallet, params, originator)
+		return { ok: true, id, data: data as T }
+	} catch (err) {
+		const message = err instanceof Error ? err.message : String(err)
+		return { ok: false, id, error: { message } }
+	}
 }
 ```
 
@@ -363,6 +372,7 @@ git commit -m "feat(wallet): add handleCWIRequest receiver core"
 Mirrors [chrome.ts](/Users/davidcase/Source/1sat/1sat-sdk/packages/wallet/src/cwi/chrome.ts). Listens on `chrome.runtime.onMessage` and responds asynchronously via `sendResponse`.
 
 **Files:**
+
 - Create: `1sat-sdk/packages/wallet/src/cwi/chrome-receiver.ts`
 - Test: `1sat-sdk/packages/wallet/test/cwi/chrome-receiver.test.ts`
 
@@ -375,56 +385,68 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test'
 import { createChromeCWIReceiver } from '../../src/cwi/chrome-receiver'
 import { CWIEventName } from '../../src/cwi/types'
 
-type Listener = (msg: unknown, sender: unknown, sendResponse: (r: unknown) => void) => boolean | void
+type Listener = (
+	msg: unknown,
+	sender: unknown,
+	sendResponse: (r: unknown) => void,
+) => boolean | void
 let listener: Listener | null = null
 const chromeMock = {
-  runtime: {
-    onMessage: {
-      addListener: (l: Listener) => { listener = l },
-      removeListener: (l: Listener) => { if (listener === l) listener = null },
-    },
-  },
+	runtime: {
+		onMessage: {
+			addListener: (l: Listener) => {
+				listener = l
+			},
+			removeListener: (l: Listener) => {
+				if (listener === l) listener = null
+			},
+		},
+	},
 }
 
 describe('createChromeCWIReceiver', () => {
-  beforeEach(() => {
-    listener = null
-    ;(globalThis as unknown as { chrome: unknown }).chrome = chromeMock
-  })
-  afterEach(() => {
-    delete (globalThis as unknown as { chrome?: unknown }).chrome
-  })
+	beforeEach(() => {
+		listener = null
+		;(globalThis as unknown as { chrome: unknown }).chrome = chromeMock
+	})
+	afterEach(() => {
+		delete (globalThis as unknown as { chrome?: unknown }).chrome
+	})
 
-  it('dispatches valid actions', async () => {
-    const wallet = {
-      getVersion: mock(async () => ({ version: '1.0.0' })),
-    } as unknown as WalletInterface
-    const receiver = createChromeCWIReceiver(wallet)
-    const response = await new Promise((resolve) => {
-      listener!(
-        { action: CWIEventName.GET_VERSION, params: {}, originator: 'test' },
-        {},
-        resolve,
-      )
-    })
-    expect(response).toEqual({ success: true, data: { version: '1.0.0' } })
-    receiver.dispose()
-  })
+	it('dispatches valid actions', async () => {
+		const wallet = {
+			getVersion: mock(async () => ({ version: '1.0.0' })),
+		} as unknown as WalletInterface
+		const receiver = createChromeCWIReceiver(wallet)
+		const response = await new Promise((resolve) => {
+			listener!(
+				{ action: CWIEventName.GET_VERSION, params: {}, originator: 'test' },
+				{},
+				resolve,
+			)
+		})
+		expect(response).toEqual({ success: true, data: { version: '1.0.0' } })
+		receiver.dispose()
+	})
 
-  it('ignores messages with non-CWI action (does not call sendResponse)', async () => {
-    const wallet = { getVersion: mock(async () => ({})) } as unknown as WalletInterface
-    const receiver = createChromeCWIReceiver(wallet)
-    let called = false
-    const rc = listener!(
-      { action: 'MASTER_BACKUP', params: {}, originator: 'test' },
-      {},
-      () => { called = true },
-    )
-    await new Promise((r) => setTimeout(r, 10))
-    expect(called).toBe(false)
-    expect(rc).toBe(false) // tells chrome not to keep the channel open
-    receiver.dispose()
-  })
+	it('ignores messages with non-CWI action (does not call sendResponse)', async () => {
+		const wallet = {
+			getVersion: mock(async () => ({})),
+		} as unknown as WalletInterface
+		const receiver = createChromeCWIReceiver(wallet)
+		let called = false
+		const rc = listener!(
+			{ action: 'MASTER_BACKUP', params: {}, originator: 'test' },
+			{},
+			() => {
+				called = true
+			},
+		)
+		await new Promise((r) => setTimeout(r, 10))
+		expect(called).toBe(false)
+		expect(rc).toBe(false) // tells chrome not to keep the channel open
+		receiver.dispose()
+	})
 })
 ```
 
@@ -439,54 +461,70 @@ import { handleCWIRequest } from './receiver'
 import { isCWIEventName } from './types'
 
 type SendResponse = (response: unknown) => void
-type Listener = (msg: unknown, sender: unknown, sendResponse: SendResponse) => boolean
+type Listener = (
+	msg: unknown,
+	sender: unknown,
+	sendResponse: SendResponse,
+) => boolean
 
 interface ChromeRuntimeMessage {
-  action?: unknown
-  params?: unknown
-  originator?: unknown
+	action?: unknown
+	params?: unknown
+	originator?: unknown
 }
 
 export interface ChromeCWIReceiver {
-  dispose: () => void
+	dispose: () => void
 }
 
 const isMessage = (v: unknown): v is ChromeRuntimeMessage =>
-  typeof v === 'object' && v !== null && 'action' in v
+	typeof v === 'object' && v !== null && 'action' in v
 
 export const createChromeCWIReceiver = (
-  wallet: WalletInterface,
+	wallet: WalletInterface,
 ): ChromeCWIReceiver => {
-  const api = (globalThis as unknown as {
-    chrome?: { runtime?: { onMessage?: { addListener: (l: Listener) => void; removeListener: (l: Listener) => void } } }
-  }).chrome
-  if (!api?.runtime?.onMessage) {
-    throw new Error('createChromeCWIReceiver: chrome.runtime.onMessage unavailable')
-  }
+	const api = (
+		globalThis as unknown as {
+			chrome?: {
+				runtime?: {
+					onMessage?: {
+						addListener: (l: Listener) => void
+						removeListener: (l: Listener) => void
+					}
+				}
+			}
+		}
+	).chrome
+	if (!api?.runtime?.onMessage) {
+		throw new Error(
+			'createChromeCWIReceiver: chrome.runtime.onMessage unavailable',
+		)
+	}
 
-  const listener: Listener = (msg, _sender, sendResponse) => {
-    if (!isMessage(msg)) return false
-    if (!isCWIEventName(msg.action)) return false // Not a CWI message — let other listeners handle it.
+	const listener: Listener = (msg, _sender, sendResponse) => {
+		if (!isMessage(msg)) return false
+		if (!isCWIEventName(msg.action)) return false // Not a CWI message — let other listeners handle it.
 
-    void handleCWIRequest(wallet, {
-      action: msg.action,
-      params: msg.params,
-      originator: typeof msg.originator === 'string' ? msg.originator : undefined,
-    }).then((response) => {
-      sendResponse(
-        response.ok
-          ? { success: true, data: response.data }
-          : { success: false, error: response.error.message },
-      )
-    })
+		void handleCWIRequest(wallet, {
+			action: msg.action,
+			params: msg.params,
+			originator:
+				typeof msg.originator === 'string' ? msg.originator : undefined,
+		}).then((response) => {
+			sendResponse(
+				response.ok
+					? { success: true, data: response.data }
+					: { success: false, error: response.error.message },
+			)
+		})
 
-    return true // Keep the channel open for async sendResponse.
-  }
+		return true // Keep the channel open for async sendResponse.
+	}
 
-  api.runtime.onMessage.addListener(listener)
-  return {
-    dispose: () => api.runtime!.onMessage!.removeListener(listener),
-  }
+	api.runtime.onMessage.addListener(listener)
+	return {
+		dispose: () => api.runtime!.onMessage!.removeListener(listener),
+	}
 }
 ```
 
@@ -506,6 +544,7 @@ git commit -m "feat(wallet): add createChromeCWIReceiver"
 The wallet runs inside an iframe exposed to a dApp page. The host listens on `window.message` events matching the BRC-100 request envelope and posts responses back to the requesting `event.source`. Mirrors the sender in [web.ts](/Users/davidcase/Source/1sat/1sat-sdk/packages/wallet/src/cwi/web.ts).
 
 **Files:**
+
 - Create: `1sat-sdk/packages/wallet/src/cwi/web-receiver.ts`
 - Test: `1sat-sdk/packages/wallet/test/cwi/web-receiver.test.ts`
 
@@ -519,87 +558,114 @@ import { createWebCWIReceiver } from '../../src/cwi/web-receiver'
 import { CWIEventName } from '../../src/cwi/types'
 
 interface PostedEnvelope {
-  data: unknown
-  targetOrigin: string
+	data: unknown
+	targetOrigin: string
 }
 const postedMessages: PostedEnvelope[] = []
 const parent = {
-  postMessage: (data: unknown, targetOrigin: string) => {
-    postedMessages.push({ data, targetOrigin })
-  },
+	postMessage: (data: unknown, targetOrigin: string) => {
+		postedMessages.push({ data, targetOrigin })
+	},
 }
 
 describe('createWebCWIReceiver', () => {
-  let target: EventTarget
-  let dispose: () => void
+	let target: EventTarget
+	let dispose: () => void
 
-  beforeEach(() => {
-    postedMessages.length = 0
-    target = new EventTarget()
-  })
-  afterEach(() => dispose?.())
+	beforeEach(() => {
+		postedMessages.length = 0
+		target = new EventTarget()
+	})
+	afterEach(() => dispose?.())
 
-  const fireMessage = (data: unknown, source: unknown = parent, origin = 'https://dapp.test') => {
-    const event = new MessageEvent('message', { data, origin, source: source as MessageEventSource })
-    target.dispatchEvent(event)
-  }
+	const fireMessage = (
+		data: unknown,
+		source: unknown = parent,
+		origin = 'https://dapp.test',
+	) => {
+		const event = new MessageEvent('message', {
+			data,
+			origin,
+			source: source as MessageEventSource,
+		})
+		target.dispatchEvent(event)
+	}
 
-  it('responds to valid BRC-100 envelopes', async () => {
-    const wallet = {
-      getVersion: mock(async () => ({ version: '1.0.0' })),
-    } as unknown as WalletInterface
-    const receiver = createWebCWIReceiver(wallet, { target, allowedOrigins: ['https://dapp.test'] })
-    dispose = receiver.dispose
+	it('responds to valid BRC-100 envelopes', async () => {
+		const wallet = {
+			getVersion: mock(async () => ({ version: '1.0.0' })),
+		} as unknown as WalletInterface
+		const receiver = createWebCWIReceiver(wallet, {
+			target,
+			allowedOrigins: ['https://dapp.test'],
+		})
+		dispose = receiver.dispose
 
-    fireMessage({
-      type: 'CWI',
-      isInvocation: true,
-      id: 'r-1',
-      call: CWIEventName.GET_VERSION,
-      args: {},
-    })
+		fireMessage({
+			type: 'CWI',
+			isInvocation: true,
+			id: 'r-1',
+			call: CWIEventName.GET_VERSION,
+			args: {},
+		})
 
-    await new Promise((r) => setTimeout(r, 10))
-    expect(postedMessages).toHaveLength(1)
-    expect(postedMessages[0].data).toMatchObject({
-      type: 'CWI',
-      isInvocation: false,
-      id: 'r-1',
-      result: { version: '1.0.0' },
-    })
-  })
+		await new Promise((r) => setTimeout(r, 10))
+		expect(postedMessages).toHaveLength(1)
+		expect(postedMessages[0].data).toMatchObject({
+			type: 'CWI',
+			isInvocation: false,
+			id: 'r-1',
+			result: { version: '1.0.0' },
+		})
+	})
 
-  it('drops envelopes whose call is not in CWIEventName', async () => {
-    const wallet = { getVersion: mock(async () => ({})) } as unknown as WalletInterface
-    const receiver = createWebCWIReceiver(wallet, { target, allowedOrigins: ['https://dapp.test'] })
-    dispose = receiver.dispose
+	it('drops envelopes whose call is not in CWIEventName', async () => {
+		const wallet = {
+			getVersion: mock(async () => ({})),
+		} as unknown as WalletInterface
+		const receiver = createWebCWIReceiver(wallet, {
+			target,
+			allowedOrigins: ['https://dapp.test'],
+		})
+		dispose = receiver.dispose
 
-    fireMessage({
-      type: 'CWI',
-      isInvocation: true,
-      id: 'r-2',
-      call: 'MASTER_BACKUP',
-      args: {},
-    })
+		fireMessage({
+			type: 'CWI',
+			isInvocation: true,
+			id: 'r-2',
+			call: 'MASTER_BACKUP',
+			args: {},
+		})
 
-    await new Promise((r) => setTimeout(r, 10))
-    expect(postedMessages).toHaveLength(0)
-  })
+		await new Promise((r) => setTimeout(r, 10))
+		expect(postedMessages).toHaveLength(0)
+	})
 
-  it('drops messages whose origin is not in allowedOrigins', async () => {
-    const wallet = { getVersion: mock(async () => ({ version: '1' })) } as unknown as WalletInterface
-    const receiver = createWebCWIReceiver(wallet, { target, allowedOrigins: ['https://dapp.test'] })
-    dispose = receiver.dispose
+	it('drops messages whose origin is not in allowedOrigins', async () => {
+		const wallet = {
+			getVersion: mock(async () => ({ version: '1' })),
+		} as unknown as WalletInterface
+		const receiver = createWebCWIReceiver(wallet, {
+			target,
+			allowedOrigins: ['https://dapp.test'],
+		})
+		dispose = receiver.dispose
 
-    fireMessage(
-      { type: 'CWI', isInvocation: true, id: 'r-3', call: CWIEventName.GET_VERSION, args: {} },
-      parent,
-      'https://evil.test',
-    )
+		fireMessage(
+			{
+				type: 'CWI',
+				isInvocation: true,
+				id: 'r-3',
+				call: CWIEventName.GET_VERSION,
+				args: {},
+			},
+			parent,
+			'https://evil.test',
+		)
 
-    await new Promise((r) => setTimeout(r, 10))
-    expect(postedMessages).toHaveLength(0)
-  })
+		await new Promise((r) => setTimeout(r, 10))
+		expect(postedMessages).toHaveLength(0)
+	})
 })
 ```
 
@@ -612,71 +678,79 @@ describe('createWebCWIReceiver', () => {
 import type { WalletInterface } from '@bsv/sdk'
 import { handleCWIRequest } from './receiver'
 import {
-  type CWIRequestMessage,
-  type CWIResponseMessage,
-  isCWIEventName,
+	type CWIRequestMessage,
+	type CWIResponseMessage,
+	isCWIEventName,
 } from './types'
 
 export interface WebCWIReceiverConfig {
-  /** Host origins permitted to send requests. Required for safety. */
-  allowedOrigins: string[]
-  /** EventTarget to listen on. Defaults to globalThis. */
-  target?: EventTarget
+	/** Host origins permitted to send requests. Required for safety. */
+	allowedOrigins: string[]
+	/** EventTarget to listen on. Defaults to globalThis. */
+	target?: EventTarget
 }
 
 export interface WebCWIReceiver {
-  dispose: () => void
+	dispose: () => void
 }
 
 const isRequest = (v: unknown): v is CWIRequestMessage => {
-  if (typeof v !== 'object' || v === null) return false
-  const r = v as Record<string, unknown>
-  return (
-    r.type === 'CWI' &&
-    r.isInvocation === true &&
-    typeof r.id === 'string' &&
-    typeof r.call === 'string'
-  )
+	if (typeof v !== 'object' || v === null) return false
+	const r = v as Record<string, unknown>
+	return (
+		r.type === 'CWI' &&
+		r.isInvocation === true &&
+		typeof r.id === 'string' &&
+		typeof r.call === 'string'
+	)
 }
 
 export const createWebCWIReceiver = (
-  wallet: WalletInterface,
-  config: WebCWIReceiverConfig,
+	wallet: WalletInterface,
+	config: WebCWIReceiverConfig,
 ): WebCWIReceiver => {
-  const allowed = new Set(config.allowedOrigins)
-  const target = config.target ?? (globalThis as unknown as EventTarget)
+	const allowed = new Set(config.allowedOrigins)
+	const target = config.target ?? (globalThis as unknown as EventTarget)
 
-  const onMessage = async (event: Event) => {
-    const msg = event as MessageEvent
-    if (!allowed.has(msg.origin)) return
-    if (!isRequest(msg.data)) return
-    if (!isCWIEventName(msg.data.call)) return
+	const onMessage = async (event: Event) => {
+		const msg = event as MessageEvent
+		if (!allowed.has(msg.origin)) return
+		if (!isRequest(msg.data)) return
+		if (!isCWIEventName(msg.data.call)) return
 
-    const response = await handleCWIRequest(wallet, {
-      action: msg.data.call,
-      params: msg.data.args,
-      originator: msg.origin,
-      id: msg.data.id,
-    })
+		const response = await handleCWIRequest(wallet, {
+			action: msg.data.call,
+			params: msg.data.args,
+			originator: msg.origin,
+			id: msg.data.id,
+		})
 
-    const envelope: CWIResponseMessage = response.ok
-      ? { type: 'CWI', isInvocation: false, id: msg.data.id, result: response.data }
-      : {
-          type: 'CWI',
-          isInvocation: false,
-          id: msg.data.id,
-          status: 'error',
-          description: response.error.message,
-        }
+		const envelope: CWIResponseMessage = response.ok
+			? {
+					type: 'CWI',
+					isInvocation: false,
+					id: msg.data.id,
+					result: response.data,
+				}
+			: {
+					type: 'CWI',
+					isInvocation: false,
+					id: msg.data.id,
+					status: 'error',
+					description: response.error.message,
+				}
 
-    const source = msg.source as { postMessage?: (d: unknown, o: string) => void } | null
-    source?.postMessage?.(envelope, msg.origin)
-  }
+		const source = msg.source as {
+			postMessage?: (d: unknown, o: string) => void
+		} | null
+		source?.postMessage?.(envelope, msg.origin)
+	}
 
-  target.addEventListener('message', onMessage as EventListener)
-  return {
-    dispose: () => target.removeEventListener('message', onMessage as EventListener),
-  }
+	target.addEventListener('message', onMessage as EventListener)
+	return {
+		dispose: () =>
+			target.removeEventListener('message', onMessage as EventListener),
+	}
 }
 ```
 
@@ -696,6 +770,7 @@ git commit -m "feat(wallet): add createWebCWIReceiver"
 Sigma uses the same envelope as `web.ts` but additionally supports non-CWI custom messages (e.g. `SET_IDENTITY`). The receiver dispatches BRC-100 requests and exposes a hook for custom message types.
 
 **Files:**
+
 - Create: `1sat-sdk/packages/wallet/src/cwi/sigma-receiver.ts`
 - Test: `1sat-sdk/packages/wallet/test/cwi/sigma-receiver.test.ts`
 
@@ -709,54 +784,73 @@ import { createSigmaCWIReceiver } from '../../src/cwi/sigma-receiver'
 import { CWIEventName } from '../../src/cwi/types'
 
 describe('createSigmaCWIReceiver', () => {
-  let target: EventTarget
-  let dispose: () => void
+	let target: EventTarget
+	let dispose: () => void
 
-  beforeEach(() => { target = new EventTarget() })
-  afterEach(() => dispose?.())
+	beforeEach(() => {
+		target = new EventTarget()
+	})
+	afterEach(() => dispose?.())
 
-  it('dispatches CWI requests like web-receiver', async () => {
-    const wallet = {
-      getVersion: mock(async () => ({ version: '1.0.0' })),
-    } as unknown as WalletInterface
-    const posted: unknown[] = []
-    const parent = { postMessage: (d: unknown) => posted.push(d) }
+	it('dispatches CWI requests like web-receiver', async () => {
+		const wallet = {
+			getVersion: mock(async () => ({ version: '1.0.0' })),
+		} as unknown as WalletInterface
+		const posted: unknown[] = []
+		const parent = { postMessage: (d: unknown) => posted.push(d) }
 
-    const receiver = createSigmaCWIReceiver(wallet, {
-      target,
-      allowedOrigins: ['https://dapp.test'],
-    })
-    dispose = receiver.dispose
+		const receiver = createSigmaCWIReceiver(wallet, {
+			target,
+			allowedOrigins: ['https://dapp.test'],
+		})
+		dispose = receiver.dispose
 
-    target.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'CWI', isInvocation: true, id: 'r-1', call: CWIEventName.GET_VERSION, args: {} },
-      origin: 'https://dapp.test',
-      source: parent as unknown as MessageEventSource,
-    }))
+		target.dispatchEvent(
+			new MessageEvent('message', {
+				data: {
+					type: 'CWI',
+					isInvocation: true,
+					id: 'r-1',
+					call: CWIEventName.GET_VERSION,
+					args: {},
+				},
+				origin: 'https://dapp.test',
+				source: parent as unknown as MessageEventSource,
+			}),
+		)
 
-    await new Promise((r) => setTimeout(r, 10))
-    expect(posted).toHaveLength(1)
-  })
+		await new Promise((r) => setTimeout(r, 10))
+		expect(posted).toHaveLength(1)
+	})
 
-  it('routes non-CWI messages to onCustomMessage', async () => {
-    const wallet = {} as unknown as WalletInterface
-    const received: Array<{ type: string; payload: unknown; origin: string }> = []
+	it('routes non-CWI messages to onCustomMessage', async () => {
+		const wallet = {} as unknown as WalletInterface
+		const received: Array<{ type: string; payload: unknown; origin: string }> =
+			[]
 
-    const receiver = createSigmaCWIReceiver(wallet, {
-      target,
-      allowedOrigins: ['https://dapp.test'],
-      onCustomMessage: (m) => received.push(m),
-    })
-    dispose = receiver.dispose
+		const receiver = createSigmaCWIReceiver(wallet, {
+			target,
+			allowedOrigins: ['https://dapp.test'],
+			onCustomMessage: (m) => received.push(m),
+		})
+		dispose = receiver.dispose
 
-    target.dispatchEvent(new MessageEvent('message', {
-      data: { type: 'SET_IDENTITY', payload: { pk: 'abc' } },
-      origin: 'https://dapp.test',
-    }))
+		target.dispatchEvent(
+			new MessageEvent('message', {
+				data: { type: 'SET_IDENTITY', payload: { pk: 'abc' } },
+				origin: 'https://dapp.test',
+			}),
+		)
 
-    await new Promise((r) => setTimeout(r, 10))
-    expect(received).toEqual([{ type: 'SET_IDENTITY', payload: { pk: 'abc' }, origin: 'https://dapp.test' }])
-  })
+		await new Promise((r) => setTimeout(r, 10))
+		expect(received).toEqual([
+			{
+				type: 'SET_IDENTITY',
+				payload: { pk: 'abc' },
+				origin: 'https://dapp.test',
+			},
+		])
+	})
 })
 ```
 
@@ -769,76 +863,99 @@ describe('createSigmaCWIReceiver', () => {
 import type { WalletInterface } from '@bsv/sdk'
 import { handleCWIRequest } from './receiver'
 import {
-  type CWIRequestMessage,
-  type CWIResponseMessage,
-  isCWIEventName,
+	type CWIRequestMessage,
+	type CWIResponseMessage,
+	isCWIEventName,
 } from './types'
 
 export interface SigmaCustomMessage {
-  type: string
-  payload: unknown
-  origin: string
+	type: string
+	payload: unknown
+	origin: string
 }
 
 export interface SigmaCWIReceiverConfig {
-  allowedOrigins: string[]
-  target?: EventTarget
-  /** Optional handler for non-CWI messages (e.g. SET_IDENTITY). */
-  onCustomMessage?: (message: SigmaCustomMessage) => void
+	allowedOrigins: string[]
+	target?: EventTarget
+	/** Optional handler for non-CWI messages (e.g. SET_IDENTITY). */
+	onCustomMessage?: (message: SigmaCustomMessage) => void
 }
 
 export interface SigmaCWIReceiver {
-  dispose: () => void
+	dispose: () => void
 }
 
 const isCWIRequest = (v: unknown): v is CWIRequestMessage => {
-  if (typeof v !== 'object' || v === null) return false
-  const r = v as Record<string, unknown>
-  return r.type === 'CWI' && r.isInvocation === true && typeof r.id === 'string' && typeof r.call === 'string'
+	if (typeof v !== 'object' || v === null) return false
+	const r = v as Record<string, unknown>
+	return (
+		r.type === 'CWI' &&
+		r.isInvocation === true &&
+		typeof r.id === 'string' &&
+		typeof r.call === 'string'
+	)
 }
 
 const isCustom = (v: unknown): v is { type: string; payload: unknown } => {
-  if (typeof v !== 'object' || v === null) return false
-  const r = v as Record<string, unknown>
-  return typeof r.type === 'string' && r.type !== 'CWI'
+	if (typeof v !== 'object' || v === null) return false
+	const r = v as Record<string, unknown>
+	return typeof r.type === 'string' && r.type !== 'CWI'
 }
 
 export const createSigmaCWIReceiver = (
-  wallet: WalletInterface,
-  config: SigmaCWIReceiverConfig,
+	wallet: WalletInterface,
+	config: SigmaCWIReceiverConfig,
 ): SigmaCWIReceiver => {
-  const allowed = new Set(config.allowedOrigins)
-  const target = config.target ?? (globalThis as unknown as EventTarget)
+	const allowed = new Set(config.allowedOrigins)
+	const target = config.target ?? (globalThis as unknown as EventTarget)
 
-  const onMessage = async (event: Event) => {
-    const msg = event as MessageEvent
-    if (!allowed.has(msg.origin)) return
+	const onMessage = async (event: Event) => {
+		const msg = event as MessageEvent
+		if (!allowed.has(msg.origin)) return
 
-    if (isCWIRequest(msg.data)) {
-      if (!isCWIEventName(msg.data.call)) return
-      const response = await handleCWIRequest(wallet, {
-        action: msg.data.call,
-        params: msg.data.args,
-        originator: msg.origin,
-        id: msg.data.id,
-      })
-      const envelope: CWIResponseMessage = response.ok
-        ? { type: 'CWI', isInvocation: false, id: msg.data.id, result: response.data }
-        : { type: 'CWI', isInvocation: false, id: msg.data.id, status: 'error', description: response.error.message }
-      const source = msg.source as { postMessage?: (d: unknown, o: string) => void } | null
-      source?.postMessage?.(envelope, msg.origin)
-      return
-    }
+		if (isCWIRequest(msg.data)) {
+			if (!isCWIEventName(msg.data.call)) return
+			const response = await handleCWIRequest(wallet, {
+				action: msg.data.call,
+				params: msg.data.args,
+				originator: msg.origin,
+				id: msg.data.id,
+			})
+			const envelope: CWIResponseMessage = response.ok
+				? {
+						type: 'CWI',
+						isInvocation: false,
+						id: msg.data.id,
+						result: response.data,
+					}
+				: {
+						type: 'CWI',
+						isInvocation: false,
+						id: msg.data.id,
+						status: 'error',
+						description: response.error.message,
+					}
+			const source = msg.source as {
+				postMessage?: (d: unknown, o: string) => void
+			} | null
+			source?.postMessage?.(envelope, msg.origin)
+			return
+		}
 
-    if (isCustom(msg.data) && config.onCustomMessage) {
-      config.onCustomMessage({ type: msg.data.type, payload: msg.data.payload, origin: msg.origin })
-    }
-  }
+		if (isCustom(msg.data) && config.onCustomMessage) {
+			config.onCustomMessage({
+				type: msg.data.type,
+				payload: msg.data.payload,
+				origin: msg.origin,
+			})
+		}
+	}
 
-  target.addEventListener('message', onMessage as EventListener)
-  return {
-    dispose: () => target.removeEventListener('message', onMessage as EventListener),
-  }
+	target.addEventListener('message', onMessage as EventListener)
+	return {
+		dispose: () =>
+			target.removeEventListener('message', onMessage as EventListener),
+	}
 }
 ```
 
@@ -858,6 +975,7 @@ git commit -m "feat(wallet): add createSigmaCWIReceiver"
 Now that `CWIRequestMessage` / `CWIResponseMessage` are exported from `types.ts`, both senders should import them instead of re-declaring.
 
 **Files:**
+
 - Modify: `1sat-sdk/packages/wallet/src/cwi/web.ts`
 - Modify: `1sat-sdk/packages/wallet/src/cwi/sigma.ts`
 
@@ -891,6 +1009,7 @@ git commit -m "refactor(wallet): share CWI envelope types across cwi/"
 ## Task 8: Update barrel exports
 
 **Files:**
+
 - Modify: `1sat-sdk/packages/wallet/src/cwi/index.ts`
 
 - [ ] **Step 1: Add new exports**
@@ -907,14 +1026,14 @@ Replace `1sat-sdk/packages/wallet/src/cwi/index.ts` with:
  */
 
 export {
-  CWIEventName,
-  type CWIResponseDetail,
-  type CWIRequest,
-  type CWIResponse,
-  type CWIRequestMessage,
-  type CWIResponseMessage,
-  CWI_EVENT_NAMES,
-  isCWIEventName,
+	CWIEventName,
+	type CWIResponseDetail,
+	type CWIRequest,
+	type CWIResponse,
+	type CWIRequestMessage,
+	type CWIResponseMessage,
+	CWI_EVENT_NAMES,
+	isCWIEventName,
 } from './types'
 
 export { createCWI, type CWITransport } from './factory'
@@ -924,24 +1043,27 @@ export { createEventCWI, CWI as EventCWI } from './event'
 export { createChromeCWI, ChromeCWI } from './chrome'
 export { createWebCWI, type WebCWIConfig, type WebCWIResult } from './web'
 export {
-  createSigmaCWI,
-  type SigmaCWIConfig,
-  type SigmaCWIResult,
+	createSigmaCWI,
+	type SigmaCWIConfig,
+	type SigmaCWIResult,
 } from './sigma'
 
 // Receivers
 export { handleCWIRequest } from './receiver'
-export { createChromeCWIReceiver, type ChromeCWIReceiver } from './chrome-receiver'
 export {
-  createWebCWIReceiver,
-  type WebCWIReceiver,
-  type WebCWIReceiverConfig,
+	createChromeCWIReceiver,
+	type ChromeCWIReceiver,
+} from './chrome-receiver'
+export {
+	createWebCWIReceiver,
+	type WebCWIReceiver,
+	type WebCWIReceiverConfig,
 } from './web-receiver'
 export {
-  createSigmaCWIReceiver,
-  type SigmaCWIReceiver,
-  type SigmaCWIReceiverConfig,
-  type SigmaCustomMessage,
+	createSigmaCWIReceiver,
+	type SigmaCWIReceiver,
+	type SigmaCWIReceiverConfig,
+	type SigmaCustomMessage,
 } from './sigma-receiver'
 ```
 
@@ -989,9 +1111,8 @@ Migration order below reflects the suggested sequence — earlier ones are lowes
 
 - **yours-wallet** — `createChromeCWIReceiver` in background replacing the `CWIEventName` switch; content-script allowlist becomes `isCWIEventName(request.method)`. Keep permission system, noAuthRequired handling, and popup lifecycle as upstream middleware. **Deferred**: active development in progress on another branch; revisit once pulled in.
 - **sigma-auth** — wire `createSigmaCWIReceiver` into the `/signer` iframe host. **Deferred — design question open**: sigma-auth currently uses the BRC-100 `type: 'CWI'` envelope for wallet-specific extensions (`signAuthToken`, `signAIP` via `registerCustomCall`) that aren't in `CWIEventName` and aren't `WalletInterface` methods. Decide before migrating:
-   - Clean: move sigma's custom calls to a separate envelope `type` (e.g. `'SIGMA'`); CWI envelope stays BRC-100-only. Requires coordinated update of every caller.
-   - Compatibility: keep the current envelope, rely on disjoint allowlists — CWI receiver drops non-`CWIEventName` calls silently, sigma's existing handler picks them up.
+  - Clean: move sigma's custom calls to a separate envelope `type` (e.g. `'SIGMA'`); CWI envelope stays BRC-100-only. Requires coordinated update of every caller.
+  - Compatibility: keep the current envelope, rely on disjoint allowlists — CWI receiver drops non-`CWIEventName` calls silently, sigma's existing handler picks them up.
 - **`@1sat/extension`** — the package uses its own `RpcMethod` enum (1Sat-specific: connect, signTransaction, inscribe), not `CWIEventName`, and has no `@1sat/wallet` dependency. **Deferred — needs its own audit**: likely based on an older interface that has drifted from the current design. Revisit to decide whether it should adopt BRC-100 or whether it's serving a different purpose that should stay separate.
 
 Each migration gets its own plan and PR when picked up.
-

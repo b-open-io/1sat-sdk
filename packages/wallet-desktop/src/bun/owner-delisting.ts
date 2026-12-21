@@ -1,8 +1,12 @@
 import { isListedOutput } from '@1sat/actions'
 import type { OneSatServices } from '@1sat/client'
 import { OrdLockV2 } from '@1sat/templates'
-import { type IndexedOutput, OPNS_BASKET, ORDINALS_BASKET } from '@1sat/types'
-import { parseOutpoint } from '@1sat/types'
+import {
+	type IndexedOutput,
+	OPNS_BASKET,
+	ORDINALS_BASKET,
+	parseOutpoint,
+} from '@1sat/types'
 import {
 	P2PKH,
 	Transaction,
@@ -138,9 +142,7 @@ export async function scanSweepAssets(
 		const listing = OrdLockV2.decode(source.lockingScript)
 		if (listing) {
 			if (listing.seller !== address || source.satoshis !== 1)
-				throw new Error(
-					`Listing ${output.outpoint} is not owned by this key.`,
-				)
+				throw new Error(`Listing ${output.outpoint} is not owned by this key.`)
 			result.listings.push({
 				outpoint: output.outpoint,
 				satoshis: source.satoshis,

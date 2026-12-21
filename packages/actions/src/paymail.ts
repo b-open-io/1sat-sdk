@@ -58,7 +58,7 @@ async function resolveHost(
 		}
 	}
 
-	return { host: target, port: Number.parseInt(parts[2]) }
+	return { host: target, port: Number.parseInt(parts[2], 10) }
 }
 
 async function getCapabilities(

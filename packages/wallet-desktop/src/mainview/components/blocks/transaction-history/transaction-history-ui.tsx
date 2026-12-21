@@ -1,8 +1,3 @@
-import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { Separator } from '@/components/ui/separator'
-import { Skeleton } from '@/components/ui/skeleton'
-import { cn } from '@/lib/utils'
 import {
 	ArrowDownLeft,
 	ArrowUpRight,
@@ -11,6 +6,11 @@ import {
 	Loader2,
 } from 'lucide-react'
 import { useCallback } from 'react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Separator } from '@/components/ui/separator'
+import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/utils'
 import type { HistoryEntry, TransactionStatus } from './use-transaction-history'
 
 // ---------------------------------------------------------------------------
@@ -156,23 +156,26 @@ function TransactionRow({
 		[onExternalLink, entry.txid],
 	)
 
+	// Row semantics apply only when the row is clickable.
+	const interactiveProps = isInteractive
+		? {
+				role: 'button' as const,
+				tabIndex: 0,
+				onClick: handleClick,
+				onKeyDown: handleKeyDown,
+				'aria-label': `${entry.description}, ${formatSatoshis(entry.satoshis)}, ${statusLabel(entry.status)}`,
+			}
+		: {}
+
 	return (
 		<>
 			<div
-				role={isInteractive ? 'button' : undefined}
-				tabIndex={isInteractive ? 0 : undefined}
 				className={cn(
 					'flex items-center gap-3 px-4 py-3',
 					isInteractive &&
 						'cursor-pointer transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-md',
 				)}
-				onClick={isInteractive ? handleClick : undefined}
-				onKeyDown={isInteractive ? handleKeyDown : undefined}
-				aria-label={
-					isInteractive
-						? `${entry.description}, ${formatSatoshis(entry.satoshis)}, ${statusLabel(entry.status)}`
-						: undefined
-				}
+				{...interactiveProps}
 			>
 				{/* Direction icon + status dot */}
 				<div className="relative flex-shrink-0">
@@ -191,6 +194,7 @@ function TransactionRow({
 						)}
 					</div>
 					<span
+						role="img"
 						className={cn(
 							'absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-background',
 							statusDotClass(entry.status),
@@ -305,6 +309,7 @@ export function TransactionHistoryUI({
 				<CardContent className="p-0">
 					{Array.from({ length: skeletonCount }, (_, i) => (
 						<SkeletonRow
+							// biome-ignore lint/suspicious/noArrayIndexKey: static loading placeholders that never reorder
 							key={`skeleton-${i}`}
 							variant={variant}
 							isLast={i === skeletonCount - 1}

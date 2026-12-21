@@ -26,6 +26,7 @@ export function Listings() {
 			<div style={{ ...row, marginBottom: '0.75rem' }}>
 				{(['create', 'purchase', 'cancel'] as Tab[]).map((t) => (
 					<button
+						type="button"
 						key={t}
 						style={{
 							...button,
@@ -89,29 +90,39 @@ function CreateListing() {
 
 	return (
 		<>
-			<label style={label}>Asset id</label>
+			<label style={label} htmlFor="listings-asset-id">
+				Asset id
+			</label>
 			<input
+				id="listings-asset-id"
 				style={input}
 				placeholder="actionId_0"
 				value={id}
 				onChange={(e) => setId(e.target.value)}
 			/>
-			<label style={label}>Price (satoshis)</label>
+			<label style={label} htmlFor="listings-price-satoshis">
+				Price (satoshis)
+			</label>
 			<input
+				id="listings-price-satoshis"
 				style={input}
 				placeholder="10000"
 				type="number"
 				value={price}
 				onChange={(e) => setPrice(e.target.value)}
 			/>
-			<label style={label}>Payment address (optional)</label>
+			<label style={label} htmlFor="listings-payment-address-optional">
+				Payment address (optional)
+			</label>
 			<input
+				id="listings-payment-address-optional"
 				style={input}
 				placeholder="default: P1SAT pay key"
 				value={payAddress}
 				onChange={(e) => setPayAddress(e.target.value)}
 			/>
 			<button
+				type="button"
 				style={disabled ? buttonDisabled : button}
 				disabled={disabled}
 				onClick={handleList}
@@ -162,14 +173,18 @@ function PurchaseListing() {
 
 	return (
 		<>
-			<label style={label}>Listing outpoint (txid.vout)</label>
+			<label style={label} htmlFor="listings-listing-outpoint-txid-vout">
+				Listing outpoint (txid.vout)
+			</label>
 			<input
+				id="listings-listing-outpoint-txid-vout"
 				style={input}
 				placeholder="abc...def.0"
 				value={listingOutpoint}
 				onChange={(e) => setListingOutpoint(e.target.value)}
 			/>
 			<button
+				type="button"
 				style={disabled ? buttonDisabled : button}
 				disabled={disabled}
 				onClick={handlePurchase}
@@ -217,14 +232,18 @@ function CancelListing() {
 
 	return (
 		<>
-			<label style={label}>Listing asset id</label>
+			<label style={label} htmlFor="listings-listing-asset-id">
+				Listing asset id
+			</label>
 			<input
+				id="listings-listing-asset-id"
 				style={input}
 				placeholder="actionId_0"
 				value={id}
 				onChange={(e) => setId(e.target.value)}
 			/>
 			<button
+				type="button"
 				style={disabled ? buttonDisabled : button}
 				disabled={disabled}
 				onClick={handleCancel}

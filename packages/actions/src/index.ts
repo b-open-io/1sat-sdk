@@ -5,17 +5,7 @@
  * All actions work with any BRC-100 compatible wallet interface via OneSatContext.
  */
 
-// Export action types and helpers
-export {
-	type Action,
-	type ActionCategory,
-	type ActionLogEntry,
-	type ActionMetadata,
-	type ActionOptions,
-	type JsonSchemaProperty,
-	type OneSatContext,
-	createContext,
-} from './types.js'
+export * from './1color/index.js'
 
 // Export action registry
 export {
@@ -23,74 +13,28 @@ export {
 	actionRegistry,
 	type McpTool,
 } from './action-registry.js'
-
-// Export constants
-export * from './constants.js'
+// Export module actions and types
+export * from './addresses/index.js'
 
 // P1Sat apply (base-wallet seal / validate; module re-exports dispatch)
 export {
+	type ApplyFn,
+	applyInscribeSigma,
+	applyOpnsRegister,
 	applyP1SatCreateAction,
 	applyP1SatIntent,
-	applyOpnsRegister,
-	applyInscribeSigma,
 	applyValidateOnly,
+	P1SAT_APPLY_REGISTRY,
 	prepareP1SatArgs,
 	sigmaAnchorKeyId,
 	stampScriptDerivedTags,
-	P1SAT_APPLY_REGISTRY,
-	type ApplyFn,
 } from './apply/index.js'
-
-// Export shared utilities
-export { signP2PKHInput } from './utils/signP2PKH.js'
-export {
-	completeSignedAction,
-	type CompleteSignedActionResult,
-	type SigningCallback,
-} from './utils/completeSignedAction.js'
-export {
-	PUSHDROP_SIG_PLACEHOLDER_LEN,
-	pushDropCustomInstructions,
-	pushDropDecode,
-	pushDropLock,
-	pushDropSeal,
-	type PushDropLockParams,
-} from './utils/pushdrop.js'
-export {
-	createTrackedAction,
-	executeTrackedAction,
-	randomActionId,
-	stampManagedOutputIds,
-	ensureP1SatDispatchLabel,
-	ensureActionId,
-	type TrackedActionOptions,
-} from './utils/createTrackedAction.js'
-export { hasOneSatModule } from './utils/hasOneSatModule.js'
 export type { PrepareP1SatOptions } from './apply/prepare.js'
-export {
-	type Spend,
-	type ResolvedSpend,
-	type SpendTarget,
-	type BasketSpendTarget,
-	type OutpointSpendTarget,
-	type PipelineOptions,
-	spendsFromLabels,
-	labelsFromSpends,
-	spendToLabel,
-	spendTargetsFromLabels,
-	labelsFromSpendTargets,
-	spendTargetToLabel,
-	buildSpendsForTargets,
-	buildSpendsForResolved,
-	materializeSpends,
-	resolveSpendTargets,
-	unlockByScript,
-	buildPurchaseUnlockingScript,
-	runCreateActionPipeline,
-	finishCreateAction,
-	embellishCreateActionArgs,
-} from './pipeline/index.js'
-
+export * from './collections/index.js'
+// Export constants
+export * from './constants.js'
+// Export cosign module (cosigner-validated BSV21 transfer actions)
+export * from './cosign/index.js'
 // Export funding provider types
 export type {
 	FundingProvider,
@@ -101,82 +45,129 @@ export {
 	FUNDING_BASKET,
 	type WalletFundingProviderOptions,
 } from './funding/index.js'
-export { getDisplayValue } from './utils/displayValue.js'
-export { ordinalSeedTags } from './utils/ordinalSeedTags.js'
+export * from './identity/index.js'
+export * from './inscriptions/index.js'
+export * from './locks/index.js'
+export * from './metanet/index.js'
+export * from './opns/index.js'
+// Export ordfs module (ord-fs/json directory writing)
+export * from './ordfs/index.js'
+export * from './ordinals/index.js'
+export * from './payments/index.js'
 export {
-	loadBasketOutput,
-	loadBasketOutputBeef,
-	toIdTag,
-	type LoadBasketOutputResult,
-} from './utils/loadBasketOutput.js'
+	type BasketSpendTarget,
+	buildPurchaseUnlockingScript,
+	buildSpendsForResolved,
+	buildSpendsForTargets,
+	embellishCreateActionArgs,
+	finishCreateAction,
+	labelsFromSpends,
+	labelsFromSpendTargets,
+	materializeSpends,
+	type OutpointSpendTarget,
+	type PipelineOptions,
+	type ResolvedSpend,
+	resolveSpendTargets,
+	runCreateActionPipeline,
+	type Spend,
+	type SpendTarget,
+	spendsFromLabels,
+	spendTargetsFromLabels,
+	spendTargetToLabel,
+	spendToLabel,
+	unlockByScript,
+} from './pipeline/index.js'
+// Export registry module (on-chain package builder)
+export * from './registry/index.js'
+export * from './signing/index.js'
+export * from './social/index.js'
+// Export sweep module (uses external signing, not action-based)
+export * from './sweep/index.js'
+// Export sync module
+export * from './sync/index.js'
+export * from './tokens/index.js'
+// Export action types and helpers
 export {
+	type Action,
+	type ActionCategory,
+	type ActionLogEntry,
+	type ActionMetadata,
+	type ActionOptions,
+	createContext,
+	type JsonSchemaProperty,
+	type OneSatContext,
+} from './types.js'
+export {
+	type Bsv21RemittanceFields,
 	bsv21FieldsFromOutput,
 	bsv21FilterTags,
 	buildBsv21CustomInstructions,
-	parseBsv21CustomInstructions,
 	overwriteBsv21CiFields,
-	type Bsv21RemittanceFields,
+	parseBsv21CustomInstructions,
 } from './utils/bsv21Remittance.js'
-export { stampBsv21OutputCustomInstructions } from './utils/stampBsv21OutputCi.js'
-export { stampOrdinalOutputCustomInstructions } from './utils/stampOrdinalOutputCi.js'
 export {
-	overwriteOrdinalCiFields,
-	remittanceFromOrdinalTags,
-	buildOrdinalCustomInstructions,
-	type OrdinalRemittanceFields,
-} from './utils/ordinalRemittance.js'
+	type CompleteSignedActionResult,
+	completeSignedAction,
+	type SigningCallback,
+} from './utils/completeSignedAction.js'
 export {
-	ensurePlaintextCi,
-	encryptWalletMetadataCi,
-	looksLikeJson,
-	METADATA_ENCRYPTION_PROTOCOL,
-} from './utils/walletMetadataCi.js'
+	createTrackedAction,
+	ensureActionId,
+	ensureP1SatDispatchLabel,
+	executeTrackedAction,
+	randomActionId,
+	stampManagedOutputIds,
+	type TrackedActionOptions,
+} from './utils/createTrackedAction.js'
+export { getDisplayValue } from './utils/displayValue.js'
+export { hasOneSatModule } from './utils/hasOneSatModule.js'
 export {
-	internalizeBeef,
 	type InternalizeBeefOptions,
 	type InternalizeBeefResult,
+	internalizeBeef,
 	type OutputDerivation,
 } from './utils/internalizeBeef.js'
 export {
-	parseOutpointBeef,
-	OUTPOINT_BEEF_PREFIX,
-	type ParsedOutpointBeef,
-} from './utils/outpointBeef.js'
-export {
+	type InternalizeOutpointBeefResult,
 	internalizeOutpointBeef,
 	type TipDerivation,
-	type InternalizeOutpointBeefResult,
 } from './utils/internalizeOutpointBeef.js'
-
-// Export module actions and types
-export * from './addresses/index.js'
-export * from './collections/index.js'
-export * from './payments/index.js'
-export * from './ordinals/index.js'
-export * from './tokens/index.js'
-export * from './1color/index.js'
-export * from './metanet/index.js'
-export * from './inscriptions/index.js'
-export * from './locks/index.js'
-export * from './signing/index.js'
-export * from './social/index.js'
-export * from './identity/index.js'
-export * from './opns/index.js'
-
-// Export cosign module (cosigner-validated BSV21 transfer actions)
-export * from './cosign/index.js'
-
-// Export sweep module (uses external signing, not action-based)
-export * from './sweep/index.js'
-
-// Export sync module
-export * from './sync/index.js'
-
-// Export registry module (on-chain package builder)
-export * from './registry/index.js'
-
-// Export ordfs module (ord-fs/json directory writing)
-export * from './ordfs/index.js'
+export {
+	type LoadBasketOutputResult,
+	loadBasketOutput,
+	loadBasketOutputBeef,
+	toIdTag,
+} from './utils/loadBasketOutput.js'
+export {
+	buildOrdinalCustomInstructions,
+	type OrdinalRemittanceFields,
+	overwriteOrdinalCiFields,
+	remittanceFromOrdinalTags,
+} from './utils/ordinalRemittance.js'
+export { ordinalSeedTags } from './utils/ordinalSeedTags.js'
+export {
+	OUTPOINT_BEEF_PREFIX,
+	type ParsedOutpointBeef,
+	parseOutpointBeef,
+} from './utils/outpointBeef.js'
+export {
+	PUSHDROP_SIG_PLACEHOLDER_LEN,
+	type PushDropLockParams,
+	pushDropCustomInstructions,
+	pushDropDecode,
+	pushDropLock,
+	pushDropSeal,
+} from './utils/pushdrop.js'
+// Export shared utilities
+export { signP2PKHInput } from './utils/signP2PKH.js'
+export { stampBsv21OutputCustomInstructions } from './utils/stampBsv21OutputCi.js'
+export { stampOrdinalOutputCustomInstructions } from './utils/stampOrdinalOutputCi.js'
+export {
+	encryptWalletMetadataCi,
+	ensurePlaintextCi,
+	looksLikeJson,
+	METADATA_ENCRYPTION_PROTOCOL,
+} from './utils/walletMetadataCi.js'
 
 import { oneColorActions } from './1color/index.js'
 import { actionRegistry } from './action-registry.js'

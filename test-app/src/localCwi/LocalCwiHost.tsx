@@ -4,25 +4,25 @@
  * - localEnabled → expose / hide window.CWI (vs extension-only)
  * - adminOriginator → actions use admin (no prompt, still apply) vs dApp (prompt)
  */
+
+import type {
+	PromptRequest,
+	VerificationServices,
+} from '@1sat/permission-module'
 import { createAssetPermissionModules } from '@1sat/permission-module'
-import type { PromptRequest } from '@1sat/permission-module'
-import type { VerificationServices } from '@1sat/permission-module'
 import { OneSatPermissionPrompt } from '@1sat/permission-module-ui'
 import { LocalWalletPermissionsManager } from '@1sat/wallet'
-import {
-	createWebWallet,
-	IndexedDbPermissionStore,
-} from '@1sat/wallet-browser'
+import { createWebWallet, IndexedDbPermissionStore } from '@1sat/wallet-browser'
 import { PrivateKey, type WalletInterface } from '@bsv/sdk'
 import {
 	createContext,
+	type ReactNode,
 	useCallback,
 	useContext,
 	useEffect,
 	useMemo,
 	useRef,
 	useState,
-	type ReactNode,
 } from 'react'
 import {
 	CorePermissionPrompt,
@@ -154,8 +154,9 @@ function loadOrCreateStorageIdentityKey(): string {
 }
 
 /** One createWebWallet per page. Strict Mode would otherwise race two. */
-let webWalletPromise: Promise<Awaited<ReturnType<typeof createWebWallet>>> | null =
-	null
+let webWalletPromise: Promise<
+	Awaited<ReturnType<typeof createWebWallet>>
+> | null = null
 
 export function LocalCwiHost({ children }: { children: ReactNode }) {
 	const [status, setStatus] = useState<LocalCwiStatus>('booting')
@@ -331,7 +332,7 @@ export function LocalCwiHost({ children }: { children: ReactNode }) {
 					setStatus('ready')
 					console.info(
 						'[LocalCwiHost] gated wallet ready. identity:',
-						publicKey.slice(0, 12) + '…',
+						`${publicKey.slice(0, 12)}…`,
 					)
 				}
 			} catch (err) {
@@ -354,7 +355,7 @@ export function LocalCwiHost({ children }: { children: ReactNode }) {
 			// here races React Strict Mode (mount/unmount/mount) and used to
 			// insert duplicate remote sync_state rows.
 		}
-	}, [promptHandler])
+	}, [promptHandler, enqueueCore])
 
 	// Sync window.CWI with localEnabled toggle
 	useEffect(() => {

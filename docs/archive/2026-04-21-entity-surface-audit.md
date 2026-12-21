@@ -3,15 +3,18 @@
 Date: 2026-04-21
 
 Files audited:
+
 - Knex (canon): `/Users/davidcase/Source/1sat/wallet-toolbox/src/storage/StorageKnex.ts`
 - Idb: `/Users/davidcase/Source/1sat/wallet-toolbox/src/storage/StorageIdb.ts`
 - BunSqlite: `/Users/davidcase/Source/1sat/1sat-sdk/packages/wallet-node/src/storage-bun-sqlite.ts`
 
 Shared base classes also referenced:
+
 - `wallet-toolbox/src/storage/StorageReaderWriter.ts` — `findOrInsert*`, `findXById`
 - `wallet-toolbox/src/storage/StorageProvider.ts` — `validateOutputScript`, `updateTransactionStatus`, `updateProvenTxReqDynamics`, `findOutputsByOutpoints`, `findOutputsByIds`, `findOrInsertOutputBasketsBulk`, `findOrInsertOutputTagsBulk`
 
 Severity legend:
+
 - **CRITICAL** = silent wrong data, lost rows, or potential corruption
 - **HIGH** = observable behavioral difference between providers, hard to detect at runtime
 - **MED** = edge case or fragile contract that is correct for current callers
@@ -23,27 +26,27 @@ Severity legend:
 
 ### 1.1 Shared base methods that are missing or partially implemented
 
-| Method | Knex | Idb | BunSqlite |
-|---|---|---|---|
-| `findOutputsByIds` | yes (uses `whereIn` then `validateOutputScript` per row) | INHERITED from `StorageProvider` (uses sequential `findOutputs`) | INHERITED from `StorageProvider` |
-| `findOutputsByOutpoints` | yes (`whereIn(txid)` + `whereIn(vout)` then filters by outpoint set) | INHERITED — performs N independent queries | INHERITED |
-| `findOrInsertOutputBasketsBulk` | yes (one `whereIn` + per-name fallback) | INHERITED — N round trips | INHERITED |
-| `findOrInsertOutputTagsBulk` | yes | INHERITED | INHERITED |
-| `recentlyActiveUsers` | yes (`MAX(created_at) GROUP BY userId`) | NOT IMPLEMENTED | NOT IMPLEMENTED |
-| `findStaleMerkleRoots` | yes | INHERITED-via-throw or unimplemented; check needed | INHERITED |
-| `adminStats` | MySQL-only raw SQL | not implemented | not implemented |
-| `measureUsedBytes` | not present | not present | yes (BunSqlite-only) |
-| `transaction` | knex.transaction (real isolation) | real IDB transaction (object-store isolation) | SAVEPOINT (one shared connection — see 1.4) |
+| Method                          | Knex                                                                 | Idb                                                              | BunSqlite                                   |
+| ------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------- |
+| `findOutputsByIds`              | yes (uses `whereIn` then `validateOutputScript` per row)             | INHERITED from `StorageProvider` (uses sequential `findOutputs`) | INHERITED from `StorageProvider`            |
+| `findOutputsByOutpoints`        | yes (`whereIn(txid)` + `whereIn(vout)` then filters by outpoint set) | INHERITED — performs N independent queries                       | INHERITED                                   |
+| `findOrInsertOutputBasketsBulk` | yes (one `whereIn` + per-name fallback)                              | INHERITED — N round trips                                        | INHERITED                                   |
+| `findOrInsertOutputTagsBulk`    | yes                                                                  | INHERITED                                                        | INHERITED                                   |
+| `recentlyActiveUsers`           | yes (`MAX(created_at) GROUP BY userId`)                              | NOT IMPLEMENTED                                                  | NOT IMPLEMENTED                             |
+| `findStaleMerkleRoots`          | yes                                                                  | INHERITED-via-throw or unimplemented; check needed               | INHERITED                                   |
+| `adminStats`                    | MySQL-only raw SQL                                                   | not implemented                                                  | not implemented                             |
+| `measureUsedBytes`              | not present                                                          | not present                                                      | yes (BunSqlite-only)                        |
+| `transaction`                   | knex.transaction (real isolation)                                    | real IDB transaction (object-store isolation)                    | SAVEPOINT (one shared connection — see 1.4) |
 
 **Severity**: HIGH for `recentlyActiveUsers` (admin code paths break under non-Knex providers); MED for the Bulk helpers (functional but slow under Idb / BunSqlite).
 
 ### 1.2 `assertNoUndefinedInPartial` coverage
 
-| Provider | Behavior |
-|---|---|
-| Knex | Knex itself throws `Undefined binding(s) detected`. Effectively the same fail-fast contract. |
-| Idb | Explicit `assertNoUndefinedInPartial` in every `filter*` method. |
-| BunSqlite | `buildWhere` throws with the same wording for any `undefined` value. |
+| Provider  | Behavior                                                                                     |
+| --------- | -------------------------------------------------------------------------------------------- |
+| Knex      | Knex itself throws `Undefined binding(s) detected`. Effectively the same fail-fast contract. |
+| Idb       | Explicit `assertNoUndefinedInPartial` in every `filter*` method.                             |
+| BunSqlite | `buildWhere` throws with the same wording for any `undefined` value.                         |
 
 All three converge. Verified across `filterOutputs`, `filterOutputTagMaps`, `filterCertificates`, `filterCertificateFields`, `filterCommissions`, `filterMonitorEvents`, `filterOutputBaskets`, `filterOutputTags`, `filterProvenTxReqs`, `filterProvenTxs`, `filterSyncStates`, `filterTransactions`, `filterTxLabels`, `filterTxLabelMaps`, `filterUsers` in Idb and the `buildWhere` chokepoint in BunSqlite.
 
@@ -51,11 +54,11 @@ All three converge. Verified across `filterOutputs`, `filterOutputTagMaps`, `fil
 
 ### 1.3 Explicit `null` handling in WHERE / partial
 
-| Provider | `partial: { x: null }` |
-|---|---|
-| Knex | `where({x: null})` → emits `x = NULL`, which is **always false** in SQL. Effectively returns 0 rows. Bug, but consistent. |
-| Idb | `if (args.partial.x !== undefined && r.x !== args.partial.x) continue` — JS `null !== undefined`, so it filters by `r.x === null`. Returns rows where x IS NULL. |
-| BunSqlite | `buildWhere` emits `x IS NULL`. Returns rows where x IS NULL. |
+| Provider  | `partial: { x: null }`                                                                                                                                           |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Knex      | `where({x: null})` → emits `x = NULL`, which is **always false** in SQL. Effectively returns 0 rows. Bug, but consistent.                                        |
+| Idb       | `if (args.partial.x !== undefined && r.x !== args.partial.x) continue` — JS `null !== undefined`, so it filters by `r.x === null`. Returns rows where x IS NULL. |
+| BunSqlite | `buildWhere` emits `x IS NULL`. Returns rows where x IS NULL.                                                                                                    |
 
 **Severity**: HIGH. Idb and BunSqlite both return rows-where-null; Knex returns nothing. Caller code can't safely rely on `partial: { x: null }` cross-provider. Fix direction: either (a) document that `null` is unsupported in `partial` for all providers, or (b) patch StorageKnex's `setupQuery` to translate `null` values to `whereNull`. Recommend (b) — Bun and Idb are doing the more useful thing.
 
@@ -70,6 +73,7 @@ All three converge. Verified across `filterOutputs`, `filterOutputTagMaps`, `fil
 ### 1.5 `validateEntityForInsert` / `validatePartialForUpdate` parity
 
 Knex (canon) and BunSqlite both:
+
 - Set `created_at` / `updated_at` defaults.
 - Convert numeric arrays to `Buffer` (canon writes to MySQL/SQLite; BunSqlite same path).
 - For update: undefined → null after the loop.
@@ -80,14 +84,15 @@ BunSqlite overrides `validateOptionalEntityDate` to always emit ISO strings (cor
 
 ### 1.6 Boolean field handling on insert
 
-Knex and BunSqlite mutate `entity[df]` (the original input object) to a numeric 0/1 inside `validateEntityForInsert`. They never copy `v[df]` from `entity[df]` after the conversion → the actual inserted value stays whatever was on `v` *before* the loop, which is the original boolean (e.g. `true`, `false`).
+Knex and BunSqlite mutate `entity[df]` (the original input object) to a numeric 0/1 inside `validateEntityForInsert`. They never copy `v[df]` from `entity[df]` after the conversion → the actual inserted value stays whatever was on `v` _before_ the loop, which is the original boolean (e.g. `true`, `false`).
 
 Look at canon `StorageReaderWriter` lines around the boolean coercion:
+
 ```ts
 if (booleanFields) {
-  for (const df of booleanFields) {
-    if (entity[df] !== undefined) entity[df] = !!entity[df] ? 1 : 0
-  }
+	for (const df of booleanFields) {
+		if (entity[df] !== undefined) entity[df] = !!entity[df] ? 1 : 0
+	}
 }
 ```
 This mutates `entity[df]`, but `v` was constructed earlier as `{ ...entity }` (shallow). So `v[df]` is still the **original boolean** at this point. The persisted value depends on what the underlying driver does with `true`/`false`:
@@ -125,14 +130,14 @@ This mutates `entity[df]`, but `v` was constructed earlier as `{ ...entity }` (s
 
 `findOutputs(args, tagIds?, isQueryModeAll?)`:
 
-| Behavior | Knex | Idb | BunSqlite |
-|---|---|---|---|
-| Throws on `partial.lockingScript` | ✓ | ✓ | ✓ |
-| `noScript: true` strips locking script in result | uses dynamic SELECT column list (`outputColumnsWithoutLockingScript`) | runs full query, then sets `r.script = undefined` mid-cursor at line 1695 (note: property name `script`, not `lockingScript` — verify schema), then **also** sets `o.lockingScript = undefined` at line 1718 | uses dynamic SELECT column list (correct) |
-| `noScript: false` calls `validateOutputScript` per row | ✓ | ✓ | ✓ |
-| `txStatus: ['completed', ...]` filter | subquery `where transactions.transactionId = ...` | per-row `countTransactions({ partial: { transactionId }, status })` (N+1 against `transactions` index) | inline subquery `WHERE (SELECT status FROM transactions ...) IN (...)` |
-| `tagIds` + `isQueryModeAll` | argument honored | argument honored via `filterOutputTagMaps` | **NOT honored** — BunSqlite's `findOutputs` signature drops the `tagIds` param entirely; only `partial.userId/basketId` fan-out works |
-| `args.partial: { spendable: true }` matches `1` rows | yes (knex coerces) | matches when `r.spendable === true`. IDB stored boolean? After `validateEntityForInsert` insert path, raw JS boolean is stored. After read, `validateEntity` runs `!!val`. So Idb stores boolean and reads boolean. Comparison `r.spendable !== args.partial.spendable` works for `true`/`false` | matches `1`/`0` rows. BunSqlite stores integers; partial value `true` would not match `1` because `buildWhere` binds `true` directly. SQL `WHERE spendable = ?` with bound `1` → matches; with bound `true` → bun:sqlite param error. So **callers must pass numeric** for outputs `spendable`/`change` partial under BunSqlite. |
+| Behavior                                               | Knex                                                                  | Idb                                                                                                                                                                                                                                                                                              | BunSqlite                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Throws on `partial.lockingScript`                      | ✓                                                                     | ✓                                                                                                                                                                                                                                                                                                | ✓                                                                                                                                                                                                                                                                                                                                |
+| `noScript: true` strips locking script in result       | uses dynamic SELECT column list (`outputColumnsWithoutLockingScript`) | runs full query, then sets `r.script = undefined` mid-cursor at line 1695 (note: property name `script`, not `lockingScript` — verify schema), then **also** sets `o.lockingScript = undefined` at line 1718                                                                                     | uses dynamic SELECT column list (correct)                                                                                                                                                                                                                                                                                        |
+| `noScript: false` calls `validateOutputScript` per row | ✓                                                                     | ✓                                                                                                                                                                                                                                                                                                | ✓                                                                                                                                                                                                                                                                                                                                |
+| `txStatus: ['completed', ...]` filter                  | subquery `where transactions.transactionId = ...`                     | per-row `countTransactions({ partial: { transactionId }, status })` (N+1 against `transactions` index)                                                                                                                                                                                           | inline subquery `WHERE (SELECT status FROM transactions ...) IN (...)`                                                                                                                                                                                                                                                           |
+| `tagIds` + `isQueryModeAll`                            | argument honored                                                      | argument honored via `filterOutputTagMaps`                                                                                                                                                                                                                                                       | **NOT honored** — BunSqlite's `findOutputs` signature drops the `tagIds` param entirely; only `partial.userId/basketId` fan-out works                                                                                                                                                                                            |
+| `args.partial: { spendable: true }` matches `1` rows   | yes (knex coerces)                                                    | matches when `r.spendable === true`. IDB stored boolean? After `validateEntityForInsert` insert path, raw JS boolean is stored. After read, `validateEntity` runs `!!val`. So Idb stores boolean and reads boolean. Comparison `r.spendable !== args.partial.spendable` works for `true`/`false` | matches `1`/`0` rows. BunSqlite stores integers; partial value `true` would not match `1` because `buildWhere` binds `true` directly. SQL `WHERE spendable = ?` with bound `1` → matches; with bound `true` → bun:sqlite param error. So **callers must pass numeric** for outputs `spendable`/`change` partial under BunSqlite. |
 
 **CRITICAL BUG (BunSqlite)**: `findOutputs(args)` drops `tagIds`/`isQueryModeAll`. Knex signature is `findOutputs(args, tagIds?, isQueryModeAll?)`. `listOutputs` is the main caller; under BunSqlite, tag-filtered `listOutputs` returns ALL user outputs in the basket regardless of tags. **Fix**: add the tag filter (post-filter via `output_tags_map` + `INTERSECT` or in-memory).
 
@@ -141,11 +146,13 @@ This mutates `entity[df]`, but `v` was constructed earlier as `{ ...entity }` (s
 **Severity**: MED for the Idb script path (forces an extra query in callers), CRITICAL for BunSqlite's missing tag filter.
 
 `countOutputs`:
+
 - Knex: uses same query path with `count: true` flag (skips noScript columns rewrite).
 - Idb: forces `noScript: true` then counts via filter.
 - BunSqlite: passes through `txStatus` extraWhere; ignores `tagIds`. Same critical bug as `findOutputs`.
 
 `updateOutput(id, partial)`:
+
 - Knex: returns affected row count.
 - Idb: `updateIdb` returns `updated` (real count). Verified.
 - BunSqlite: `updateRows` returns `db.query('SELECT changes()').get().cnt`. Note the implementation reads `changes()` twice; the first read is to check truthiness, the second returns the value — works but wasteful. **MED**.
@@ -153,16 +160,19 @@ This mutates `entity[df]`, but `v` was constructed earlier as `{ ...entity }` (s
 **Bug**: `updateRows` returns `0` if `setClauses.length === 0` (BunSqlite line 1044). Idb's `updateIdb` ALWAYS does a `store.put` — so a truly-empty update under Idb still writes a row (incrementing `updated_at` because `validatePartialForUpdate` always sets it). Knex: `validatePartialForUpdate` always sets `updated_at` too, so `setClauses` are never empty in Knex. **Net: BunSqlite's empty-update short-circuit is unreachable in normal flow** because `updated_at` is always set. LOW.
 
 `insertOutput(output)`:
+
 - All three: drop `outputId` if `0`; insert; return new id; mutate input `output.outputId`.
 - Knex extra: wrapped in try/catch that rethrows (no-op).
 - BunSqlite extra: filters to schema columns.
 
 **Difference**: `output.lockingScript` provided as `number[]`:
+
 - Knex: converted to Buffer (line 1069–1073).
 - Idb: inserted as raw `number[]` (IDB serializes arrays losslessly).
 - BunSqlite: same Buffer conversion.
 
 On read:
+
 - Knex: `validateEntity` → Buffer → `Array.from(val)` → `number[]`.
 - Idb: stays `number[]`.
 - BunSqlite: same as Knex.
@@ -170,6 +180,7 @@ On read:
 Cross-provider serialized values agree (always `number[]` to the caller).
 
 `findOutputsByOutpoints(userId, outpoints)`:
+
 - Knex: yes (whereIn-and-filter).
 - Idb: inherits from `StorageProvider` base — that base file does NOT define this method (verified above). Calls into IdB will hit `StorageProvider.findOutputsByOutpoints` if defined; otherwise undefined. Need to verify base class.
 
@@ -179,22 +190,23 @@ Looking at `StorageProvider.ts:150-160` it IS defined and uses `for of outpoints
 
 `findTransactions(args, labelIds?, isQueryModeAll?)`:
 
-| | Knex | Idb | BunSqlite |
-|---|---|---|---|
-| Throws on `partial.rawTx` / `partial.inputBEEF` | ✓ | ✓ | ✓ |
-| `partial: { lockTime: 0 }` matches | yes (where binds 0) | yes (line 1935: `r.lockTime !== args.partial.lockTime` — but `0` is checked via `!== undefined` so it passes through) | yes (`buildWhere` binds 0) |
-| `partial: { description: "" }` matches | yes (where binds empty string) | yes (`!== undefined` guard) | yes (`buildWhere` binds empty string) |
-| `args.from` / `args.to` (Date range on `created_at`) | ✓ | ✓ | ✓ |
-| `args.status: []` (empty array) | guard `args.status.length > 0` skips | guard `args.status.length > 0` skips | guard `args.status.length > 0` skips |
-| `noRawTx: true` | dynamic SELECT columns | `t.rawTx = undefined; t.inputBEEF = undefined` (not great if rawTx was needed) | dynamic SELECT columns |
-| `labelIds` filter | ✓ | ✓ (via `filterTxLabelMaps`) | **NOT honored** — `findTransactions` signature `findTransactions(args)` drops `labelIds` |
-| Updates `t.inputBEEF = undefined` when noRawTx | no | yes (line 1984) | no |
+|                                                      | Knex                                 | Idb                                                                                                                   | BunSqlite                                                                                |
+| ---------------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Throws on `partial.rawTx` / `partial.inputBEEF`      | ✓                                    | ✓                                                                                                                     | ✓                                                                                        |
+| `partial: { lockTime: 0 }` matches                   | yes (where binds 0)                  | yes (line 1935: `r.lockTime !== args.partial.lockTime` — but `0` is checked via `!== undefined` so it passes through) | yes (`buildWhere` binds 0)                                                               |
+| `partial: { description: "" }` matches               | yes (where binds empty string)       | yes (`!== undefined` guard)                                                                                           | yes (`buildWhere` binds empty string)                                                    |
+| `args.from` / `args.to` (Date range on `created_at`) | ✓                                    | ✓                                                                                                                     | ✓                                                                                        |
+| `args.status: []` (empty array)                      | guard `args.status.length > 0` skips | guard `args.status.length > 0` skips                                                                                  | guard `args.status.length > 0` skips                                                     |
+| `noRawTx: true`                                      | dynamic SELECT columns               | `t.rawTx = undefined; t.inputBEEF = undefined` (not great if rawTx was needed)                                        | dynamic SELECT columns                                                                   |
+| `labelIds` filter                                    | ✓                                    | ✓ (via `filterTxLabelMaps`)                                                                                           | **NOT honored** — `findTransactions` signature `findTransactions(args)` drops `labelIds` |
+| Updates `t.inputBEEF = undefined` when noRawTx       | no                                   | yes (line 1984)                                                                                                       | no                                                                                       |
 
 **CRITICAL BUG (BunSqlite)**: `findTransactions(args)` drops `labelIds`. Same shape as `findOutputs` tag bug — label-filtered `listActions` would silently return all actions. Fix: implement label intersect.
 
 **MED (Idb)**: when `noRawTx: true`, Idb additionally clears `inputBEEF`. Knex's `transactionColumnsWithoutRawTx` may or may not include `inputBEEF` — need verification. If it doesn't include inputBEEF, **Idb is more aggressive than Knex**. This affects `getReqsAndBeefToShareWithWorld` etc.
 
 `countTransactions(args, labelIds?, isQueryModeAll?)`:
+
 - Knex: full query path with `count: true`.
 - Idb: `noRawTx: true` then counts via filter.
 - BunSqlite: passes status/from/to extraWhere; ignores `labelIds`. Same critical bug.
@@ -202,6 +214,7 @@ Looking at `StorageProvider.ts:150-160` it IS defined and uses `for of outpoints
 `insertTransaction(tx)`: all three: drop `transactionId` if `0`; insert; mutate input.
 
 `updateTransaction(id|number[], partial)`:
+
 - Knex: branches on Array.isArray(id); whereIn vs where; returns count.
 - Idb: `updateIdb` iterates ids; throws `WERR_INVALID_PARAMETER('id')` if any id is missing a row. **Different**: Knex silently treats missing ids as 0-affected; Idb throws.
 - BunSqlite: branches on Array.isArray; uses `WHERE transactionId IN (?,?,?)`; for empty array returns 0. Returns `changes()`.
@@ -209,6 +222,7 @@ Looking at `StorageProvider.ts:150-160` it IS defined and uses `for of outpoints
 **HIGH (Idb)**: `updateTransaction([1,2,99], {...})` where 99 doesn't exist → Idb throws, Knex returns 2. Fix direction: have Idb skip missing ids and return the actual updated count, matching Knex semantics.
 
 `updateTransactionsStatus(transactionIds[], status)` (StorageProvider):
+
 - Calls `updateTransactionStatus` per id inside a `transaction()`.
 - For `failed`: restores inputs (`spendable: true, spentBy: undefined`).
 - All three providers inherit this. The trx propagation matters — under BunSqlite SAVEPOINT, the savepoint is honored; under Knex, the trx must be plumbed through; under Idb, the IDBTransaction must include `outputs`+`transactions`. Knex/Idb test paths likely OK because they call shared `transaction()`.
@@ -216,6 +230,7 @@ Looking at `StorageProvider.ts:150-160` it IS defined and uses `for of outpoints
 ### 2.3 provenTxs (`proven_txs`)
 
 `findProvenTxs(args)`:
+
 - All: throws on `partial.rawTx`, `partial.merklePath`. Verified.
 - Knex/BunSqlite: SELECT *. Idb: cursor walk.
 
@@ -228,20 +243,23 @@ No observable differences.
 ### 2.4 provenTxReqs (`proven_tx_reqs`)
 
 `findProvenTxReqs(args)`:
+
 - All: throws on `partial.rawTx`, `partial.inputBEEF`.
 - All: handle `args.status` (array) via IN clause; handle `args.txids` (array, filtered for undefined).
 - Idb: also has `args.partial.history`, `args.partial.notify`, `args.partial.batch` matchers — these compare scalar string values. `history` and `notify` in canonical schema are JSON strings. Comparing them as opaque strings is fine.
 
-**No drift.** The previously-fixed `&& r.txid` guard (idb line 662) is in place: `if (args.txids && args.txids.length > 0 && !args.txids.includes(r.txid)) continue` — note this would *exclude* a row with `r.txid === undefined` even if the caller didn't ask. Good.
+**No drift.** The previously-fixed `&& r.txid` guard (idb line 662) is in place: `if (args.txids && args.txids.length > 0 && !args.txids.includes(r.txid)) continue` — note this would _exclude_ a row with `r.txid === undefined` even if the caller didn't ask. Good.
 
 `countProvenTxReqs`:
+
 - Knex: same query path.
 - Idb: filter + count.
 - BunSqlite: passes status extraWhere; **does NOT pass `txids` extraWhere**. Verified: `countProvenTxReqs` only handles `args.status`, not `args.txids`. So `count` and `find` disagree under BunSqlite.
 
-**HIGH**: `countProvenTxReqs({ status: [...], txids: [...] })` returns the count *without* the txid filter under BunSqlite. Fix: mirror the txid filter in `countProvenTxReqs`.
+**HIGH**: `countProvenTxReqs({ status: [...], txids: [...] })` returns the count _without_ the txid filter under BunSqlite. Fix: mirror the txid filter in `countProvenTxReqs`.
 
 `updateProvenTxReq(id|number[], partial)`:
+
 - Knex / BunSqlite: branch on array, IN clause.
 - Idb: `updateIdb` iterates and throws on missing.
 
@@ -268,12 +286,14 @@ Same shape applies to `findOrInsertOutputBasket`, `findOrInsertTxLabel`, `findOr
 ### 2.6 outputTagMaps (`output_tags_map`)
 
 `findOutputTagMaps(args)`:
+
 - Knex/BunSqlite: `tagIds` extraWhere applied via `whereIn`/`IN`.
 - Idb: `args.tagIds` filtered in cursor.
 
 `insertOutputTagMap`: void return. All converge.
 
 `updateOutputTagMap(outputId, tagId, partial)`:
+
 - Knex/BunSqlite: composite WHERE `(outputId=?, outputTagId=?)`.
 - Idb: `updateIdbKey([tagId, outputId], ..., ['outputTagId', 'outputId'], 'output_tags_map')` — note Idb's composite index order is `[outputTagId, outputId]`. The composite key order must match the IDB schema exactly. Verify in `initDB`: line ≈246 creates `output_tags_map` with `keyPath: ['outputTagId', 'outputId']`. ✓ matches.
 
@@ -298,11 +318,13 @@ Same shape as outputTagMaps. `updateTxLabelMap(transactionId, txLabelId, partial
 ### 2.10 certificates (`certificates`)
 
 `findCertificates(args)`:
+
 - All: support `args.certifiers[]`, `args.types[]`, `args.includeFields`.
 - All: `validateEntities(_, undefined, ['isDeleted'])`.
 - Idb: when `userId + type + certifier + serialNumber` are all in partial, uses the composite index — fast path. Knex/BunSqlite would just AND them in the WHERE.
 
 `insertCertificate`:
+
 - All: handle `e.fields` separately (insert into certificate_fields after).
 - Knex: `if (e.logger) delete e.logger`. BunSqlite: same. Idb: **does not strip `logger`**. Looking at the code — confirmed Idb's `insertCertificate` (line 843) only handles `fields`, not `logger`. The `e.logger` may be a non-schema attribute that IDB will silently store. Severity LOW because IDB doesn't care, but `validateEntity` round-trip will surface a nonzero `logger` field that Knex would have stripped.
 
@@ -337,6 +359,7 @@ Same shape as outputTagMaps. `updateTxLabelMap(transactionId, txLabelId, partial
 `findOrInsertUser(identityKey)` (StorageReaderWriter): inserts user + default basket. **No `trx` passed to inner `insertOutputBasket`** — same trx propagation hazard as 2.5.
 
 `recentlyActiveUsers`:
+
 - Knex: implemented via subquery + JOIN.
 - Idb: NOT IMPLEMENTED. Will throw "method not found" if called.
 - BunSqlite: NOT IMPLEMENTED.
@@ -346,6 +369,7 @@ Same shape as outputTagMaps. `updateTxLabelMap(transactionId, txLabelId, partial
 ### 2.14 monitorEvents (`monitor_events`)
 
 `findMonitorEvents(args)`:
+
 - All: validate `['when']` date field.
 - Idb: cursor walk; supports `partial.event` and `partial.details` matchers.
 
@@ -356,6 +380,7 @@ Same shape as outputTagMaps. `updateTxLabelMap(transactionId, txLabelId, partial
 ### 2.15 syncStates (`sync_states`)
 
 `findSyncStates(args)`:
+
 - All: validate `['when']` date field, `['init']` boolean.
 - Idb: cursor walk; supports a wider set of matchers.
 
@@ -374,6 +399,7 @@ Canon (Knex line 1138–1161): one query — `whereIn(txid, txids).whereIn(vout,
 Idb / BunSqlite inherit `StorageProvider`'s `findOutputsByOutpoints` (lines 150–162). That base method (need to confirm exact body — partial show only) calls `findOutputs({partial: {userId, txid, vout}})` per outpoint.
 
 Net cost:
+
 - Knex: 1 SELECT per call.
 - Idb: N IDB cursor walks (each one going through `userId+transactionId_vout_userId` composite index). Slow but correct.
 - BunSqlite: N SELECTs.
@@ -389,6 +415,7 @@ For wallet `internalize` flows over a Beef with 50 inputs, this matters — Idb 
 Only `updateTransactionStatus` and `updateTransactionsStatus` exist. Both live in `StorageProvider` (shared base) — all three providers inherit the same logic.
 
 Side effects on `status='failed'`:
+
 1. Restore inputs: `updateOutput(input.outputId, { spendable: true, spentBy: undefined })`.
 2. Set `spentBy: undefined` on outputs that referenced the failed tx.
 
@@ -402,15 +429,15 @@ The inputs are loaded via `EntityTransaction.getInputs(this, trx)`. `trx` IS plu
 
 ## 5. Auto-set on insert/update — fields that differ per provider
 
-| Field | Knex | Idb | BunSqlite |
-|---|---|---|---|
-| `created_at` insert | DB DEFAULT or override from canon helper | canon helper sets to JS `now` | overridden helper sets to JS `now` ISO string |
-| `updated_at` insert | same | same | same |
-| `updated_at` update | always set to JS `now` (canon) | same | same |
-| `userId` on `findOrInsertUser` default basket | always set | always set | always set |
-| Default basket name `'default'` | yes | yes | yes |
-| `numberOfDesiredUTXOs` default | 144 (canon helper hard-codes) | 144 | 144 |
-| `minimumDesiredUTXOValue` default | 32 | 32 | 32 |
+| Field                                         | Knex                                     | Idb                           | BunSqlite                                     |
+| --------------------------------------------- | ---------------------------------------- | ----------------------------- | --------------------------------------------- |
+| `created_at` insert                           | DB DEFAULT or override from canon helper | canon helper sets to JS `now` | overridden helper sets to JS `now` ISO string |
+| `updated_at` insert                           | same                                     | same                          | same                                          |
+| `updated_at` update                           | always set to JS `now` (canon)           | same                          | same                                          |
+| `userId` on `findOrInsertUser` default basket | always set                               | always set                    | always set                                    |
+| Default basket name `'default'`               | yes                                      | yes                           | yes                                           |
+| `numberOfDesiredUTXOs` default                | 144 (canon helper hard-codes)            | 144                           | 144                                           |
+| `minimumDesiredUTXOValue` default             | 32                                       | 32                            | 32                                            |
 
 ---
 
@@ -469,6 +496,7 @@ The inputs are loaded via `EntityTransaction.getInputs(this, trx)`. `trx` IS plu
 ## 7. Methodology notes
 
 The most fertile place to find drift is in **interactions** between methods:
+
 - A `find*` that strips a field, called by code that then re-inserts that record assuming the field is set.
 - An `update*` whose return-value semantics drift (Idb's strict-on-missing vs Knex's silent-zero).
 - A helper's `trx` not propagated, harmless under Knex/BunSqlite, deadlock-prone under Idb.

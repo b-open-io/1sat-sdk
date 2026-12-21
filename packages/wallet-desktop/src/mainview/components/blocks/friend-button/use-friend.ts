@@ -12,10 +12,7 @@ import { useCallback, useState } from 'react'
  * - `friends` -- mutual follow established
  */
 export type FriendshipStatus =
-	| 'none'
-	| 'pending-sent'
-	| 'pending-received'
-	| 'friends'
+	'none' | 'pending-sent' | 'pending-received' | 'friends'
 
 export interface FriendResult {
 	/** Transaction ID of the action */

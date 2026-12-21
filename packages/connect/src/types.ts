@@ -71,9 +71,7 @@ export interface CWITransportConfig {
 
 /** CWI handshake reason codes from the wallet iframe */
 export type CWIHandshakeReason =
-	| 'channel_unavailable'
-	| 'wallet_tab_unreachable'
-	| 'wallet_locked'
+	'channel_unavailable' | 'wallet_tab_unreachable' | 'wallet_locked'
 
 export type CWIWalletStatus = 'checking' | 'locked' | 'unlocked' | 'no-wallet'
 

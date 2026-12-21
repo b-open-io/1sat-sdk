@@ -414,7 +414,7 @@ function generateSessionId(): string {
 }
 
 // Internal export for finalize.ts to reuse.
-export { computeCosignSighash, COSIGN_UNLOCK_SCRIPT_LENGTH }
+export { COSIGN_UNLOCK_SCRIPT_LENGTH, computeCosignSighash }
 
 // Suppress unused-import warning for LockingScript when this file is built standalone.
 void LockingScript

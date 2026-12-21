@@ -75,6 +75,7 @@ function contains(arr: number[], subArr: number[], fromIndex = 0): boolean {
  * }
  * ```
  */
+// biome-ignore lint/complexity/noStaticOnlyClass: public API of @1sat/templates (exported as Lock from the package index); turning it into functions would break consumers
 export default class Lock {
 	/**
 	 * Decodes a Lock from a script

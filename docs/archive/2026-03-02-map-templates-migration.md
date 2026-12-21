@@ -15,6 +15,7 @@
 ## Task 1: Make MAP type flexible in @1sat/types
 
 **Files:**
+
 - Modify: `packages/types/src/index.ts:293-297`
 
 **Step 1: Update MAP type definition**
@@ -56,6 +57,7 @@ git commit -m "refactor: make MAP type app and type fields optional"
 ## Task 2: Replace appendMapToScript with templates MAP in transferOrdinals
 
 **Files:**
+
 - Modify: `packages/actions/src/ordinals/index.ts:8-9,57-66,232,274-278`
 
 **Step 1: Update imports**
@@ -92,28 +94,28 @@ to:
 Replace the locking script block at lines 274-278:
 
 ```typescript
-		// Build locking script — append MAP metadata when provided
-		const p2pkhScript = new P2PKH().lock(recipientAddress)
-		const lockingScript = map
-			? appendMapToScript(p2pkhScript, map).toHex()
-			: p2pkhScript.toHex()
+// Build locking script — append MAP metadata when provided
+const p2pkhScript = new P2PKH().lock(recipientAddress)
+const lockingScript = map
+	? appendMapToScript(p2pkhScript, map).toHex()
+	: p2pkhScript.toHex()
 ```
 
 with:
 
 ```typescript
-		// Build locking script — append MAP metadata when provided
-		const p2pkhScript = new P2PKH().lock(recipientAddress)
-		let lockingScript: string
-		if (map && Object.keys(map).length > 0) {
-			const mapScript = MAPTemplate.set(map)
-			const combined = new Script()
-			for (const chunk of p2pkhScript.chunks) combined.chunks.push(chunk)
-			for (const chunk of mapScript.chunks) combined.chunks.push(chunk)
-			lockingScript = new LockingScript(combined.chunks).toHex()
-		} else {
-			lockingScript = p2pkhScript.toHex()
-		}
+// Build locking script — append MAP metadata when provided
+const p2pkhScript = new P2PKH().lock(recipientAddress)
+let lockingScript: string
+if (map && Object.keys(map).length > 0) {
+	const mapScript = MAPTemplate.set(map)
+	const combined = new Script()
+	for (const chunk of p2pkhScript.chunks) combined.chunks.push(chunk)
+	for (const chunk of mapScript.chunks) combined.chunks.push(chunk)
+	lockingScript = new LockingScript(combined.chunks).toHex()
+} else {
+	lockingScript = p2pkhScript.toHex()
+}
 ```
 
 Note: `Script` and `LockingScript` are already imported from `@bsv/sdk`.
@@ -135,6 +137,7 @@ git commit -m "refactor: replace appendMapToScript with @bopen-io/templates MAP"
 ## Task 3: Fix inscribe action to write MAP to output script
 
 **Files:**
+
 - Modify: `packages/actions/src/inscriptions/index.ts:1-150`
 
 **Step 1: Add MAP import**
@@ -199,22 +202,22 @@ function buildInscriptionScript(
 Update the call site in the `execute` function (around line 105):
 
 ```typescript
-		const lockingScript = buildInscriptionScript(
-			address,
-			input.base64Content,
-			input.contentType,
-		)
+const lockingScript = buildInscriptionScript(
+	address,
+	input.base64Content,
+	input.contentType,
+)
 ```
 
 to:
 
 ```typescript
-		const lockingScript = buildInscriptionScript(
-			address,
-			input.base64Content,
-			input.contentType,
-			input.map,
-		)
+const lockingScript = buildInscriptionScript(
+	address,
+	input.base64Content,
+	input.contentType,
+	input.map,
+)
 ```
 
 **Step 4: Run type check**
@@ -234,6 +237,7 @@ git commit -m "fix: inscribe action now writes MAP metadata to output script"
 ## Task 4: Simplify OpNS actions MAP data
 
 **Files:**
+
 - Modify: `packages/actions/src/opns/index.ts`
 
 **Step 1: Update opnsRegister MAP data**
@@ -297,6 +301,7 @@ git commit -m "refactor: simplify OpNS MAP data to use opns.idKey field"
 ## Task 5: Remove @1sat/core dependency from actions package
 
 **Files:**
+
 - Modify: `packages/actions/package.json:24`
 
 **Step 1: Verify no remaining @1sat/core imports**
@@ -346,6 +351,7 @@ git commit -m "chore: remove @1sat/core dependency from actions package"
 ## Summary
 
 All SDK changes were completed in a prior development session:
+
 - ✅ MAP type made flexible (`app?`, `type?` optional)
 - ✅ `appendMapToScript` replaced with `@bopen-io/templates` MAP
 - ✅ Inscribe action writes MAP to output script via `scriptSuffix`
@@ -353,4 +359,3 @@ All SDK changes were completed in a prior development session:
 - ✅ `@1sat/core` dependency removed from actions package
 
 Go-side changes were superseded by the OpNS simplification plan which removes MAP parsing from the overlay entirely (OrdFS handles identity resolution now).
-

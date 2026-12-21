@@ -31,7 +31,7 @@
 
 import { OverlayClient } from '@1sat/client'
 import { BRC29_PROTOCOL_ID, TRANSACTION_DELIVERY_BOX } from '@1sat/types'
-import { TRANSACTION_CBOR_CONTENT_TYPE, mediaType } from '@1sat/utils'
+import { mediaType, TRANSACTION_CBOR_CONTENT_TYPE } from '@1sat/utils'
 import { colorTopic } from '@bsv/color-permission-module'
 import {
 	Beef,

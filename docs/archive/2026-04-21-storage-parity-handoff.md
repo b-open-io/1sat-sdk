@@ -6,7 +6,7 @@
 
 ## Prime directive
 
-**Do not act on any finding without validating it first.** The prior agent's audits were produced by sub-agents operating on grep + code reading. Several findings reference specific line numbers that may be correct, but the *behavior* claimed needs to be reproduced. Validate by:
+**Do not act on any finding without validating it first.** The prior agent's audits were produced by sub-agents operating on grep + code reading. Several findings reference specific line numbers that may be correct, but the _behavior_ claimed needs to be reproduced. Validate by:
 
 1. Reading the cited code at the cited line.
 2. Mentally (or via a small test) simulating the described input.
@@ -18,12 +18,12 @@ If you can't reproduce a finding, mark it "unconfirmed" and ask the user before 
 
 ## Repos you'll be touching
 
-| Repo | Path | Role |
-|---|---|---|
-| wallet-toolbox | `/Users/davidcase/Source/1sat/wallet-toolbox` | Canonical `StorageKnex` + `StorageIdb` |
-| 1sat-sdk | `/Users/davidcase/Source/1sat/1sat-sdk` | `StorageBunSqlite` + published `@1sat/*` packages |
-| yours-wallet | `/Users/davidcase/Source/1sat/yours-wallet` | Consumer of `@bsv/wallet-toolbox-mobile` |
-| go-wallet-toolbox | `/Users/davidcase/Source/1sat/go-wallet-toolbox` | Reference only; we are abandoning it for TS |
+| Repo              | Path                                             | Role                                              |
+| ----------------- | ------------------------------------------------ | ------------------------------------------------- |
+| wallet-toolbox    | `/Users/davidcase/Source/1sat/wallet-toolbox`    | Canonical `StorageKnex` + `StorageIdb`            |
+| 1sat-sdk          | `/Users/davidcase/Source/1sat/1sat-sdk`          | `StorageBunSqlite` + published `@1sat/*` packages |
+| yours-wallet      | `/Users/davidcase/Source/1sat/yours-wallet`      | Consumer of `@bsv/wallet-toolbox-mobile`          |
+| go-wallet-toolbox | `/Users/davidcase/Source/1sat/go-wallet-toolbox` | Reference only; we are abandoning it for TS       |
 
 ## Current branch state
 
@@ -82,13 +82,13 @@ All on branch `fix/storage-provider-parity`. When doing your validation passes, 
 
 Read all four before doing any work.
 
-| Report | Scope |
-|---|---|
-| `docs/plans/2026-04-21-storage-provider-divergences.md` | Original round-1 audit (background agent, grep-based) |
-| `docs/plans/2026-04-21-read-path-audit.md` | `listOutputs` / `listActions` / `listCertificates` end-to-end |
-| `docs/plans/2026-04-21-entity-surface-audit.md` | `find/count/insert/update` across all 15 entity types |
-| `docs/plans/2026-04-21-sync-path-audit.md` | `getSyncChunk` / `processSyncChunk` / `EntityX` merge methods |
-| `docs/plans/2026-04-21-action-lifecycle-audit.md` | `createAction` / `signAction` / `processAction` / `internalizeAction` / `abortAction` / `allocateChangeInput` / `purgeData` / `validateOutputScript` |
+| Report                                                  | Scope                                                                                                                                                |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/plans/2026-04-21-storage-provider-divergences.md` | Original round-1 audit (background agent, grep-based)                                                                                                |
+| `docs/plans/2026-04-21-read-path-audit.md`              | `listOutputs` / `listActions` / `listCertificates` end-to-end                                                                                        |
+| `docs/plans/2026-04-21-entity-surface-audit.md`         | `find/count/insert/update` across all 15 entity types                                                                                                |
+| `docs/plans/2026-04-21-sync-path-audit.md`              | `getSyncChunk` / `processSyncChunk` / `EntityX` merge methods                                                                                        |
+| `docs/plans/2026-04-21-action-lifecycle-audit.md`       | `createAction` / `signAction` / `processAction` / `internalizeAction` / `abortAction` / `allocateChangeInput` / `purgeData` / `validateOutputScript` |
 
 Also read the context doc for **why** we did this audit:
 
@@ -109,6 +109,7 @@ Source: action-lifecycle audit §CRIT-1.
 Claim: The four output writers in `wallet-toolbox/src/storage/methods/internalizeAction.ts` (L463 `storeNewWalletPaymentForOutput`, L494 `mergeWalletPaymentForOutput`, L511 `mergeBasketInsertionForOutput`, L528 `storeNewBasketInsertionForOutput`) write `lockingScript` but omit `scriptOffset`/`scriptLength`. The only site that sets them is `processAction.ts:360-365`.
 
 Validate by:
+
 1. Read those four functions. Confirm they don't compute or set `scriptOffset`/`scriptLength`.
 2. Read `processAction.ts:360-365`. Confirm it's the only site populating them.
 3. Check if `validateOutputScript` (StorageProvider.ts:821) gracefully falls back when offsets are missing — it does, it uses `lockingScript` as-is. But when `listOutputsIdb` passes `noScript:true`, the script is cleared in `findOutputs` L1718, then `validateOutputScript` bails at L823 because offsets are missing.
@@ -123,6 +124,7 @@ Source: action-lifecycle audit §CRIT-3.
 Claim: `StorageProvider.ts:482-495` only restores INPUTS (prior outputs that were spent by the failing tx). It never touches the failing tx's own OUTPUTS. They were inserted with `spendable=true` and stay that way. Same gap in all three providers.
 
 Validate by:
+
 1. Read `StorageProvider.ts:482-495`.
 2. Read `abortAction` (search for it — lives in `methods/`).
 3. Check Dan's BAP basket on mss1: 11 outputs with `spendable=true` but their transaction has `status='failed'`. Should be `spendable=false`.
@@ -137,6 +139,7 @@ Source: action-lifecycle audit §CRIT-2.
 Claim: `wallet-toolbox/src/storage/methods/purgeDataIdb.ts` returns `{count:0, log:''}` with a TODO. Canon `methods/purgeData.ts` is 251 lines across four phases.
 
 Validate by:
+
 1. Read `purgeDataIdb.ts` — confirm stub.
 2. Read `purgeData.ts` — understand the four phases: completed-data trimming, failed-tx cascade delete, spent-tx cleanup with proof preservation, orphan proven_txs deletion.
 3. Confirm Idb-backed deployments (yours-wallet, wallet-browser) have no equivalent cleanup path.
@@ -150,6 +153,7 @@ Source: entity-surface audit §CRITICAL-1.
 Claim: BunSqlite's signatures don't even accept these args. `listOutputs({tags:[...]})` and `listActions({labels:[...]})` silently return everything.
 
 Validate by:
+
 1. Read BunSqlite's `findOutputs` / `findTransactions` signatures — compare to Knex.
 2. Grep for callers passing `tagIds` / `labelIds` and confirm they break silently.
 3. Test mentally: what does `mss1` return for `listOutputs({basket:'bap', tags:['type:alias']})`? Should return only type:alias outputs. Does it actually apply the tag filter?
@@ -163,6 +167,7 @@ Source: entity-surface audit §CRITICAL-2.
 Claim: `validateEntityForInsert` does `entity[df] = value ? 1 : 0` AFTER `v = {...entity}`. The copy `v` has the original true/false. BunSqlite binds `v`, so booleans reach the driver untransformed. Knex/MySQL coerce; `bun:sqlite` likely does not.
 
 Validate by:
+
 1. Read `validateEntityForInsert` in the relevant file.
 2. Run an actual insert with a boolean field (e.g., `insertOutputBasket({isDeleted:false})`) against a bun:sqlite DB and check the stored value. Could be 0/1 if bun:sqlite auto-coerces, could be blob/error if not.
 3. If the bug reproduces, quantify which boolean fields on which tables are affected.
@@ -176,10 +181,12 @@ Fix: either change `validateEntityForInsert` to mutate `v` directly (change the 
 Source: sync-path audit §1.
 
 Claim: `EntityProvenTxReq.mergeNew:523`, `EntityTransaction.mergeExisting:282`, `EntityOutput.mergeNew:256` all do `syncMap.X.idMap[id]` with no guard. On a miss:
+
 - SQL providers hit NOT NULL constraint (loud)
 - IDB silently inserts an orphan (quiet)
 
 Validate by:
+
 1. Read the three cited lines.
 2. Construct a sync-chunk scenario where an idMap miss is possible (e.g., an output referencing a transaction that was purged before sync).
 3. Verify the symptom on each provider.
@@ -203,6 +210,7 @@ Source: read-path audit §HIGH-6.
 Claim: IDB's two-step lookup (`StorageIdb.ts:455-463` / `:444-452`) uses `verifyOne` which throws if a soft-deleted tag/label still has a non-deleted map row. Knex/Bun silently drop via JOIN.
 
 Validate by:
+
 1. Read both methods.
 2. Construct: an output_tag row with `isDeleted=true`, and an output_tags_map row referencing it with `isDeleted=false`. Call `getTagsForOutputId`.
 3. Confirm IDB throws, Knex/Bun return empty.
@@ -216,6 +224,7 @@ Source: entity-surface audit §HIGH-3.
 Claim: Knex's `.where({x: null})` emits `x = NULL` (always false → 0 rows). IDB compares with `===` (returns IS-NULL rows). BunSqlite emits `IS NULL` (returns IS-NULL rows).
 
 Validate by:
+
 1. Read Knex's `setupQuery` and verify what `.where({x: null})` produces in SQL.
 2. Read IDB's filter handling for null.
 3. Read BunSqlite's `buildWhere` (already reads `val === null` → `${col} IS NULL`).
@@ -229,6 +238,7 @@ Source: sync-path audit §2.
 Claim: `getSyncChunk` paginates via offset/limit. Knex/BunSqlite `setupQuery`/`selectQuery` only emit ORDER BY when `orderDescending` is true. Sync never sets it. SQL is free to return rows in any order across chunks → skip or duplicate.
 
 Validate by:
+
 1. Read `setupQuery` / `selectQuery` in Knex and Bun.
 2. Read getSyncChunk — confirm it paginates without setting orderDescending.
 3. Check IDB — walks keyPath order, safe.
@@ -342,6 +352,7 @@ Fix: strip the field.
 Each group = one commit + one user review cycle. Don't skip the review.
 
 **Group A — Dan's immediate pain points (user-visible bugs)**
+
 - CRIT-1 (internalizeAction offsets) — closes the lockingScript bug at the insert-time root.
 - CRIT-2 (failed tx unspendable outputs) — closes the ghost-output bug.
 - HIGH-7 (Idb 'sending' in txStatus) — one-liner, drop-in.
@@ -350,6 +361,7 @@ Each group = one commit + one user review cycle. Don't skip the review.
 Cuts `@bopen-io/wallet-toolbox@2.1.21-parity-fix.1` + mirror the same to mobile. Cascade through 1sat-sdk and yours-wallet.
 
 **Group B — BunSqlite-specific correctness**
+
 - CRIT-4 (tagIds/labelIds filters).
 - CRIT-5 (boolean coercion) IF validated.
 - HIGH-12 (countProvenTxReqs txids).
@@ -357,6 +369,7 @@ Cuts `@bopen-io/wallet-toolbox@2.1.21-parity-fix.1` + mirror the same to mobile.
 Cuts `@1sat/wallet-node` patch. mss1 redeploys.
 
 **Group C — Sync / correctness HIGHs**
+
 - HIGH-6 (unmapped idMap guards).
 - HIGH-8 (getTagsForOutputId verifyOne).
 - HIGH-9 (null partial in Knex).
@@ -367,6 +380,7 @@ Cuts `@1sat/wallet-node` patch. mss1 redeploys.
 Cuts `@bopen-io/wallet-toolbox@2.1.21-parity-fix.2`.
 
 **Group D — Maintenance + MEDs**
+
 - CRIT-3 (purgeDataIdb port) — large, separate PR.
 - MED-14, 15, 16, 18, 19.
 
@@ -396,6 +410,7 @@ Match the sequence already established:
 ## Critical process constraints
 
 From user's memory rules:
+
 - **No git stash, restore, reset** without explicit permission.
 - **Commit work before pulling** — don't leave uncommitted changes.
 - **Ask for destructive git ops** (force push, reset --hard, etc.).
@@ -403,6 +418,7 @@ From user's memory rules:
 - **Don't re-publish if npm shows old version** — publish delay is up to 5 min. Just wait.
 
 From `1sat-sdk/CLAUDE.md`:
+
 - Dep order: types → utils → client → core → actions/wallet → sdk → examples
 - connect before react (react depends on connect via workspace:*)
 - `workspace:*` references resolve from lockfile at publish time
@@ -426,10 +442,13 @@ Dan's IDB backup at `/Users/davidcase/Downloads/Archive/` (msgpack-encoded SyncC
 ```ts
 import { decode } from '@msgpack/msgpack'
 import { readFileSync } from 'fs'
-const chunk = decode(readFileSync('/Users/davidcase/Downloads/Archive/chunk-0000.bin')) as any
+const chunk = decode(
+	readFileSync('/Users/davidcase/Downloads/Archive/chunk-0000.bin'),
+) as any
 ```
 
 Useful for reproducing:
+
 - Multi-account IDB scenarios
 - Failed-tx ghost output scenarios
 - Missing `scriptOffset`/`scriptLength` on outputs with lockingScript present

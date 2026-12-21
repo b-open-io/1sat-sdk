@@ -23,9 +23,9 @@ Implementation detail is deferred until the dual-mode pattern is solid.
 
 Two ways a human ends up “doing” an action — **same action code**, different trust.
 
-| Mode | Example | Who chose the verb? | Permission UI? |
-|------|---------|---------------------|----------------|
-| **Trusted** | CLI: `1sat opns publish alice` | The user, explicitly | No — call is the intent |
+| Mode          | Example                        | Who chose the verb?                  | Permission UI?                      |
+| ------------- | ------------------------------ | ------------------------------------ | ----------------------------------- |
+| **Trusted**   | CLI: `1sat opns publish alice` | The user, explicitly                 | No — call is the intent             |
 | **Untrusted** | dApp site calls `registerOpns` | The website claims the user wants it | Yes — wallet must prove and explain |
 
 ```
@@ -62,17 +62,17 @@ If we moved “createAction is assembled inside the prompt” for dApps only, CL
 and dApp diverge. Avoid it.
 
 **Current shape (action builds → module restates) is the right dual-mode spine.**
-The work is to make restatement *accurate and intentional*, not to relocate
+The work is to make restatement _accurate and intentional_, not to relocate
 construction into the UI layer.
 
 ### What each layer is for
 
-| Layer | Responsibility |
-|-------|----------------|
-| **Action** | Domain workflow: load asset, build scripts/args, sign spends, complete tx. May *label* intent for the module. Does not talk to popup UI. |
-| **Baskets + `p 1sat` protocol** | Force asset ops through names the module can see. dApp cannot spend/list OPNS under a silent non-P path if keys and baskets are P-bound. |
-| **Permission module** | Untrusted gate: understand what call(s) mean, load facts from wallet DB + committed scripts, prompt once with friendly copy, refuse counterfeits. |
-| **Prompt UI** | Render an already-decided display model. No authority, no second parse of truth. |
+| Layer                           | Responsibility                                                                                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Action**                      | Domain workflow: load asset, build scripts/args, sign spends, complete tx. May _label_ intent for the module. Does not talk to popup UI.          |
+| **Baskets + `p 1sat` protocol** | Force asset ops through names the module can see. dApp cannot spend/list OPNS under a silent non-P path if keys and baskets are P-bound.          |
+| **Permission module**           | Untrusted gate: understand what call(s) mean, load facts from wallet DB + committed scripts, prompt once with friendly copy, refuse counterfeits. |
+| **Prompt UI**                   | Render an already-decided display model. No authority, no second parse of truth.                                                                  |
 
 ### What the user is signing off on (untrusted)
 
@@ -81,19 +81,19 @@ Not “here is a raw tx.” Not “here is a keyID.”
 For publish: **this originator wants to publish name X on a name I already hold.**
 
 Facts for that sentence come from **our** storage and **scripts we will commit**,
-not from the dApp’s marketing tags. Identity bind is checked as *self* in the
+not from the dApp’s marketing tags. Identity bind is checked as _self_ in the
 gate; it is not the headline of the card.
 
 ### Multi-step wallet calls (register as example)
 
 Publish is naturally several wallet calls in one user intention:
 
-1. Field-sig while building the bind lock  
-2. createAction for the self-spend  
-3. BIP-143 sigs for inputs  
+1. Field-sig while building the bind lock
+2. createAction for the self-spend
+3. BIP-143 sigs for inputs
 
 **Trusted:** all three just run.  
-**Untrusted:** the *session* should feel like one approval; intermediate calls
+**Untrusted:** the _session_ should feel like one approval; intermediate calls
 must not each dump a cryptic card. How we correlate those calls is a later
 design choice — the invariant is: **action still issues all three; module
 correlates when present.**
@@ -105,16 +105,16 @@ correlates when present.**
 - Direct wallet without module: user/host is trusted; baskets still organize
   storage but interactive proof is unnecessary.
 - dApp must not be able to get a publish-shaped bind by skipping labels and
-  hoping heuristics say “unknown allow.” Fail closed when we *know* the shape
+  hoping heuristics say “unknown allow.” Fail closed when we _know_ the shape
   or when a claim is present and wrong. (Exact policy TBD per action.)
 
 ### Working hypothesis (pattern, not implementation)
 
-1. **One action path** for CLI and dApp.  
-2. **Optional interceptor** adds understanding + UI only when untrusted.  
+1. **One action path** for CLI and dApp.
+2. **Optional interceptor** adds understanding + UI only when untrusted.
 3. **Intent is explicit when we can** (action labels what it is doing) so the
-   module does not reverse-engineer forever.  
-4. **Module validates** labels/scripts/DB; UI stays thin.  
+   module does not reverse-engineer forever.
+4. **Module validates** labels/scripts/DB; UI stays thin.
 5. **Optimize correlation of multi-call ops**, not relocation of building into
    the prompt.
 
@@ -124,9 +124,9 @@ User intention: **publish this name.**
 
 Wallet calls the action must make either way:
 
-1. `createSignature` — field-sig **into** the output locking script  
-2. `createAction` — self-spend that carries that script (basket, labels, …)  
-3. Later BIP-143 `createSignature`s — unlock inputs  
+1. `createSignature` — field-sig **into** the output locking script
+2. `createAction` — self-spend that carries that script (basket, labels, …)
+3. Later BIP-143 `createSignature`s — unlock inputs
 
 Today in a **permissioned** wallet those hooks surface separately → **two** (or more)
 cards: opaque “sign payload”, then “update OpNS”. In a **direct** wallet the same
@@ -134,17 +134,17 @@ calls never popup — and that must keep working.
 
 dApp-facing hooks we care about live on the wallet path (`createAction`,
 `createSignature` / sign flows, etc.). The field-sig is not a special side
-channel; it is a normal `createSignature` that happens to run *before*
-`createAction` because the sig bytes are *part of* the output script.
+channel; it is a normal `createSignature` that happens to run _before_
+`createAction` because the sig bytes are _part of_ the output script.
 
 ### What we will not do
 
-| Approach | Problem |
-|----------|---------|
-| Put publish logic only inside the permission UI | Direct/CLI never runs that UI → broken or forked build |
-| Action branches `if (permissioned) … else …` | Every action learns the trust boundary; messy, easy to get wrong |
-| Split register into two user-facing actions | CLI UX worse; dApp can still call the dangerous half |
-| Build the tx inside the prompt | Second implementation of the action |
+| Approach                                        | Problem                                                          |
+| ----------------------------------------------- | ---------------------------------------------------------------- |
+| Put publish logic only inside the permission UI | Direct/CLI never runs that UI → broken or forked build           |
+| Action branches `if (permissioned) … else …`    | Every action learns the trust boundary; messy, easy to get wrong |
+| Split register into two user-facing actions     | CLI UX worse; dApp can still call the dangerous half             |
+| Build the tx inside the prompt                  | Second implementation of the action                              |
 
 ### Clean simple layer: **mode-blind actions + optional gate**
 
@@ -171,7 +171,7 @@ CLI wires a direct (or admin) wallet. Extension wires WPM + module. Same
 
 The gate’s job for multi-call ops is **correlation**, not construction:
 
-- Direct: call 1, 2, 3 just run. No popups. No “prior grant” required.  
+- Direct: call 1, 2, 3 just run. No popups. No “prior grant” required.
 - Permissioned: gate recognizes these calls belong to one publish, shows **one**
   friendly card, still produces the **same** signatures and tx as direct.
 
@@ -183,26 +183,26 @@ and when it has no gate, nothing special happens.
 ### Invariants (keep the layer simple)
 
 1. **Same bytes either mode** — field-sig, locking script, tx body identical
-   whether or not a human saw a card.  
+   whether or not a human saw a card.
 2. **Gate is optional** — absence of module never requires a grant, session, or
-   prompt token the action must supply.  
+   prompt token the action must supply.
 3. **Action may label intent** (optional metadata on calls/labels) so the gate
    does not guess forever — labels are hints + validator switches, not a second
-   API.  
+   API.
 4. **Fail closed only when the gate is present and sure** — bad claim, wrong
    identity in bind, script doesn’t match what was approved. Direct mode has no
-   gate to fail.  
+   gate to fail.
 5. **UI never builds** — only displays what the gate already decided.
 
 ### How this feels per mode (register)
 
-| | Trusted / direct | Untrusted / permissioned |
-|--|------------------|---------------------------|
-| User intent | CLI command / in-app button they own | dApp originator must be checked |
-| Field-sig | Silent | Part of **one** “Publish name” approval (not its own cryptic card) |
-| createAction | Silent | Same approval session — no second “what is this?” card |
-| Spend sigs | Silent | Silent if bound to approved tx (existing idea) |
-| If user rejects | N/A (or CLI abort) | No sig, no tx |
+|                 | Trusted / direct                     | Untrusted / permissioned                                           |
+| --------------- | ------------------------------------ | ------------------------------------------------------------------ |
+| User intent     | CLI command / in-app button they own | dApp originator must be checked                                    |
+| Field-sig       | Silent                               | Part of **one** “Publish name” approval (not its own cryptic card) |
+| createAction    | Silent                               | Same approval session — no second “what is this?” card             |
+| Spend sigs      | Silent                               | Silent if bound to approved tx (existing idea)                     |
+| If user rejects | N/A (or CLI abort)                   | No sig, no tx                                                      |
 
 ### Open design choice (later, still not implementation)
 
@@ -219,11 +219,11 @@ Prefer the dumbest correlation that keeps **one card** and **one action body**.
 
 **Split**
 
-| Layer | Owns |
-|-------|------|
-| **Action** | Almost all op logic: load, inputs, BEEF, output shells, tags, intent + input labels |
-| **Module** | Prompt (wallet re-lookup + intent); fail closed; hashOutputs; dispatch apply |
-| **Apply** | Narrow trusted extras only (PushDrop/sigma sig-in-script, later multi-tx). Most intents = validate-only |
+| Layer      | Owns                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------- |
+| **Action** | Almost all op logic: load, inputs, BEEF, output shells, tags, intent + input labels                     |
+| **Module** | Prompt (wallet re-lookup + intent); fail closed; hashOutputs; dispatch apply                            |
+| **Apply**  | Narrow trusted extras only (PushDrop/sigma sig-in-script, later multi-tx). Most intents = validate-only |
 
 **Publish:** action builds full args including real input + 1-sat out placeholder → prompt → apply seals PushDrop **in place** → underlying CA → sign by id re-lookup.
 
@@ -237,25 +237,25 @@ Rejected: full logic in apply; instanceof detection; fake double-createAction pr
 
 ## Shared plumbing (reference)
 
-| Piece | Role |
-|-------|------|
-| `executeTrackedAction` | Adds `p 1sat action` label + per-output `id:`; `createAction(signAndProcess:false)` → `completeSignedAction` |
-| `buildInputAssetLabel(basket, id)` | `p 1sat input <suffix> <id>` → module `listOutputs` by `id:` |
-| WPM | Encrypts descriptions/customInstructions before modules see args |
-| Module `onRequest(createAction)` | enrich/validate → prompt |
-| Module `onResponse(createAction)` | Cache BIP-143 `hashOutputs` + authorized outpoints (60s) |
-| Module `onRequest(createSignature)` | Auto-grant if preimage matches cache; else bare signature prompt |
-| `P1SAT_PROTOCOL` `[0, 'p 1sat']` | Level 0 — `getPublicKey` always passes today |
+| Piece                               | Role                                                                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `executeTrackedAction`              | Adds `p 1sat action` label + per-output `id:`; `createAction(signAndProcess:false)` → `completeSignedAction` |
+| `buildInputAssetLabel(basket, id)`  | `p 1sat input <suffix> <id>` → module `listOutputs` by `id:`                                                 |
+| WPM                                 | Encrypts descriptions/customInstructions before modules see args                                             |
+| Module `onRequest(createAction)`    | enrich/validate → prompt                                                                                     |
+| Module `onResponse(createAction)`   | Cache BIP-143 `hashOutputs` + authorized outpoints (60s)                                                     |
+| Module `onRequest(createSignature)` | Auto-grant if preimage matches cache; else bare signature prompt                                             |
+| `P1SAT_PROTOCOL` `[0, 'p 1sat']`    | Level 0 — `getPublicKey` always passes today                                                                 |
 
 **Trust baseline today**
 
-| Source | Trust |
-|--------|-------|
-| Input metadata via `id:` → wallet storage | Trusted |
-| Recipient from locking-script decode | Trusted (committed) |
-| Output tags on createAction args | **Untrusted** (app-supplied) |
-| `description` / customInstructions in args | **Unavailable** (WPM encrypts) |
-| Claim label (proposed) | Untrusted switch; validator must fail closed |
+| Source                                     | Trust                                        |
+| ------------------------------------------ | -------------------------------------------- |
+| Input metadata via `id:` → wallet storage  | Trusted                                      |
+| Recipient from locking-script decode       | Trusted (committed)                          |
+| Output tags on createAction args           | **Untrusted** (app-supplied)                 |
+| `description` / customInstructions in args | **Unavailable** (WPM encrypts)               |
+| Claim label (proposed)                     | Untrusted switch; validator must fail closed |
 
 ---
 
@@ -292,39 +292,39 @@ Spec: `docs/protocols/opns-paymail-bind.md`
 
 Focused, user-facing — not a crypto disclosure:
 
-| Field | Value |
-|-------|--------|
-| Verb / title | **Publish name** |
-| Name | The OpNS name being published |
-| Optional | Origin / short context only if it helps recognition |
+| Field         | Value                                                           |
+| ------------- | --------------------------------------------------------------- |
+| Verb / title  | **Publish name**                                                |
+| Name          | The OpNS name being published                                   |
+| Optional      | Origin / short context only if it helps recognition             |
 | **Not in UI** | Identity pubkey hex, keyID, protocol strings, field-sig details |
-| **Not** | Generic “Update”; not bare “Sign payload” as the primary story |
+| **Not**       | Generic “Update”; not bare “Sign payload” as the primary story  |
 
 Identity is always **this wallet’s** identity key. Showing it adds noise. The module still **must** verify the bind is self so a dApp cannot counterfeit a “publish” that binds someone else’s key (or an arbitrary payload) under a friendly title.
 
 #### Where prompt data should come from
 
-| Fact | Role | Source | Trust |
-|------|------|--------|-------|
-| Name | **Display** | Input UTXO `name:` / customInstructions via `listOutputs` by `id:` | Trusted (wallet) |
-| Origin | Display (optional) | Input tags `origin:` | Trusted |
-| Already published? | Product / copy | Input tags +/or script template | Trusted |
-| Identity == self | **Validate only, not display** | Decode PushDrop fields[0]; compare to `getPublicKey({ identityKey: true })` | Must match or reject claim |
-| keyID binding | Validate only | `opnsRegisterKeyId(spentOutpoint)` vs script derivation | Derived from input outpoint |
-| Field-sig | Validate only | Verify over fields with same key derivation | Cryptographic |
-| `opns:published` tag | Hygiene only | Output tags | Untrusted alone; script shape is proof |
+| Fact                 | Role                           | Source                                                                      | Trust                                  |
+| -------------------- | ------------------------------ | --------------------------------------------------------------------------- | -------------------------------------- |
+| Name                 | **Display**                    | Input UTXO `name:` / customInstructions via `listOutputs` by `id:`          | Trusted (wallet)                       |
+| Origin               | Display (optional)             | Input tags `origin:`                                                        | Trusted                                |
+| Already published?   | Product / copy                 | Input tags +/or script template                                             | Trusted                                |
+| Identity == self     | **Validate only, not display** | Decode PushDrop fields[0]; compare to `getPublicKey({ identityKey: true })` | Must match or reject claim             |
+| keyID binding        | Validate only                  | `opnsRegisterKeyId(spentOutpoint)` vs script derivation                     | Derived from input outpoint            |
+| Field-sig            | Validate only                  | Verify over fields with same key derivation                                 | Cryptographic                          |
+| `opns:published` tag | Hygiene only                   | Output tags                                                                 | Untrusted alone; script shape is proof |
 
 **Today’s UI** uses input/output tags for name; no PushDrop decode; no “publish” verb.
 
 #### Permission / signing processes required
 
-| Call | When | Desired behavior |
-|------|------|------------------|
-| `getPublicKey` identity | Before lock | Silent |
-| `getPublicKey` P1SAT keyID | Inside PushDrop.lock | Silent (level 0) |
-| `createSignature` **field-sig** | Inside PushDrop.lock, **before** createAction | Must be covered by the **one** user approval (see attack plan) |
-| `createAction` | After lock built | Validate bind script + capture hashOutputs; **no second full prompt** if grant matches |
-| `createSignature` BIP-143 | Spend name UTXO (+ funding) | Auto-grant via hashOutputs (existing) |
+| Call                            | When                                          | Desired behavior                                                                       |
+| ------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `getPublicKey` identity         | Before lock                                   | Silent                                                                                 |
+| `getPublicKey` P1SAT keyID      | Inside PushDrop.lock                          | Silent (level 0)                                                                       |
+| `createSignature` **field-sig** | Inside PushDrop.lock, **before** createAction | Must be covered by the **one** user approval (see attack plan)                         |
+| `createAction`                  | After lock built                              | Validate bind script + capture hashOutputs; **no second full prompt** if grant matches |
+| `createSignature` BIP-143       | Spend name UTXO (+ funding)                   | Auto-grant via hashOutputs (existing)                                                  |
 
 #### Product rule (register / bind)
 
@@ -359,13 +359,13 @@ You also **cannot** invent the locking script after createAction approval: outpu
 
 #### Rejected approaches
 
-| Approach | Why not |
-|----------|---------|
-| Unsigned PushDrop in createAction, sign later | Output script would change after approval → breaks commitment |
-| Auto-grant any `opns:*` field-sig without prompt | Forges binds; dApp could sign arbitrary field payloads |
-| Two full prompts (sig then tx) | Bad UX; what we have today in worse form |
-| Action calls UI directly | Breaks WPM/module trust boundary |
-| Show identity key in UI for “safety” | Noise; real safety is validator equality check |
+| Approach                                         | Why not                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------- |
+| Unsigned PushDrop in createAction, sign later    | Output script would change after approval → breaks commitment |
+| Auto-grant any `opns:*` field-sig without prompt | Forges binds; dApp could sign arbitrary field payloads        |
+| Two full prompts (sig then tx)                   | Bad UX; what we have today in worse form                      |
+| Action calls UI directly                         | Breaks WPM/module trust boundary                              |
+| Show identity key in UI for “safety”             | Noise; real safety is validator equality check                |
 
 #### Recommended approach: **grant at field-sig, verify at createAction**
 
@@ -470,14 +470,14 @@ Same component family as other 1Sat cards (coin badge, Approve/Reject). Field-si
 
 #### Module changes
 
-| Area | Work |
-|------|------|
-| `handlers.handleCreateSignatureRequest` | Branch: non-BIP143 + keyID `opns:` + data is identity → resolve outpoint, validate data===identity, prompt Publish, store `PendingBindGrant` |
-| `PendingBindGrant` store | Beside commitment cache; TTL; match outpoint |
-| `validators/opns.register.ts` | Script + grant checks above |
-| `handleCreateActionRequest` | If claim `opns.register` → run validator; on ok skip prompt; on fail throw; if no claim keep legacy enrich path |
-| `enrichIntent` / UI kinds | Add publish-specific display path; stop mapping register to “Update” |
-| Tests | Happy path one prompt; wrong identity data rejected; grant missing at createAction rejected; swapped script rejected; BIP-143 still auto-grants |
+| Area                                    | Work                                                                                                                                            |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `handlers.handleCreateSignatureRequest` | Branch: non-BIP143 + keyID `opns:` + data is identity → resolve outpoint, validate data===identity, prompt Publish, store `PendingBindGrant`    |
+| `PendingBindGrant` store                | Beside commitment cache; TTL; match outpoint                                                                                                    |
+| `validators/opns.register.ts`           | Script + grant checks above                                                                                                                     |
+| `handleCreateActionRequest`             | If claim `opns.register` → run validator; on ok skip prompt; on fail throw; if no claim keep legacy enrich path                                 |
+| `enrichIntent` / UI kinds               | Add publish-specific display path; stop mapping register to “Update”                                                                            |
+| Tests                                   | Happy path one prompt; wrong identity data rejected; grant missing at createAction rejected; swapped script rejected; BIP-143 still auto-grants |
 
 #### yours-wallet
 
@@ -486,12 +486,12 @@ Same component family as other 1Sat cards (coin badge, Approve/Reject). Field-si
 
 #### UX target (single card)
 
-| Step | User sees |
-|------|-----------|
-| 1 | **Publish name** · Name: `alice` · Approve / Reject |
-| 2 | (nothing — createAction silent if valid) |
-| 3 | (nothing — spend sigs silent) |
-| Fee | Existing WPM spending card if separate — out of scope unless we combine later |
+| Step | User sees                                                                     |
+| ---- | ----------------------------------------------------------------------------- |
+| 1    | **Publish name** · Name: `alice` · Approve / Reject                           |
+| 2    | (nothing — createAction silent if valid)                                      |
+| 3    | (nothing — spend sigs silent)                                                 |
+| Fee  | Existing WPM spending card if separate — out of scope unless we combine later |
 
 #### Open product choices (pin before mockups)
 
@@ -511,11 +511,11 @@ Same component family as other 1Sat cards (coin badge, Approve/Reject). Field-si
 
 #### Current UX summary (baseline)
 
-| Prompt | What user sees | OK? |
-|--------|----------------|-----|
-| 1st | Signature: protocol / keyID / byte length | **No** |
-| 2nd | “Update OpNS Name” | **No** — wrong verb; redundant |
-| 3rd+ | Silent BIP-143 | OK once primary approval is right |
+| Prompt | What user sees                            | OK?                               |
+| ------ | ----------------------------------------- | --------------------------------- |
+| 1st    | Signature: protocol / keyID / byte length | **No**                            |
+| 2nd    | “Update OpNS Name”                        | **No** — wrong verb; redundant    |
+| 3rd+   | Silent BIP-143                            | OK once primary approval is right |
 
 ---
 
@@ -558,14 +558,14 @@ Same component family as other 1Sat cards (coin badge, Approve/Reject). Field-si
 
 ## Decision log
 
-| Date | Decision |
-|------|----------|
-| 2026-07-25 | New living e2e doc; old plan remains prior art |
-| 2026-07-25 | Start OpNS with `registerOpns` |
+| Date       | Decision                                                                                 |
+| ---------- | ---------------------------------------------------------------------------------------- |
+| 2026-07-25 | New living e2e doc; old plan remains prior art                                           |
+| 2026-07-25 | Start OpNS with `registerOpns`                                                           |
 | 2026-07-25 | Register: validate bind is wallet identity; do **not** surface identity key in prompt UI |
-| 2026-07-25 | Dual-mode: context flag; createAction is dApp prompt point |
-| 2026-07-25 | Admin module path = silent apply, not skip-all passthrough |
-| 2026-07-25 | Action owns build; apply narrow (sig-in-script); in-place rewrite |
+| 2026-07-25 | Dual-mode: context flag; createAction is dApp prompt point                               |
+| 2026-07-25 | Admin module path = silent apply, not skip-all passthrough                               |
+| 2026-07-25 | Action owns build; apply narrow (sig-in-script); in-place rewrite                        |
 
 ---
 

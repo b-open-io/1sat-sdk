@@ -1,4 +1,3 @@
-import { cn } from '@/lib/utils'
 import {
 	AlertCircle,
 	AlertTriangle,
@@ -26,6 +25,7 @@ import {
 	X,
 } from 'lucide-react'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { cn } from '@/lib/utils'
 import type { OpnsNameInfo } from '../../../shared/types'
 import { Button } from '../../components/ui/button'
 import { rpc } from '../../rpc'
@@ -686,6 +686,7 @@ function BuildStep({ project, onBack, onNext }: BuildStepProps) {
 									line.startsWith('  Cannot')
 								return (
 									<div
+										// biome-ignore lint/suspicious/noArrayIndexKey: build output lines are append-only and can repeat, so position is their identity
 										key={`line-${i}-${line.slice(0, 8)}`}
 										className={cn(
 											'whitespace-pre',

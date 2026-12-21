@@ -15,8 +15,8 @@
 import { HttpError } from './errors.js'
 import {
 	type EcosystemAliasConflictError,
-	type HandleManifest,
 	fetchAliasResource,
+	type HandleManifest,
 	resolveHandleAlias,
 } from './handle-aliases.js'
 import type { EcosystemAliasClient } from './services/EcosystemAliasClient.js'

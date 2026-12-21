@@ -7,10 +7,10 @@
  */
 
 import {
+	createServer,
 	type IncomingMessage,
 	type Server,
 	type ServerResponse,
-	createServer,
 } from 'node:http'
 import { type BRC100RouterConfig, createBRC100Router } from './router.js'
 

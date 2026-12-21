@@ -1,7 +1,7 @@
 import {
+	ensureSchemeActionLabel,
 	PERMISSION_SCHEMES,
 	type PermissionSchemeId,
-	ensureSchemeActionLabel,
 } from '@1sat/types'
 import {
 	type CreateActionArgs,
@@ -16,8 +16,8 @@ import type { Spend } from '../pipeline/spendTargets.js'
 import { labelsFromSpends, spendsFromLabels } from '../pipeline/spendTargets.js'
 import {
 	type CompleteSignedActionResult,
-	type SigningCallback,
 	completeSignedAction,
+	type SigningCallback,
 } from './completeSignedAction.js'
 
 /**

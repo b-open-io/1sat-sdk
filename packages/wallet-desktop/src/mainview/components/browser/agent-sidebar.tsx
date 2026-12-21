@@ -1,3 +1,7 @@
+import { useChat } from '@ai-sdk/react'
+import { DefaultChatTransport, isToolUIPart } from 'ai'
+import { ArrowUp, ArrowUpRight, Bot, Loader2, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Message, MessageContent } from '@/components/ai-elements/message'
 import {
 	Reasoning,
@@ -8,10 +12,6 @@ import { Tool, ToolHeader } from '@/components/ai-elements/tool'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
-import { useChat } from '@ai-sdk/react'
-import { DefaultChatTransport, isToolUIPart } from 'ai'
-import { ArrowUp, ArrowUpRight, Bot, Loader2, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { WALLET_HTTP_URL } from '../../../shared/constants'
 import type { ParsedRoute } from '../../../shared/url-types'
 import { getDisplayLabel } from '../../../shared/url-types'
@@ -83,6 +83,7 @@ export function AgentSidebar({
 		apiKey?: string
 		model?: string
 	}>({})
+	// biome-ignore lint/correctness/useExhaustiveDependencies: open is the trigger: re-read the AI settings every time the sidebar opens or closes
 	useEffect(() => {
 		try {
 			const raw = localStorage.getItem('1sat-ai-settings')
@@ -96,7 +97,7 @@ export function AgentSidebar({
 		transport: useMemo(
 			() =>
 				new DefaultChatTransport({
-					api: WALLET_HTTP_URL + '/api/chat',
+					api: `${WALLET_HTTP_URL}/api/chat`,
 					headers: { 'X-Requested-With': '1SatBrowser' },
 					body: {
 						model: selectedModel,
@@ -117,6 +118,7 @@ export function AgentSidebar({
 	})
 
 	// Auto-scroll on new messages
+	// biome-ignore lint/correctness/useExhaustiveDependencies: messages.length is the trigger: scroll to the bottom on each new message
 	useEffect(() => {
 		if (scrollRef.current) {
 			scrollRef.current.scrollTop = scrollRef.current.scrollHeight
@@ -151,7 +153,7 @@ export function AgentSidebar({
 	if (!open) return null
 
 	return (
-		<div
+		<aside
 			className="flex flex-col shrink-0 bg-background border-l border-border overflow-hidden min-h-0"
 			style={{ width: SIDEBAR_WIDTH }}
 			aria-label="Research Agent sidebar"
@@ -271,6 +273,7 @@ export function AgentSidebar({
 									if (part.type === 'text') {
 										return (
 											<span
+												// biome-ignore lint/suspicious/noArrayIndexKey: message parts carry no id and only ever append, so position within the message is stable
 												key={`${message.id}-${i}`}
 												className="whitespace-pre-wrap"
 											>
@@ -281,6 +284,7 @@ export function AgentSidebar({
 									if (part.type === 'reasoning') {
 										return (
 											<Reasoning
+												// biome-ignore lint/suspicious/noArrayIndexKey: message parts carry no id and only ever append, so position within the message is stable
 												key={`${message.id}-${i}`}
 												isStreaming={isStreaming}
 											>
@@ -291,6 +295,7 @@ export function AgentSidebar({
 									}
 									if (isToolUIPart(part)) {
 										return (
+											// biome-ignore lint/suspicious/noArrayIndexKey: message parts carry no id and only ever append, so position within the message is stable
 											<Tool key={`${message.id}-${i}`}>
 												{part.type === 'dynamic-tool' ? (
 													<ToolHeader
@@ -383,6 +388,6 @@ export function AgentSidebar({
 					</button>
 				</div>
 			</div>
-		</div>
+		</aside>
 	)
 }

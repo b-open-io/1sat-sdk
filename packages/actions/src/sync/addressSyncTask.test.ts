@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import {
 	ADDRESS_SYNC_TASK_NAME,
-	DEFAULT_ADDRESS_SYNC_INTERVAL_MS,
 	buildAddressSyncTask,
+	DEFAULT_ADDRESS_SYNC_INTERVAL_MS,
 } from './addressSyncTask.js'
 
 describe('buildAddressSyncTask', () => {
@@ -25,16 +25,24 @@ describe('buildAddressSyncTask', () => {
 	})
 
 	test('runTask reports success and failure', async () => {
-		const ok = buildAddressSyncTask({ storage: {} }, DEFAULT_ADDRESS_SYNC_INTERVAL_MS, {
-			run: async () => {},
-		})
+		const ok = buildAddressSyncTask(
+			{ storage: {} },
+			DEFAULT_ADDRESS_SYNC_INTERVAL_MS,
+			{
+				run: async () => {},
+			},
+		)
 		expect(await ok.runTask()).toBe('sync complete')
 
-		const bad = buildAddressSyncTask({ storage: {} }, DEFAULT_ADDRESS_SYNC_INTERVAL_MS, {
-			run: async () => {
-				throw new Error('junglebus down')
+		const bad = buildAddressSyncTask(
+			{ storage: {} },
+			DEFAULT_ADDRESS_SYNC_INTERVAL_MS,
+			{
+				run: async () => {
+					throw new Error('junglebus down')
+				},
 			},
-		})
+		)
 		expect(await bad.runTask()).toBe('sync failed: junglebus down')
 	})
 })

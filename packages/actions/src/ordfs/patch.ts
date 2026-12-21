@@ -1,7 +1,7 @@
 import { outpointFromWire, outpointToWire } from '@1sat/types'
 import {
-	VcdiffError,
 	assertPlainRfc,
+	VcdiffError,
 	vcdiffDecode,
 	vcdiffEncode,
 } from './vcdiff.js'

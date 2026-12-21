@@ -57,6 +57,7 @@ Test app: `bun dev` from `test-1sat-sdk/`
 ## 6. Inscribe (`@1sat/actions`: inscribe)
 
 ### 6a. Text Inscription
+
 - [ ] **6.1** Enter text content, select content type (text/plain)
 - [ ] **6.2** Click "Inscribe" — wallet approval appears
 - [ ] **6.3** Approve — TXID returned
@@ -64,12 +65,14 @@ Test app: `bun dev` from `test-1sat-sdk/`
 - [ ] **6.5** New ordinal appears in Ordinals list after refresh
 
 ### 6b. File Inscription
+
 - [ ] **6.6** Upload a small image file (<100KB)
 - [ ] **6.7** Click "Inscribe" — wallet approval appears
 - [ ] **6.8** Approve — TXID returned
 - [ ] **6.9** Content type auto-detected from file
 
 ### 6c. Other Content Types
+
 - [ ] **6.10** Inscribe HTML content (text/html)
 - [ ] **6.11** Inscribe JSON content (application/json)
 
@@ -93,16 +96,19 @@ Test app: `bun dev` from `test-1sat-sdk/`
 ## 9. Marketplace Listings (`@1sat/actions`: listOrdinal, purchaseOrdinal, cancelListing)
 
 ### 9a. Create Listing (listOrdinal)
+
 - [ ] **9.1** Enter ordinal outpoint, price, and payment address
 - [ ] **9.2** Click "Create Listing" — `getOrdinals` fetches BEEF, then `listOrdinal` executes
 - [ ] **9.3** Approve — TXID returned
 
 ### 9b. Purchase Listing (purchaseOrdinal)
+
 - [ ] **9.4** Enter listing outpoint
 - [ ] **9.5** Click "Purchase Listing" — `purchaseOrdinal` executes
 - [ ] **9.6** Approve — TXID returned
 
 ### 9c. Cancel Listing (cancelListing)
+
 - [ ] **9.7** Enter listing outpoint
 - [ ] **9.8** Click "Cancel Listing" — `getOrdinals` fetches BEEF, then `cancelListing` executes
 - [ ] **9.9** Approve — TXID returned
@@ -149,37 +155,37 @@ Test app: `bun dev` from `test-1sat-sdk/`
 
 ## Action Coverage Summary
 
-| @1sat/actions Method | UI Panel | Status |
-|---------------------|----------|--------|
-| `getBalance` | Wallet Info (auto) | |
-| `getExchangeRate` | Wallet Info (auto) | |
-| `getPaymentUtxos` | Payment UTXOs | |
-| `getOrdinals` | Ordinals | |
-| `getBsv21Balances` | Token Balances | |
-| `sendBsv` | Send BSV | |
-| `inscribe` | Inscribe | |
-| `transferOrdinals` | Send Ordinals | |
-| `sendBsv21` | Transfer Token | |
-| `listOrdinal` | Listings > List | |
-| `purchaseOrdinal` | Listings > Buy | |
-| `cancelListing` | Listings > Cancel | |
-| `signMessage` | Sign Message | |
-| `getLockData` | Lock BSV | |
-| `lockBsv` | Lock BSV | |
-| `unlockBsv` | Lock BSV | |
-| `sendAllBsv` | — (not tested) | |
-| `listTokens` | — (not tested) | |
-| `purchaseBsv21` | — (not tested) | |
-| `deriveCancelAddress` | — (not tested) | |
+| @1sat/actions Method  | UI Panel           | Status |
+| --------------------- | ------------------ | ------ |
+| `getBalance`          | Wallet Info (auto) |        |
+| `getExchangeRate`     | Wallet Info (auto) |        |
+| `getPaymentUtxos`     | Payment UTXOs      |        |
+| `getOrdinals`         | Ordinals           |        |
+| `getBsv21Balances`    | Token Balances     |        |
+| `sendBsv`             | Send BSV           |        |
+| `inscribe`            | Inscribe           |        |
+| `transferOrdinals`    | Send Ordinals      |        |
+| `sendBsv21`           | Transfer Token     |        |
+| `listOrdinal`         | Listings > List    |        |
+| `purchaseOrdinal`     | Listings > Buy     |        |
+| `cancelListing`       | Listings > Cancel  |        |
+| `signMessage`         | Sign Message       |        |
+| `getLockData`         | Lock BSV           |        |
+| `lockBsv`             | Lock BSV           |        |
+| `unlockBsv`           | Lock BSV           |        |
+| `sendAllBsv`          | — (not tested)     |        |
+| `listTokens`          | — (not tested)     |        |
+| `purchaseBsv21`       | — (not tested)     |        |
+| `deriveCancelAddress` | — (not tested)     |        |
 
 ## Notes
 
-| Item | Status | Notes |
-|------|--------|-------|
-| Date tested | | |
-| Wallet version | | |
-| @1sat/actions version | | |
-| @1sat/connect version | | |
-| @1sat/react version | | |
-| Browser | | |
-| Tester | | |
+| Item                  | Status | Notes |
+| --------------------- | ------ | ----- |
+| Date tested           |        |       |
+| Wallet version        |        |       |
+| @1sat/actions version |        |       |
+| @1sat/connect version |        |       |
+| @1sat/react version   |        |       |
+| Browser               |        |       |
+| Tester                |        |       |

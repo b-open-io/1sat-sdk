@@ -1,13 +1,3 @@
-import { Message, MessageContent } from '@/components/ai-elements/message'
-import {
-	Reasoning,
-	ReasoningContent,
-	ReasoningTrigger,
-} from '@/components/ai-elements/reasoning'
-import { Tool, ToolHeader } from '@/components/ai-elements/tool'
-import { Button } from '@/components/ui/button'
-import { Empty } from '@/components/ui/empty'
-import { cn } from '@/lib/utils'
 import { useChat } from '@ai-sdk/react'
 import { DefaultChatTransport, isToolUIPart } from 'ai'
 import {
@@ -19,6 +9,16 @@ import {
 	Sparkles,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Message, MessageContent } from '@/components/ai-elements/message'
+import {
+	Reasoning,
+	ReasoningContent,
+	ReasoningTrigger,
+} from '@/components/ai-elements/reasoning'
+import { Tool, ToolHeader } from '@/components/ai-elements/tool'
+import { Button } from '@/components/ui/button'
+import { Empty } from '@/components/ui/empty'
+import { cn } from '@/lib/utils'
 import { WALLET_HTTP_URL } from '../../../shared/constants'
 
 const MONO = 'font-[family-name:var(--font-mono)]'
@@ -89,13 +89,13 @@ function ModelSelector({
 			</button>
 			{open && (
 				<>
-					<div
+					<button
+						type="button"
 						className="fixed inset-0 z-40"
 						onClick={() => setOpen(false)}
 						onKeyDown={(e) => {
 							if (e.key === 'Escape') setOpen(false)
 						}}
-						role="button"
 						tabIndex={-1}
 						aria-label="Close model picker"
 					/>
@@ -345,6 +345,7 @@ export function AiChatView({
 								if (part.type === 'text') {
 									return (
 										<span
+											// biome-ignore lint/suspicious/noArrayIndexKey: message parts carry no id and only ever append, so position within the message is stable
 											key={`${message.id}-${i}`}
 											className="whitespace-pre-wrap"
 										>
@@ -355,6 +356,7 @@ export function AiChatView({
 								if (part.type === 'reasoning') {
 									return (
 										<Reasoning
+											// biome-ignore lint/suspicious/noArrayIndexKey: message parts carry no id and only ever append, so position within the message is stable
 											key={`${message.id}-${i}`}
 											isStreaming={isStreaming}
 										>
@@ -365,6 +367,7 @@ export function AiChatView({
 								}
 								if (isToolUIPart(part)) {
 									return (
+										// biome-ignore lint/suspicious/noArrayIndexKey: message parts carry no id and only ever append, so position within the message is stable
 										<Tool key={`${message.id}-${i}`}>
 											{part.type === 'dynamic-tool' ? (
 												<ToolHeader

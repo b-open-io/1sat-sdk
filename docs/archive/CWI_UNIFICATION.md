@@ -33,6 +33,7 @@ Method names on the wire should match `WalletInterface` method names directly: `
 yours-wallet currently uses a `cwi_` prefix (`cwi_createAction`, `cwi_getPublicKey`) for its internal extension messaging. This was an independent invention that predates awareness of the XDM protocol in ts-sdk. As part of this unification, yours-wallet should drop the prefix so everything speaks the same language.
 
 Message envelope (both protocols):
+
 ```
 Request:  {type: "CWI", isInvocation: true,  id: string, call: string, args?: unknown}
 Response: {type: "CWI", isInvocation: false, id: string, result?: unknown, status?: "error", description?: string}
@@ -40,25 +41,25 @@ Response: {type: "CWI", isInvocation: false, id: string, result?: unknown, statu
 
 ### dApp Side — Current State
 
-| Component | Package | Protocol | What it does |
-|---|---|---|---|
-| `WindowCWISubstrate` | ts-sdk | Extension | Reads `window.CWI` injected by extension |
-| `XDMSubstrate` | ts-sdk | XDM | Runs inside an iframe, posts UP to parent |
-| `WalletClient('auto')` | ts-sdk | All | Tries substrates in priority order |
-| `createEventCWI()` | @1sat/wallet | Extension | CustomEvent on page, forwarded by content script |
-| `createChromeCWI()` | @1sat/wallet | Extension | chrome.runtime.sendMessage to service worker |
-| `createWebCWI()` | @1sat/wallet | **Broken** (sends cwi_ names) | Creates hidden iframe, postMessage |
-| `EmbedTransport` | @1sat/connect | XDM | Creates hidden iframe, postMessage |
-| `RedirectTransport` | @1sat/connect | Redirect/OAuth | Redirects to wallet host, returns with auth code |
-| `AutoTransport` | @1sat/connect | Both | Tries embed, falls back to redirect |
+| Component              | Package       | Protocol                      | What it does                                     |
+| ---------------------- | ------------- | ----------------------------- | ------------------------------------------------ |
+| `WindowCWISubstrate`   | ts-sdk        | Extension                     | Reads `window.CWI` injected by extension         |
+| `XDMSubstrate`         | ts-sdk        | XDM                           | Runs inside an iframe, posts UP to parent        |
+| `WalletClient('auto')` | ts-sdk        | All                           | Tries substrates in priority order               |
+| `createEventCWI()`     | @1sat/wallet  | Extension                     | CustomEvent on page, forwarded by content script |
+| `createChromeCWI()`    | @1sat/wallet  | Extension                     | chrome.runtime.sendMessage to service worker     |
+| `createWebCWI()`       | @1sat/wallet  | **Broken** (sends cwi_ names) | Creates hidden iframe, postMessage               |
+| `EmbedTransport`       | @1sat/connect | XDM                           | Creates hidden iframe, postMessage               |
+| `RedirectTransport`    | @1sat/connect | Redirect/OAuth                | Redirects to wallet host, returns with auth code |
+| `AutoTransport`        | @1sat/connect | Both                          | Tries embed, falls back to redirect              |
 
 ### Wallet Host Side — Current State
 
-| Component | Location | Receives from | Dispatches to |
-|---|---|---|---|
-| Service worker | yours-wallet | chrome.runtime (cwi_ names) | Internal wallet |
-| `CWIBridge` | 1sat-website `/wallet/cwi` iframe | postMessage from dApp (plain names) | BroadcastChannel to wallet tab |
-| `CWIRelay` | 1sat-website wallet tab | BroadcastChannel | `WalletPermissionsManager[method](args)` |
+| Component      | Location                          | Receives from                       | Dispatches to                            |
+| -------------- | --------------------------------- | ----------------------------------- | ---------------------------------------- |
+| Service worker | yours-wallet                      | chrome.runtime (cwi_ names)         | Internal wallet                          |
+| `CWIBridge`    | 1sat-website `/wallet/cwi` iframe | postMessage from dApp (plain names) | BroadcastChannel to wallet tab           |
+| `CWIRelay`     | 1sat-website wallet tab           | BroadcastChannel                    | `WalletPermissionsManager[method](args)` |
 
 ### Web Wallet Message Flow
 
@@ -92,15 +93,18 @@ All return `WalletInterface`. All use `createCWI(transport)` internally.
 ### @1sat/connect — OneSat-specific provider only
 
 After migration, connect keeps:
+
 - `OneSatProvider` interface (high-level 1Sat operations: inscribe, list, purchase)
 - `OneSatBrowserProvider` (popup-based provider using `PopupManager`)
 - Wallet-host-side popup utilities (`parsePopupParams`, `sendResponse`, `rejectRequest`, etc.)
 - Error types
 
 Connect removes:
+
 - `EmbedTransport` — replaced by `createWebCWI()` from @1sat/wallet
 
 Connect keeps for now (deferred):
+
 - `RedirectTransport`, `AutoTransport` — stay as reference until mobile redirect flow is needed
 - `CWITransport` interface and config types — used by the above
 
@@ -130,13 +134,14 @@ Connect keeps for now (deferred):
 ```typescript
 // types.ts — plain WalletInterface method names
 export enum CWIEventName {
-  GET_PUBLIC_KEY = 'getPublicKey',
-  CREATE_ACTION = 'createAction',
-  // ...
+	GET_PUBLIC_KEY = 'getPublicKey',
+	CREATE_ACTION = 'createAction',
+	// ...
 }
 ```
 
 Affected files:
+
 - `@1sat/wallet/cwi/types.ts` — change enum values
 - `yours-wallet/src/background.ts` — switch cases automatically match (they use the enum)
 - `yours-wallet/src/inject.ts` — CustomEvent types match (uses the enum)
@@ -153,14 +158,14 @@ With step 1 done, `createWebCWI()` sends plain method names automatically. Verif
 
 ## Consumers After Migration
 
-| Consumer | Before | After |
-|---|---|---|
-| yours-wallet inject.ts | `createEventCWI()` from @1sat/wallet | No change |
-| yours-wallet popup | `createChromeCWI()` from @1sat/wallet | No change |
-| Admin UI | `WalletClient('auto')` from ts-sdk | No change (add `createWebCWI()` fallback later if needed) |
-| 1sat-website dApp pages | `OneSatBrowserProvider` from @1sat/connect | No change for popup flow; use `createWebCWI()` for CWI |
-| Any new dApp (desktop) | `WalletClient('auto')` or `createWebCWI()` | Standard pattern |
-| Any new dApp (mobile) | Nothing | `createAutoCWI()` (iframe with redirect fallback) |
+| Consumer                | Before                                     | After                                                     |
+| ----------------------- | ------------------------------------------ | --------------------------------------------------------- |
+| yours-wallet inject.ts  | `createEventCWI()` from @1sat/wallet       | No change                                                 |
+| yours-wallet popup      | `createChromeCWI()` from @1sat/wallet      | No change                                                 |
+| Admin UI                | `WalletClient('auto')` from ts-sdk         | No change (add `createWebCWI()` fallback later if needed) |
+| 1sat-website dApp pages | `OneSatBrowserProvider` from @1sat/connect | No change for popup flow; use `createWebCWI()` for CWI    |
+| Any new dApp (desktop)  | `WalletClient('auto')` or `createWebCWI()` | Standard pattern                                          |
+| Any new dApp (mobile)   | Nothing                                    | `createAutoCWI()` (iframe with redirect fallback)         |
 
 ## Execution Order
 
@@ -189,5 +194,6 @@ BRC-100 is purely request-response — no event system exists in the spec. The `
 The use case: wallets can hold multiple key sets, users switch between them, and the dApp needs to know so it can re-authenticate. This would need to be proposed as an extension to BRC-100.
 
 For now, events stay out of the `createCWI()` factory. They can be added later once:
+
 1. The BRC-100 event extension is proposed/accepted
 2. We know what the event protocol looks like across transports (extension events vs iframe events are mechanically different)

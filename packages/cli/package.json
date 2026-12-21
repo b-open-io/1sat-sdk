@@ -1,57 +1,57 @@
 {
-  "name": "@1sat/cli",
-  "version": "0.1.8",
-  "description": "CLI for 1Sat Ordinals SDK",
-  "type": "module",
-  "main": "./dist/cli.js",
-  "bin": {
-    "1sat": "./dist/cli.js"
-  },
-  "files": [
-    "dist",
-    "src"
-  ],
-  "scripts": {
-    "build": "bun build ./src/cli.ts --target=node --packages=external --outfile=dist/cli.js --banner='#!/usr/bin/env node'",
-    "build:bin": "bun build ./src/cli.ts --compile --outfile=bin/1sat --external pg --external pg-native --external pg-query-stream --external tedious --external oracledb --external mysql --external mariadb --external 'mariadb/*'",
-    "dev": "bun run src/cli.ts",
-    "lint": "biome check src",
-    "test": "bun test",
-    "test:node": "node scripts/node-smoke.mjs"
-  },
-  "keywords": [
-    "1sat",
-    "bsv",
-    "ordinals",
-    "cli"
-  ],
-  "license": "MIT",
-  "dependencies": {
-    "@1sat/actions": "workspace:*",
-    "@1sat/client": "workspace:*",
-    "@1sat/types": "workspace:*",
-    "@1sat/wallet": "workspace:*",
-    "@1sat/wallet-node": "workspace:*",
-    "@1sat/wallet-server": "workspace:*",
-    "@bopen-io/messagebox-server": "^1.3.2",
-    "@bsv/sdk": "^4.2.1",
-    "@bsv/wallet-toolbox": "^2.18.2",
-    "@bsv/wallet-toolbox-client": "^2.18.2",
-    "@clack/prompts": "^1.9.0",
-    "bitcoin-backup": "^0.2.0",
-    "chalk": "^6.0.1",
-    "dotenv": "^18.0.10",
-    "evlog": "^2.39.0",
-    "knex": "^3.3.0",
-    "pg": "^8.23.1",
-    "sqlite3": "^6.0.1"
-  },
-  "devDependencies": {
-    "@types/bun": "^1.4.5",
-    "typescript": "^7.0.2"
-  },
-  "engines": {
-    "node": ">=22.13",
-    "bun": ">=1.2"
-  }
+	"name": "@1sat/cli",
+	"version": "0.1.8",
+	"description": "CLI for 1Sat Ordinals SDK",
+	"type": "module",
+	"main": "./dist/cli.js",
+	"bin": {
+		"1sat": "./dist/cli.js"
+	},
+	"files": [
+		"dist",
+		"src"
+	],
+	"scripts": {
+		"build": "bun build ./src/cli.ts --target=node --packages=external --outfile=dist/cli.js --banner='#!/usr/bin/env node'",
+		"build:bin": "bun build ./src/cli.ts --compile --outfile=bin/1sat --external pg --external pg-native --external pg-query-stream --external tedious --external oracledb --external mysql --external mariadb --external 'mariadb/*'",
+		"dev": "bun run src/cli.ts",
+		"lint": "biome check src",
+		"test": "bun test",
+		"test:node": "node scripts/node-smoke.mjs"
+	},
+	"keywords": [
+		"1sat",
+		"bsv",
+		"ordinals",
+		"cli"
+	],
+	"license": "MIT",
+	"dependencies": {
+		"@1sat/actions": "workspace:*",
+		"@1sat/client": "workspace:*",
+		"@1sat/types": "workspace:*",
+		"@1sat/wallet": "workspace:*",
+		"@1sat/wallet-node": "workspace:*",
+		"@1sat/wallet-server": "workspace:*",
+		"@bopen-io/messagebox-server": "^1.3.2",
+		"@bsv/sdk": "^4.2.1",
+		"@bsv/wallet-toolbox": "^2.18.2",
+		"@bsv/wallet-toolbox-client": "^2.18.2",
+		"@clack/prompts": "^1.9.0",
+		"bitcoin-backup": "^0.2.0",
+		"chalk": "^6.0.1",
+		"dotenv": "^18.0.10",
+		"evlog": "^2.39.0",
+		"knex": "^3.3.0",
+		"pg": "^8.23.1",
+		"sqlite3": "^6.0.1"
+	},
+	"devDependencies": {
+		"@types/bun": "^1.4.5",
+		"typescript": "^7.0.2"
+	},
+	"engines": {
+		"node": ">=22.13",
+		"bun": ">=1.2"
+	}
 }

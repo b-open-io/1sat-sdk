@@ -15,6 +15,7 @@
 ### Task 1: Define VaultProvider and VaultStorage interfaces
 
 **Files:**
+
 - Create: `packages/vault/src/provider.ts`
 - Create: `packages/vault/src/storage.ts`
 - Modify: `packages/vault/src/types.ts`
@@ -25,20 +26,20 @@
 // packages/vault/src/provider.ts
 
 export interface VaultAvailability {
-  supported: boolean
-  biometryType: 'TouchID' | 'FaceID' | 'WindowsHello' | 'None'
-  biometryAvailable: boolean
+	supported: boolean
+	biometryType: 'TouchID' | 'FaceID' | 'WindowsHello' | 'None'
+	biometryAvailable: boolean
 }
 
 export interface VaultProvider {
-  readonly platform: string
-  isSupported(): boolean
-  checkAvailability(): Promise<VaultAvailability>
-  generateKey(label: string): Promise<{ publicKey: string }>
-  encrypt(label: string, plaintext: string): Promise<string>
-  decrypt(label: string, ciphertext: string): Promise<string>
-  deleteKey(label: string): Promise<void>
-  listKeys(): Promise<Array<{ label: string; publicKey: string }>>
+	readonly platform: string
+	isSupported(): boolean
+	checkAvailability(): Promise<VaultAvailability>
+	generateKey(label: string): Promise<{ publicKey: string }>
+	encrypt(label: string, plaintext: string): Promise<string>
+	decrypt(label: string, ciphertext: string): Promise<string>
+	deleteKey(label: string): Promise<void>
+	listKeys(): Promise<Array<{ label: string; publicKey: string }>>
 }
 ```
 
@@ -50,10 +51,10 @@ export interface VaultProvider {
 import type { VaultEntry, VaultSummary } from './types'
 
 export interface VaultStorage {
-  read(label: string): VaultEntry | null
-  write(label: string, entry: VaultEntry): void
-  remove(label: string): void
-  list(): VaultSummary[]
+	read(label: string): VaultEntry | null
+	write(label: string, entry: VaultEntry): void
+	remove(label: string): void
+	list(): VaultSummary[]
 }
 ```
 
@@ -71,6 +72,7 @@ git commit -m "feat(vault): define VaultProvider and VaultStorage interfaces"
 ### Task 2: Rewrite vault.ts to accept a provider
 
 **Files:**
+
 - Modify: `packages/vault/src/vault.ts`
 
 - [ ] **Step 1: Rewrite vault.ts as a factory that takes a VaultProvider + VaultStorage**
@@ -85,53 +87,60 @@ import type { ProtectResult, UnlockResult, VaultSummary } from './types'
 const SAFE_LABEL = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}$/
 
 function validateLabel(label: string): void {
-  if (!SAFE_LABEL.test(label)) {
-    throw new Error(
-      `Invalid label "${label}". Labels must be 1-63 chars, alphanumeric start, then alphanumeric/hyphens/underscores/dots.`
-    )
-  }
+	if (!SAFE_LABEL.test(label)) {
+		throw new Error(
+			`Invalid label "${label}". Labels must be 1-63 chars, alphanumeric start, then alphanumeric/hyphens/underscores/dots.`,
+		)
+	}
 }
 
 export interface Vault {
-  protectSecret(label: string, plaintext: string, metadata?: Record<string, string>): Promise<ProtectResult>
-  unlockSecret(label: string): Promise<UnlockResult>
-  removeSecret(label: string): Promise<void>
-  listSecrets(): VaultSummary[]
+	protectSecret(
+		label: string,
+		plaintext: string,
+		metadata?: Record<string, string>,
+	): Promise<ProtectResult>
+	unlockSecret(label: string): Promise<UnlockResult>
+	removeSecret(label: string): Promise<void>
+	listSecrets(): VaultSummary[]
 }
 
-export function createVault(provider: VaultProvider, storage: VaultStorage): Vault {
-  return {
-    async protectSecret(label, plaintext, metadata) {
-      validateLabel(label)
-      const { publicKey } = await provider.generateKey(label)
-      const ciphertext = await provider.encrypt(label, plaintext)
-      storage.write(label, {
-        ciphertext,
-        metadata,
-        publicKey,
-        createdAt: new Date().toISOString(),
-      })
-      return { publicKey }
-    },
+export function createVault(
+	provider: VaultProvider,
+	storage: VaultStorage,
+): Vault {
+	return {
+		async protectSecret(label, plaintext, metadata) {
+			validateLabel(label)
+			const { publicKey } = await provider.generateKey(label)
+			const ciphertext = await provider.encrypt(label, plaintext)
+			storage.write(label, {
+				ciphertext,
+				metadata,
+				publicKey,
+				createdAt: new Date().toISOString(),
+			})
+			return { publicKey }
+		},
 
-    async unlockSecret(label) {
-      validateLabel(label)
-      const entry = storage.read(label)
-      if (!entry) throw new Error(`No vault entry for "${label}"`)
-      const plaintext = await provider.decrypt(label, entry.ciphertext)
-      return { plaintext, metadata: entry.metadata }
-    },
+		async unlockSecret(label) {
+			validateLabel(label)
+			const entry = storage.read(label)
+			if (!entry) throw new Error(`No vault entry for "${label}"`)
+			const plaintext = await provider.decrypt(label, entry.ciphertext)
+			return { plaintext, metadata: entry.metadata }
+		},
 
-    async removeSecret(label) {
-      validateLabel(label)
-      await provider.deleteKey(label)
-      storage.remove(label)
-    },
+		async removeSecret(label) {
+			validateLabel(label)
+			await provider.deleteKey(label)
+			storage.remove(label)
+		},
 
-    listSecrets() {
-      return storage.list()
-    },
-  }
+		listSecrets() {
+			return storage.list()
+		},
+	}
 }
 ```
 
@@ -145,6 +154,7 @@ git commit -m "refactor(vault): createVault takes provider + storage instead of 
 ### Task 3: Add FileVaultStorage (shared default for macOS/Linux)
 
 **Files:**
+
 - Create: `packages/vault/src/file-storage.ts`
 
 - [ ] **Step 1: Extract filesystem storage from current vault.ts**
@@ -152,46 +162,57 @@ git commit -m "refactor(vault): createVault takes provider + storage instead of 
 ```typescript
 // packages/vault/src/file-storage.ts
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import {
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	readdirSync,
+	unlinkSync,
+	writeFileSync,
+} from 'node:fs'
 import { resolve } from 'node:path'
 import type { VaultEntry, VaultSummary } from './types'
 import type { VaultStorage } from './storage'
 
 export class FileVaultStorage implements VaultStorage {
-  constructor(private readonly dir: string) {
-    if (!existsSync(dir)) {
-      mkdirSync(dir, { recursive: true, mode: 0o700 })
-    }
-  }
+	constructor(private readonly dir: string) {
+		if (!existsSync(dir)) {
+			mkdirSync(dir, { recursive: true, mode: 0o700 })
+		}
+	}
 
-  private entryPath(label: string): string {
-    return resolve(this.dir, `${label}.vault.json`)
-  }
+	private entryPath(label: string): string {
+		return resolve(this.dir, `${label}.vault.json`)
+	}
 
-  read(label: string): VaultEntry | null {
-    const path = this.entryPath(label)
-    if (!existsSync(path)) return null
-    return JSON.parse(readFileSync(path, 'utf-8'))
-  }
+	read(label: string): VaultEntry | null {
+		const path = this.entryPath(label)
+		if (!existsSync(path)) return null
+		return JSON.parse(readFileSync(path, 'utf-8'))
+	}
 
-  write(label: string, entry: VaultEntry): void {
-    writeFileSync(this.entryPath(label), JSON.stringify(entry, null, '\t'), { mode: 0o600 })
-  }
+	write(label: string, entry: VaultEntry): void {
+		writeFileSync(this.entryPath(label), JSON.stringify(entry, null, '\t'), {
+			mode: 0o600,
+		})
+	}
 
-  remove(label: string): void {
-    const path = this.entryPath(label)
-    if (existsSync(path)) unlinkSync(path)
-  }
+	remove(label: string): void {
+		const path = this.entryPath(label)
+		if (existsSync(path)) unlinkSync(path)
+	}
 
-  list(): VaultSummary[] {
-    return readdirSync(this.dir)
-      .filter(f => f.endsWith('.vault.json'))
-      .map(f => {
-        const label = f.replace('.vault.json', '')
-        const entry: VaultEntry = JSON.parse(readFileSync(resolve(this.dir, f), 'utf-8'))
-        return { label, metadata: entry.metadata, createdAt: entry.createdAt }
-      })
-  }
+	list(): VaultSummary[] {
+		return readdirSync(this.dir)
+			.filter((f) => f.endsWith('.vault.json'))
+			.map((f) => {
+				const label = f.replace('.vault.json', '')
+				const entry: VaultEntry = JSON.parse(
+					readFileSync(resolve(this.dir, f), 'utf-8'),
+				)
+				return { label, metadata: entry.metadata, createdAt: entry.createdAt }
+			})
+	}
 }
 ```
 
@@ -205,6 +226,7 @@ git commit -m "feat(vault): add FileVaultStorage for filesystem-backed vault ent
 ### Task 4: Update vault index.ts — export interfaces and factory
 
 **Files:**
+
 - Modify: `packages/vault/src/index.ts`
 
 - [ ] **Step 1: Rewrite index.ts to export the abstract API only**
@@ -224,11 +246,11 @@ export { FileVaultStorage } from './file-storage'
 
 // Domain types
 export type {
-  ProtectResult,
-  UnlockResult,
-  VaultConfig,
-  VaultEntry,
-  VaultSummary,
+	ProtectResult,
+	UnlockResult,
+	VaultConfig,
+	VaultEntry,
+	VaultSummary,
 } from './types'
 ```
 
@@ -239,6 +261,7 @@ Delete `packages/vault/src/enclave.ts` and `packages/vault/src/platform.ts` — 
 - [ ] **Step 3: Remove `swift/` directory references from package.json files array**
 
 Update `packages/vault/package.json`:
+
 - Remove `"swift/Sources/main.swift"` and `"swift/build.sh"` from `files`
 - Remove `"build:swift"` and `"postinstall"` scripts
 - Update description to `"Platform-agnostic vault interface for protecting secrets with hardware-backed encryption"`
@@ -263,6 +286,7 @@ git commit -m "refactor(vault): vault is now a platform-agnostic interface packa
 ### Task 5: Scaffold wallet-mac package
 
 **Files:**
+
 - Create: `packages/wallet-mac/package.json`
 - Create: `packages/wallet-mac/tsconfig.json`
 - Create: `packages/wallet-mac/src/index.ts`
@@ -275,37 +299,37 @@ git commit -m "refactor(vault): vault is now a platform-agnostic interface packa
 
 ```json
 {
-  "name": "@1sat/wallet-mac",
-  "version": "0.0.1",
-  "description": "macOS wallet runtime with Secure Enclave and native UI",
-  "type": "module",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    }
-  },
-  "files": ["dist", "swift/Sources/main.swift", "swift/build.sh"],
-  "scripts": {
-    "build": "tsc",
-    "build:swift": "./swift/build.sh",
-    "postinstall": "./swift/build.sh",
-    "dev": "tsc --watch",
-    "clean": "rm -rf dist"
-  },
-  "license": "MIT",
-  "dependencies": {
-    "@1sat/vault": "workspace:*"
-  },
-  "peerDependencies": {
-    "@bsv/sdk": "^2.0.6"
-  },
-  "devDependencies": {
-    "@bsv/sdk": "^2.0.6",
-    "typescript": "^5.9.3"
-  }
+	"name": "@1sat/wallet-mac",
+	"version": "0.0.1",
+	"description": "macOS wallet runtime with Secure Enclave and native UI",
+	"type": "module",
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js"
+		}
+	},
+	"files": ["dist", "swift/Sources/main.swift", "swift/build.sh"],
+	"scripts": {
+		"build": "tsc",
+		"build:swift": "./swift/build.sh",
+		"postinstall": "./swift/build.sh",
+		"dev": "tsc --watch",
+		"clean": "rm -rf dist"
+	},
+	"license": "MIT",
+	"dependencies": {
+		"@1sat/vault": "workspace:*"
+	},
+	"peerDependencies": {
+		"@bsv/sdk": "^2.0.6"
+	},
+	"devDependencies": {
+		"@bsv/sdk": "^2.0.6",
+		"typescript": "^5.9.3"
+	}
 }
 ```
 
@@ -323,18 +347,20 @@ mv packages/vault/swift packages/wallet-mac/swift
 import { arch, platform } from 'node:os'
 
 export function isMacOS(): boolean {
-  return platform() === 'darwin' && arch() === 'arm64'
+	return platform() === 'darwin' && arch() === 'arm64'
 }
 
 export function assertMacOS(): void {
-  const p = platform()
-  const a = arch()
-  if (p !== 'darwin') {
-    throw new Error(`@1sat/wallet-mac requires macOS (current: ${p}).`)
-  }
-  if (a !== 'arm64') {
-    throw new Error(`@1sat/wallet-mac requires Apple Silicon arm64 (current: ${a}).`)
-  }
+	const p = platform()
+	const a = arch()
+	if (p !== 'darwin') {
+		throw new Error(`@1sat/wallet-mac requires macOS (current: ${p}).`)
+	}
+	if (a !== 'arm64') {
+		throw new Error(
+			`@1sat/wallet-mac requires Apple Silicon arm64 (current: ${a}).`,
+		)
+	}
 }
 ```
 
@@ -356,104 +382,118 @@ import { assertMacOS, isMacOS } from './platform'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
 interface EnclaveResult {
-  success: boolean
-  data?: string
-  error?: string
-  meta?: Record<string, string>
+	success: boolean
+	data?: string
+	error?: string
+	meta?: Record<string, string>
 }
 
 export class SecureEnclaveProvider implements VaultProvider {
-  readonly platform = 'darwin-arm64'
-  private readonly displayName: string
+	readonly platform = 'darwin-arm64'
+	private readonly displayName: string
 
-  constructor(options?: { name?: string }) {
-    this.displayName = options?.name ?? '@1sat/wallet-mac'
-  }
+	constructor(options?: { name?: string }) {
+		this.displayName = options?.name ?? '@1sat/wallet-mac'
+	}
 
-  isSupported(): boolean {
-    return isMacOS()
-  }
+	isSupported(): boolean {
+		return isMacOS()
+	}
 
-  async checkAvailability(): Promise<VaultAvailability> {
-    const r = await this.callEnclave(['check'])
-    return {
-      supported: r.meta?.secureEnclave === 'true',
-      biometryType: (r.meta?.biometryType as VaultAvailability['biometryType']) ?? 'None',
-      biometryAvailable: r.meta?.biometryAvailable === 'true',
-    }
-  }
+	async checkAvailability(): Promise<VaultAvailability> {
+		const r = await this.callEnclave(['check'])
+		return {
+			supported: r.meta?.secureEnclave === 'true',
+			biometryType:
+				(r.meta?.biometryType as VaultAvailability['biometryType']) ?? 'None',
+			biometryAvailable: r.meta?.biometryAvailable === 'true',
+		}
+	}
 
-  async generateKey(label: string): Promise<{ publicKey: string }> {
-    const r = await this.callEnclave(['generate', label])
-    if (!r.data) throw new Error(`${this.displayName}: no data from generate`)
-    return { publicKey: r.data }
-  }
+	async generateKey(label: string): Promise<{ publicKey: string }> {
+		const r = await this.callEnclave(['generate', label])
+		if (!r.data) throw new Error(`${this.displayName}: no data from generate`)
+		return { publicKey: r.data }
+	}
 
-  async encrypt(label: string, plaintext: string): Promise<string> {
-    const r = await this.callEnclave(['encrypt', label], plaintext)
-    if (!r.data) throw new Error(`${this.displayName}: no data from encrypt`)
-    return r.data
-  }
+	async encrypt(label: string, plaintext: string): Promise<string> {
+		const r = await this.callEnclave(['encrypt', label], plaintext)
+		if (!r.data) throw new Error(`${this.displayName}: no data from encrypt`)
+		return r.data
+	}
 
-  async decrypt(label: string, ciphertext: string): Promise<string> {
-    const r = await this.callEnclave(['decrypt', label, ciphertext, this.displayName])
-    if (!r.data) throw new Error(`${this.displayName}: no data from decrypt`)
-    return r.data
-  }
+	async decrypt(label: string, ciphertext: string): Promise<string> {
+		const r = await this.callEnclave([
+			'decrypt',
+			label,
+			ciphertext,
+			this.displayName,
+		])
+		if (!r.data) throw new Error(`${this.displayName}: no data from decrypt`)
+		return r.data
+	}
 
-  async deleteKey(label: string): Promise<void> {
-    await this.callEnclave(['delete', label])
-  }
+	async deleteKey(label: string): Promise<void> {
+		await this.callEnclave(['delete', label])
+	}
 
-  async listKeys(): Promise<Array<{ label: string; publicKey: string }>> {
-    const r = await this.callEnclave(['list'])
-    if (!r.data || r.data === '[]') return []
-    return JSON.parse(r.data)
-  }
+	async listKeys(): Promise<Array<{ label: string; publicKey: string }>> {
+		const r = await this.callEnclave(['list'])
+		if (!r.data || r.data === '[]') return []
+		return JSON.parse(r.data)
+	}
 
-  private getEnclavePath(): string {
-    return resolve(__dirname, '../swift/enclave')
-  }
+	private getEnclavePath(): string {
+		return resolve(__dirname, '../swift/enclave')
+	}
 
-  private async callEnclave(args: string[], stdin?: string): Promise<EnclaveResult> {
-    assertMacOS()
-    const enclavePath = this.getEnclavePath()
+	private async callEnclave(
+		args: string[],
+		stdin?: string,
+	): Promise<EnclaveResult> {
+		assertMacOS()
+		const enclavePath = this.getEnclavePath()
 
-    if (!existsSync(enclavePath)) {
-      const buildScript = resolve(__dirname, '../swift/build.sh')
-      if (!existsSync(buildScript)) {
-        throw new Error(`${this.displayName}: Secure Enclave bridge not found. Run: cd node_modules/@1sat/wallet-mac && ./swift/build.sh`)
-      }
-      const build = Bun.spawnSync(['sh', buildScript], {
-        cwd: resolve(__dirname, '..'),
-        stdout: 'pipe',
-        stderr: 'pipe',
-      })
-      if (build.exitCode !== 0 || !existsSync(enclavePath)) {
-        const err = new TextDecoder().decode(build.stderr)
-        throw new Error(`${this.displayName}: Failed to compile Secure Enclave bridge. ${err}`)
-      }
-    }
+		if (!existsSync(enclavePath)) {
+			const buildScript = resolve(__dirname, '../swift/build.sh')
+			if (!existsSync(buildScript)) {
+				throw new Error(
+					`${this.displayName}: Secure Enclave bridge not found. Run: cd node_modules/@1sat/wallet-mac && ./swift/build.sh`,
+				)
+			}
+			const build = Bun.spawnSync(['sh', buildScript], {
+				cwd: resolve(__dirname, '..'),
+				stdout: 'pipe',
+				stderr: 'pipe',
+			})
+			if (build.exitCode !== 0 || !existsSync(enclavePath)) {
+				const err = new TextDecoder().decode(build.stderr)
+				throw new Error(
+					`${this.displayName}: Failed to compile Secure Enclave bridge. ${err}`,
+				)
+			}
+		}
 
-    const proc = Bun.spawn([enclavePath, ...args], {
-      stdout: 'pipe',
-      stderr: 'pipe',
-      stdin: stdin ? new Response(stdin) : undefined,
-    })
+		const proc = Bun.spawn([enclavePath, ...args], {
+			stdout: 'pipe',
+			stderr: 'pipe',
+			stdin: stdin ? new Response(stdin) : undefined,
+		})
 
-    const stdout = await new Response(proc.stdout).text()
-    const stderr = await new Response(proc.stderr).text()
-    await proc.exited
+		const stdout = await new Response(proc.stdout).text()
+		const stderr = await new Response(proc.stderr).text()
+		await proc.exited
 
-    if (!stdout.trim()) {
-      const hint = stderr ? ` stderr: ${stderr.trim()}` : ''
-      throw new Error(`${this.displayName}: bridge produced no output.${hint}`)
-    }
+		if (!stdout.trim()) {
+			const hint = stderr ? ` stderr: ${stderr.trim()}` : ''
+			throw new Error(`${this.displayName}: bridge produced no output.${hint}`)
+		}
 
-    const result: EnclaveResult = JSON.parse(stdout.trim())
-    if (!result.success) throw new Error(result.error ?? 'Unknown Secure Enclave error')
-    return result
-  }
+		const result: EnclaveResult = JSON.parse(stdout.trim())
+		if (!result.success)
+			throw new Error(result.error ?? 'Unknown Secure Enclave error')
+		return result
+	}
 }
 ```
 
@@ -469,37 +509,37 @@ import { fileURLToPath } from 'node:url'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
 export function showDepositWindow(
-  address: string,
-  amountSats?: number,
+	address: string,
+	amountSats?: number,
 ): { pid: number; waitForClose: () => Promise<'funded' | 'cancelled'> } {
-  assertMacOS()
-  const enclavePath = resolve(__dirname, '../swift/enclave')
-  const args = ['deposit', address]
-  if (amountSats != null) args.push(String(amountSats))
+	assertMacOS()
+	const enclavePath = resolve(__dirname, '../swift/enclave')
+	const args = ['deposit', address]
+	if (amountSats != null) args.push(String(amountSats))
 
-  const proc = Bun.spawn([enclavePath, ...args], {
-    stdout: 'pipe',
-    stderr: 'pipe',
-  })
+	const proc = Bun.spawn([enclavePath, ...args], {
+		stdout: 'pipe',
+		stderr: 'pipe',
+	})
 
-  return {
-    pid: proc.pid,
-    async waitForClose(): Promise<'funded' | 'cancelled'> {
-      const stdout = await new Response(proc.stdout).text()
-      await proc.exited
-      try {
-        const result = JSON.parse(stdout.trim())
-        if (result.success && result.data === 'funded') return 'funded'
-      } catch {}
-      return 'cancelled'
-    },
-  }
+	return {
+		pid: proc.pid,
+		async waitForClose(): Promise<'funded' | 'cancelled'> {
+			const stdout = await new Response(proc.stdout).text()
+			await proc.exited
+			try {
+				const result = JSON.parse(stdout.trim())
+				if (result.success && result.data === 'funded') return 'funded'
+			} catch {}
+			return 'cancelled'
+		},
+	}
 }
 
 export function signalDepositReceived(pid: number): void {
-  try {
-    process.kill(pid, 'SIGUSR1')
-  } catch {}
+	try {
+		process.kill(pid, 'SIGUSR1')
+	} catch {}
 }
 ```
 
@@ -521,12 +561,12 @@ In `packages/wallet-mac/swift/build.sh`, change the output binary name from `se-
 
 ```json
 {
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "outDir": "./dist",
-    "rootDir": "./src"
-  },
-  "include": ["src"]
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"outDir": "./dist",
+		"rootDir": "./src"
+	},
+	"include": ["src"]
 }
 ```
 
@@ -546,11 +586,13 @@ git commit -m "feat: add @1sat/wallet-mac with SecureEnclaveProvider and deposit
 ### Task 6: Update vault README
 
 **Files:**
+
 - Modify: `packages/vault/README.md`
 
 - [ ] **Step 1: Rewrite README to reflect the new interface-based architecture**
 
 The README should document:
+
 - The `VaultProvider` and `VaultStorage` interfaces
 - `createVault(provider, storage)` factory
 - `FileVaultStorage` as the default storage
@@ -572,6 +614,7 @@ git commit -m "docs(vault): update README for provider-based architecture"
 ### Task 7: Verify core has zero consumers and remove it
 
 **Files:**
+
 - Delete: `packages/core/` (entire directory)
 - Modify: root `package.json` workspaces if core is explicitly listed
 
@@ -620,18 +663,19 @@ The `sigma-protocol` library provides transaction-level signing with granular co
 
 **sigma-protocol features to verify:**
 
-| Feature | sigma-protocol | Where it should live | Status |
-|---------|---------------|---------------------|--------|
-| `targetVout` (sign specific output) | `constructor(tx, targetVout)` | `actions/signing/sigma.ts` — `applySigma` already has `targetVout` param | Verify |
-| `sigmaInstance` (multiple sigs per output) | `setSigmaInstance(n)`, `getSigInstanceCount()`, `getSigInstancePosition()` | `templates/bitcom/sigma.ts` — `Sigma.decode()` already parses multiple instances | Verify coverage |
-| `refVin` (reference input for hash) | `constructor(tx, vout, instance, refVin)` | `actions/signing/sigma.ts` — `applySigma` already has `refVin` param | Verify |
-| `remoteSign(keyHost, authToken)` | Full HTTP POST to remote signer | NOT ported — lives only in `core/sigma/index.ts` | Must port or document removal |
-| `sign(privateKey, algorithm, verifier)` | BSM + BRC-77 | `templates/bitcom/sigma.ts` — `Sigma.sign()` supports both | Verify parity |
-| `verify(recipientPrivateKey?)` | BSM + BRC-77 | `templates/bitcom/sigma.ts` — `Sigma.verifyWithHashes()` + SigmaIndexer | Verify parity |
-| Transaction mutation (apply sig to output) | `_applySignature()` modifies tx output | `actions/signing/sigma.ts` — `applySigma` builds script directly | Verify equivalence |
-| Auto hash computation | `setHashes()`, `getInputHash()`, `getDataHash()` | `actions/signing/sigma.ts` — `getInputHash()`, `getDataHash()`, `getMessageHash()` | Verify identical hash computation |
+| Feature                                    | sigma-protocol                                                             | Where it should live                                                               | Status                            |
+| ------------------------------------------ | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------- |
+| `targetVout` (sign specific output)        | `constructor(tx, targetVout)`                                              | `actions/signing/sigma.ts` — `applySigma` already has `targetVout` param           | Verify                            |
+| `sigmaInstance` (multiple sigs per output) | `setSigmaInstance(n)`, `getSigInstanceCount()`, `getSigInstancePosition()` | `templates/bitcom/sigma.ts` — `Sigma.decode()` already parses multiple instances   | Verify coverage                   |
+| `refVin` (reference input for hash)        | `constructor(tx, vout, instance, refVin)`                                  | `actions/signing/sigma.ts` — `applySigma` already has `refVin` param               | Verify                            |
+| `remoteSign(keyHost, authToken)`           | Full HTTP POST to remote signer                                            | NOT ported — lives only in `core/sigma/index.ts`                                   | Must port or document removal     |
+| `sign(privateKey, algorithm, verifier)`    | BSM + BRC-77                                                               | `templates/bitcom/sigma.ts` — `Sigma.sign()` supports both                         | Verify parity                     |
+| `verify(recipientPrivateKey?)`             | BSM + BRC-77                                                               | `templates/bitcom/sigma.ts` — `Sigma.verifyWithHashes()` + SigmaIndexer            | Verify parity                     |
+| Transaction mutation (apply sig to output) | `_applySignature()` modifies tx output                                     | `actions/signing/sigma.ts` — `applySigma` builds script directly                   | Verify equivalence                |
+| Auto hash computation                      | `setHashes()`, `getInputHash()`, `getDataHash()`                           | `actions/signing/sigma.ts` — `getInputHash()`, `getDataHash()`, `getMessageHash()` | Verify identical hash computation |
 
 **Files to compare:**
+
 - `packages/actions/src/signing/sigma.ts` — the `applySigma` function
 - `packages/actions/test/sigma.test.ts` — existing compatibility tests
 - `packages/templates/src/bitcom/sigma.ts` — the Sigma ScriptTemplate
@@ -649,6 +693,7 @@ These tests already verify output is "verifiable by sigma-protocol" — confirm 
 - [ ] **Step 2: Verify hash computation is identical**
 
 Compare `getInputHash`, `getDataHash`, `getMessageHash` between:
+
 - `sigma-protocol` source (minified in `node_modules/sigma-protocol/dist/index.module.js`)
 - `packages/actions/src/signing/sigma.ts`
 
@@ -657,9 +702,10 @@ Both must produce: `SHA256(txidBytes || voutLE)` for input hash, `SHA256(scriptB
 - [ ] **Step 3: Verify multi-instance support**
 
 The `sigma-protocol` library supports multiple sigma instances per output (`sigmaInstance` parameter) and computes `getDataHash` by slicing the script up to the Nth SIGMA marker. Verify that:
+
 - `SigmaIndexer.parse()` already handles multiple sigmas per output (it does — the loop)
 - `Sigma.decode()` in templates handles multiple sigmas (it does — the loop)
-- If `applySigma` is called multiple times on the same output, the data hash must be computed against the script *before* the new sigma marker (not the whole script including previous sigmas)
+- If `applySigma` is called multiple times on the same output, the data hash must be computed against the script _before_ the new sigma marker (not the whole script including previous sigmas)
 
 - [ ] **Step 4: Document remoteSign gap**
 
@@ -673,8 +719,8 @@ The only import is `import { Algorithm } from 'sigma-protocol'` in `packages/tem
 // Replace: import { Algorithm } from 'sigma-protocol'
 // With:
 export enum SigmaAlgorithm {
-  BSM = 'BSM',
-  BRC77 = 'BRC77',
+	BSM = 'BSM',
+	BRC77 = 'BRC77',
 }
 ```
 
@@ -755,6 +801,7 @@ For reference when implementing other platforms:
 ### Linux — `@1sat/wallet-linux`
 
 **Backend options:**
+
 - **libsecret** (GNOME Keyring / KDE KWallet) via D-Bus — most universal
 - **TPM 2.0** via `tpm2-tools` — hardware-bound like Secure Enclave but not biometric
 - **pass** (GPG-based) — common among developers
@@ -764,6 +811,7 @@ The `VaultProvider` interface already supports this — implement `encrypt`/`dec
 ### Windows — `@1sat/wallet-windows`
 
 **Backend options:**
+
 - **DPAPI** (Data Protection API) — user-bound encryption, no hardware requirement
 - **Windows Hello** (TPM 2.0 + biometrics) — closest to Secure Enclave
 - **Credential Manager** — simpler key-value store
@@ -771,6 +819,7 @@ The `VaultProvider` interface already supports this — implement `encrypt`/`dec
 biometryType returns `'WindowsHello'` when available.
 
 ### Key design constraints for all providers:
+
 - `VaultProvider` implementations must be self-contained (no cross-platform imports)
 - `FileVaultStorage` works on all POSIX systems; Windows may need a `RegistryVaultStorage`
 - The vault interface (`@1sat/vault`) stays dependency-free and platform-free

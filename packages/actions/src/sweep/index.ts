@@ -5,8 +5,7 @@
  */
 
 import { BSV20, BSV21, OrdLockV2 } from '@1sat/templates'
-import type { IndexedOutput } from '@1sat/types'
-import type { OrdfsMetadata } from '@1sat/types'
+import type { IndexedOutput, OrdfsMetadata } from '@1sat/types'
 import { formatOutpoint, parseOutpoint } from '@1sat/types'
 import {
 	type CreateActionOutput,
@@ -996,9 +995,9 @@ export const sweepBsv20: Action<SweepBsv20Request, SweepBsv20Response> = {
 
 // Deposit sweep: rotate plain BSV from DEPOSIT_BASKET into FUNDING_BASKET
 export {
-	sweepDeposit,
 	type SweepDepositInput,
 	type SweepDepositResult,
+	sweepDeposit,
 } from './sweepDeposit.js'
 
 // Export actions array for registry

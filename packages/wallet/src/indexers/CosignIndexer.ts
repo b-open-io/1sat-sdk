@@ -1,5 +1,5 @@
-import { Indexer, type ParseResult, type Txo } from '@1sat/types'
 import { Cosign } from '@1sat/templates'
+import { Indexer, type ParseResult, type Txo } from '@1sat/types'
 
 export interface CosignData {
 	address: string

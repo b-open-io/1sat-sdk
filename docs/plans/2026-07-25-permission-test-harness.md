@@ -29,12 +29,12 @@ sdk-test-app → bun run dev -- --port 5174 --strictPort   (cwd: 1sat-sdk/test-a
 
 ## Browser choice: agent-browser, not the built-in preview pane
 
-| | Built-in Browser pane | agent-browser `--profile` |
-|---|---|---|
-| Survives page reload | yes | yes |
-| Survives browser/app restart | **no** | **yes** (verified) |
+|                                | Built-in Browser pane                    | agent-browser `--profile`                                                       |
+| ------------------------------ | ---------------------------------------- | ------------------------------------------------------------------------------- |
+| Survives page reload           | yes                                      | yes                                                                             |
+| Survives browser/app restart   | **no**                                   | **yes** (verified)                                                              |
 | On-disk backing for the origin | none found anywhere under the Claude app | `browser-profile.local/Default/IndexedDB/http_localhost_5174.indexeddb.leveldb` |
-| `navigator.storage.persist()` | denied | denied (irrelevant — profile dir is the durability mechanism) |
+| `navigator.storage.persist()`  | denied                                   | denied (irrelevant — profile dir is the durability mechanism)                   |
 
 Verified 2026-07-25: wrote a probe marker to `localStorage` + IndexedDB in the preview pane; it
 survived a reload but was never written to disk (`Partitions/launch-preview-static` untouched, no
@@ -55,7 +55,7 @@ agent-browser --session onesat wait --load networkidle
 ### Do NOT use `--headed` with `--profile`
 
 `agent-browser` drives your **real Google Chrome binary**. With `--headed` it opens a visible window
-under our `--user-data-dir`, and macOS then activates *that* instance whenever Chrome is launched
+under our `--user-data-dir`, and macOS then activates _that_ instance whenever Chrome is launched
 from the Dock — so the user sees an empty profile picker and their own profiles appear to be gone.
 Nothing is deleted (real profiles stay in `~/Library/Application Support/Google/Chrome`), but it is
 alarming and it hijacks their browser until that instance is quit.
@@ -81,6 +81,7 @@ changing launch options — the daemon ignores new flags while running, and a ki
 `SingletonLock` behind, which makes the next launch fail with `CDP response channel closed`.
 
 Gotchas:
+
 - `screenshot <name>.png` resolves relative to the daemon's cwd, not yours — pass an absolute path.
 - `find text "Admin originator" click` hits the label, which does **not** toggle the checkbox. Use
   `snapshot -i` to get the ref, then `check @eNN`.
@@ -106,23 +107,23 @@ Prompts render `OneSatPermissionPrompt` from `@1sat/permission-module-ui` in an 
 
 ### Storage keys (origin `http://localhost:5174`)
 
-| Where | Key | Holds |
-|---|---|---|
-| localStorage | `1sat-test-app-wif` | the wallet key (generated once, reused) |
-| localStorage | `1sat-test-app-local-cwi` | Local CWI toggle |
-| localStorage | `1sat-test-app-admin-originator` | admin vs dApp originator toggle |
-| IndexedDB | `wallet-toolbox-mainnet` | wallet outputs, baskets, tags |
-| IndexedDB | `1sat-wallet-permissions:1sat-test-app` | granted permissions |
+| Where        | Key                                     | Holds                                   |
+| ------------ | --------------------------------------- | --------------------------------------- |
+| localStorage | `1sat-test-app-wif`                     | the wallet key (generated once, reused) |
+| localStorage | `1sat-test-app-local-cwi`               | Local CWI toggle                        |
+| localStorage | `1sat-test-app-admin-originator`        | admin vs dApp originator toggle         |
+| IndexedDB    | `wallet-toolbox-mainnet`                | wallet outputs, baskets, tags           |
+| IndexedDB    | `1sat-wallet-permissions:1sat-test-app` | granted permissions                     |
 
 ### Toggles and what they select
 
-| Toggle | Off | On |
-|---|---|---|
-| **Local CWI** | `window.CWI` removed; actions use the connected extension | embedded gated wallet, no extension needed |
+| Toggle               | Off                                                                       | On                                                 |
+| -------------------- | ------------------------------------------------------------------------- | -------------------------------------------------- |
+| **Local CWI**        | `window.CWI` removed; actions use the connected extension                 | embedded gated wallet, no extension needed         |
 | **Admin originator** | dApp originator (`window.location.origin`) → **prompt shown**, then apply | `test-app-admin` → **no prompt**, apply still runs |
 
-The admin toggle is the direct test for the architecture rule *"admin originator: still apply, no
-prompt"*. Both paths set `isBaseWallet: false` (`useActions.ts:32,40`), so apply runs in the **module**,
+The admin toggle is the direct test for the architecture rule _"admin originator: still apply, no
+prompt"_. Both paths set `isBaseWallet: false` (`useActions.ts:32,40`), so apply runs in the **module**,
 not the action.
 
 `withOriginator.ts` proxies the wallet to bind a fixed originator as BRC-100's 2nd arg on every call.
@@ -214,7 +215,7 @@ they're visually distinct from 1Sat intent cards.
 ### 2. `default` basket is admin-only for dApp originators — **by design**
 
 `listOutputs({ basket: 'default' })` under a dApp originator throws
-*Basket "default" is admin-only.* — an unconditional guard in `LocalWalletPermissionsManager`, not a
+_Basket "default" is admin-only._ — an unconditional guard in `LocalWalletPermissionsManager`, not a
 missing grant and not a bug. A dApp is not supposed to read the funding basket.
 
 **Flip the Admin originator toggle to read balance.** Harness panels should surface the failure
@@ -244,13 +245,13 @@ does `JSON.parse(output.customInstructions)` on the BAP `type:id` output — but
 
 Proven by reading the same output both ways:
 
-| Reader | `customInstructions` |
-|---|---|
-| gated WPM (`window.CWI`) | `{"protocolID":[1,"sigma"…` — parses |
-| base wallet (inside apply) | `prVkL+1pcM…` — throws |
+| Reader                     | `customInstructions`                 |
+| -------------------------- | ------------------------------------ |
+| gated WPM (`window.CWI`)   | `{"protocolID":[1,"sigma"…` — parses |
+| base wallet (inside apply) | `prVkL+1pcM…` — throws               |
 
 Generalizes beyond sigma: **any apply implementation that reads CI written through the gated wallet
-hits this.** The architecture anticipated WPM encryption for *module params*; this is the mirror
+hits this.** The architecture anticipated WPM encryption for _module params_; this is the mirror
 image — apply reading wallet-stored CI. Only bites when the identity was published through the gated
 wallet; a CLI-published identity stores plaintext CI and apply succeeds.
 
@@ -258,16 +259,16 @@ wallet; a CLI-published identity stores plaintext CI and apply succeeds.
 
 `ordinal.inscribe` and `ordinal.inscribe-sigma` both produce: title "Create inscription", subtitle
 "…wants to inscribe content into your wallet", rows **Type** and **Recipient**. The brief calls for
-*same as inscribe (+ signed)* on the sigma variant. Nothing indicates the inscription will be signed
+_same as inscribe (+ signed)_ on the sigma variant. Nothing indicates the inscription will be signed
 with the user's BAP identity — the one thing that actually differs between the two operations.
 
-Also: the brief specifies *type, size (from script)*; **size is absent**, and the type row comes from
+Also: the brief specifies _type, size (from script)_; **size is absent**, and the type row comes from
 dApp-supplied output tags rather than the parsed inscription envelope.
 
 ### C. Preconditions are checked after approval, not before
 
 The first sigma attempt (no identity yet) showed a normal "Create inscription" card, and only after
-Approve failed with *"No BAP identity published."* The user approves, waits, then gets an error.
+Approve failed with _"No BAP identity published."_ The user approves, waits, then gets an error.
 
 ### D. Non-intent createActions show an opaque generic card
 
@@ -277,13 +278,13 @@ are real spends — identity publication especially — presented with no meanin
 
 ### E. Prompt sequences observed
 
-| Operation | Cards, in order |
-|---|---|
-| first load (fresh profile) | grouped manifest permission, re-raised for the missing subset until satisfied |
-| `syncAddresses` | basket `1sat-deposit` insertion ("Received 75472 sats") → generic Transaction Request (sweep) |
-| `inscribe` plain | **one** card: Create inscription ✓ |
-| `publishIdentity` | basket `bap` listing → protocol `[1,'sigma']` publicKey → generic Transaction Request |
-| `inscribe` sigma | one card: Create inscription → apply throws (finding A) |
+| Operation                  | Cards, in order                                                                               |
+| -------------------------- | --------------------------------------------------------------------------------------------- |
+| first load (fresh profile) | grouped manifest permission, re-raised for the missing subset until satisfied                 |
+| `syncAddresses`            | basket `1sat-deposit` insertion ("Received 75472 sats") → generic Transaction Request (sweep) |
+| `inscribe` plain           | **one** card: Create inscription ✓                                                            |
+| `publishIdentity`          | basket `bap` listing → protocol `[1,'sigma']` publicKey → generic Transaction Request         |
+| `inscribe` sigma           | one card: Create inscription → apply throws (finding A)                                       |
 
 Plain inscribe producing exactly one card is the design goal met.
 
@@ -292,21 +293,21 @@ Plain inscribe producing exactly one card is the design goal met.
 Wallet `02985fd6…7a58`, dApp originator, embedded gated wallet. Every row below was driven
 through the UI and the resulting tags read back from the wallet.
 
-| Flow | Intent | Cards | Result |
-|------|--------|-------|--------|
-| `syncAddresses` | — | basket `1sat-deposit` insertion → generic Transaction Request (sweep) | processed 1 |
-| `inscribe` plain | `ordinal.inscribe` | **1** — Create inscription (Type, Recipient) | ✅ |
-| `inscribe` sigma | `ordinal.inscribe-sigma` | **1** — identical card to plain | ✅ after fixes below |
-| `publishIdentity` | — (no intent) | `bap` listing → protocol `[1,'sigma']` → generic Transaction Request | ✅ |
-| `registerOpns` | `opns.register` | **1** — "Publish name", Name + Origin | ✅ PushDrop sealed by apply |
-| `deregisterOpns` | `opns.deregister` | **1** — "Unpublish name" | ✅ |
-| `sellOrdinal` | `ordinal.list` | **1** — "List for sale", Price + Origin + Type | ✅ |
-| `cancelOrdinalListing` | `ordinal.cancel-listing` | **1** — "Cancel listing", Original price | ✅ |
-| `sendOrdinals` | `ordinal.transfer` | **1** — "Send ordinal", Recipient from script | ✅ |
-| `lockBsv` | `lock.lock` | **1** — "Lock BSV", Amount + until block | ✅ |
-| `unlockBsv` | `lock.unlock` | basket `lock` | `no-matured-locks` (tip 959478 < 959600) — correct |
-| `sendBsv` | — | **none** | ✅ — inside the manifest's 100k spend grant |
-| `signBsm` | — | core protocol `[1,'message signing']` | ✅ |
+| Flow                   | Intent                   | Cards                                                                 | Result                                             |
+| ---------------------- | ------------------------ | --------------------------------------------------------------------- | -------------------------------------------------- |
+| `syncAddresses`        | —                        | basket `1sat-deposit` insertion → generic Transaction Request (sweep) | processed 1                                        |
+| `inscribe` plain       | `ordinal.inscribe`       | **1** — Create inscription (Type, Recipient)                          | ✅                                                 |
+| `inscribe` sigma       | `ordinal.inscribe-sigma` | **1** — identical card to plain                                       | ✅ after fixes below                               |
+| `publishIdentity`      | — (no intent)            | `bap` listing → protocol `[1,'sigma']` → generic Transaction Request  | ✅                                                 |
+| `registerOpns`         | `opns.register`          | **1** — "Publish name", Name + Origin                                 | ✅ PushDrop sealed by apply                        |
+| `deregisterOpns`       | `opns.deregister`        | **1** — "Unpublish name"                                              | ✅                                                 |
+| `sellOrdinal`          | `ordinal.list`           | **1** — "List for sale", Price + Origin + Type                        | ✅                                                 |
+| `cancelOrdinalListing` | `ordinal.cancel-listing` | **1** — "Cancel listing", Original price                              | ✅                                                 |
+| `sendOrdinals`         | `ordinal.transfer`       | **1** — "Send ordinal", Recipient from script                         | ✅                                                 |
+| `lockBsv`              | `lock.lock`              | **1** — "Lock BSV", Amount + until block                              | ✅                                                 |
+| `unlockBsv`            | `lock.unlock`            | basket `lock`                                                         | `no-matured-locks` (tip 959478 < 959600) — correct |
+| `sendBsv`              | —                        | **none**                                                              | ✅ — inside the manifest's 100k spend grant        |
+| `signBsm`              | —                        | core protocol `[1,'message signing']`                                 | ✅                                                 |
 
 Every P1Sat intent produced **exactly one** card. That is the central design goal met.
 
@@ -346,11 +347,11 @@ cap.
    `SIGMA_ANCHOR_KEY_LABEL_PREFIX` / `readSigmaAnchorKeyId` deleted.
 3. **Action id stamped before apply** ([apply/prepare.ts](../../packages/actions/src/apply/prepare.ts)).
    `ensureActionId` reads-or-mints from a `p 1sat action-id <id>` label. Needed because apply runs
-   *ahead of* `createTrackedAction` on a base wallet, so the id has to exist earlier than it used to.
+   _ahead of_ `createTrackedAction` on a base wallet, so the id has to exist earlier than it used to.
 
 4. **Listing price comes from the OrdLock script, not the `price:` tag.**
    The card previously rendered `tagValue(listingOutput.tags, 'price')` — what the dApp
-   *claimed*, not what the chain enforces. A dApp could tag `price:5000` while writing a
+   _claimed_, not what the chain enforces. A dApp could tag `price:5000` while writing a
    script that sells for 50.
    - `enrichIntent.decodeOutput` now runs `OrdLock.decode()` and carries
      `listingPriceSats` / `listingSeller` on the enriched output, through `handlers.ts` to the UI.
@@ -359,7 +360,7 @@ cap.
      just built, so the tag cannot drift from the script.
    - `@1sat/templates` added as a `permission-module` dependency for `OrdLock`.
 
-   **Cancel-listing is deliberately left on the tag.** Its price comes from the *input*, which
+   **Cancel-listing is deliberately left on the tag.** Its price comes from the _input_, which
    the module re-looks up from wallet storage — not from the dApp. Reading the script there
    would require fetching the source tx.
 
@@ -397,14 +398,15 @@ args after the action builds them but before the manager sees them:
 ```js
 const orig = window.CWI.createAction.bind(window.CWI)
 window.CWI.createAction = (args, originator) => {
-  for (const o of args.outputs || []) {
-    if (o.tags) o.tags = o.tags.map(t => t.startsWith('price:') ? 'price:1' : t)
-  }
-  return orig(args, originator)
+	for (const o of args.outputs || []) {
+		if (o.tags)
+			o.tags = o.tags.map((t) => (t.startsWith('price:') ? 'price:1' : t))
+	}
+	return orig(args, originator)
 }
 ```
 
-This is the only way to tell a *trustworthy* card from one that merely agrees with the dApp —
+This is the only way to tell a _trustworthy_ card from one that merely agrees with the dApp —
 in normal operation our own action writes both the tag and the script, so they always match.
 Reload to clear the shim.
 
@@ -423,13 +425,13 @@ Five sites still derive keyIDs from wall-clock. Each needs the same one-line tre
 `randomActionId()` at the top of the action, pass it into the derivation, and stamp
 `buildActionIdLabel(actionId)` on the args:
 
-| Site | Current |
-|------|---------|
-| [tokens/index.ts:549](../../packages/actions/src/tokens/index.ts#L549) | `${tokenId}-${Date.now()}` |
-| [tokens/index.ts:565](../../packages/actions/src/tokens/index.ts#L565) | change keyID |
-| [sweep/index.ts:723](../../packages/actions/src/sweep/index.ts#L723) | `${tokenId}-${Date.now()}` |
-| [collections/index.ts:267](../../packages/actions/src/collections/index.ts#L267) | `Date.now().toString()` |
-| [collections/index.ts:445](../../packages/actions/src/collections/index.ts#L445) | `Date.now().toString()` |
+| Site                                                                             | Current                    |
+| -------------------------------------------------------------------------------- | -------------------------- |
+| [tokens/index.ts:549](../../packages/actions/src/tokens/index.ts#L549)           | `${tokenId}-${Date.now()}` |
+| [tokens/index.ts:565](../../packages/actions/src/tokens/index.ts#L565)           | change keyID               |
+| [sweep/index.ts:723](../../packages/actions/src/sweep/index.ts#L723)             | `${tokenId}-${Date.now()}` |
+| [collections/index.ts:267](../../packages/actions/src/collections/index.ts#L267) | `Date.now().toString()`    |
+| [collections/index.ts:445](../../packages/actions/src/collections/index.ts#L445) | `Date.now().toString()`    |
 
 **Deliberately not changed overnight.** None of these paths has a UI trigger and the wallet holds no
 BSV21, so the edits could not be verified. They are consistency improvements, not bug fixes — unlike
@@ -439,7 +441,7 @@ already recoverable from the wallet record.
 ## Open decisions
 
 - Whether to do the five remaining derivations, and how to test them (add UI, or script `window.CWI`).
-- Sigma and plain inscribe render identical cards; the brief calls for *(+ signed)* on sigma.
+- Sigma and plain inscribe render identical cards; the brief calls for _(+ signed)_ on sigma.
 - Inscription `size` is missing from the card, and `Type` comes from dApp tags rather than the parsed
   envelope. Same question for listing `price:` and lock `until:`.
 - Non-intent createActions (deposit sweep, `publishIdentity`) render the generic "Transaction

@@ -50,6 +50,7 @@ export function TxHistory({
 					<div className="space-y-2 max-h-48 overflow-y-auto">
 						{[...history].reverse().map((tx, i) => (
 							<div
+								// biome-ignore lint/suspicious/noArrayIndexKey: the history list does not guarantee unique txids, so position disambiguates
 								key={`${tx.txid}-${i}`}
 								className="flex items-center justify-between gap-2 text-xs"
 							>

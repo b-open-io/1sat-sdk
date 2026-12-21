@@ -1,6 +1,5 @@
 'use client'
 
-import { cn } from '@/lib/utils'
 import { AlertCircle } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import {
@@ -15,6 +14,7 @@ import {
 } from 'react'
 import type { TProps as JsxParserProps } from 'react-jsx-parser'
 import JsxParser from 'react-jsx-parser'
+import { cn } from '@/lib/utils'
 
 interface JSXPreviewContextValue {
 	jsx: string
@@ -169,16 +169,7 @@ export const JSXPreview = memo(
 				setError,
 				setLastGoodJsx,
 			}),
-			[
-				bindings,
-				components,
-				error,
-				isStreaming,
-				jsx,
-				onError,
-				processedJsx,
-				setError,
-			],
+			[bindings, components, error, isStreaming, jsx, onError, processedJsx],
 		)
 
 		return (
@@ -211,6 +202,7 @@ export const JSXPreviewContent = memo(
 		const [hadError, setHadError] = useState(false)
 
 		// Reset error tracking when jsx changes
+		// biome-ignore lint/correctness/useExhaustiveDependencies: processedJsx is the trigger: error tracking resets whenever the previewed JSX changes
 		useEffect(() => {
 			errorReportedRef.current = null
 			setHadError(false)

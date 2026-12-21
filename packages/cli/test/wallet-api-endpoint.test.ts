@@ -6,8 +6,8 @@ import type { WalletInterface } from '@bsv/sdk'
 import { Utils } from '@bsv/sdk'
 import { CLI_ADMIN_ORIGINATOR } from '../src/wallet-api/admin'
 import {
-	type WalletApiHandle,
 	startWalletApi,
+	type WalletApiHandle,
 } from '../src/wallet-api/endpoint'
 import { FilePermissionStore } from '../src/wallet-api/permission-store'
 

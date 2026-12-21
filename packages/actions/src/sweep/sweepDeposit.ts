@@ -20,7 +20,7 @@
  * happens, the hold expires and the next sweep reclaims the output.
  */
 
-import { DEPOSIT_BASKET, P1SAT_PROTOCOL, isDepositHeld } from '@1sat/types'
+import { DEPOSIT_BASKET, isDepositHeld, P1SAT_PROTOCOL } from '@1sat/types'
 import type { WalletCounterparty, WalletProtocol } from '@bsv/sdk'
 import type { Action, ActionOptions } from '../types.js'
 import { executeTrackedAction } from '../utils/createTrackedAction.js'

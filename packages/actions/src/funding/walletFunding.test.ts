@@ -15,7 +15,7 @@ import {
 	type WalletInterface,
 } from '@bsv/sdk'
 import type { OneSatContext } from '../types.js'
-import { FUNDING_BASKET, createWalletFundingProvider } from './walletFunding.js'
+import { createWalletFundingProvider, FUNDING_BASKET } from './walletFunding.js'
 
 const feeModel = new SatoshisPerKilobyte(100)
 const proto = new ProtoWallet(PrivateKey.fromHex('01'.repeat(32)))

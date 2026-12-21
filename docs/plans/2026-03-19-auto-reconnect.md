@@ -12,20 +12,21 @@
 
 ## File Structure
 
-| File | Action | Responsibility |
-|------|--------|----------------|
-| `packages/react/src/wallet-context.tsx` | Modify | Replace `autoDetect` with `autoReconnect`, add sigma guard logic |
-| `packages/react/src/SigmaCallback.tsx` | Modify | Clear sigma guard on successful connection |
-| `packages/react/src/index.ts` | Modify | Export `clearSigmaReconnectGuard` if needed by apps |
-| `droplit/components/providers/WalletProviderWrapper.tsx` | Modify | Change `autoDetect` to `autoReconnect` |
-| `droplit/components/layout/MarketingHeader.tsx` | Modify | Fix `disopenConnectDialog()` typo |
-| `droplit/public/.well-known/manifest.json` | Create | Grouped permissions for BRC-77 |
+| File                                                     | Action | Responsibility                                                   |
+| -------------------------------------------------------- | ------ | ---------------------------------------------------------------- |
+| `packages/react/src/wallet-context.tsx`                  | Modify | Replace `autoDetect` with `autoReconnect`, add sigma guard logic |
+| `packages/react/src/SigmaCallback.tsx`                   | Modify | Clear sigma guard on successful connection                       |
+| `packages/react/src/index.ts`                            | Modify | Export `clearSigmaReconnectGuard` if needed by apps              |
+| `droplit/components/providers/WalletProviderWrapper.tsx` | Modify | Change `autoDetect` to `autoReconnect`                           |
+| `droplit/components/layout/MarketingHeader.tsx`          | Modify | Fix `disopenConnectDialog()` typo                                |
+| `droplit/public/.well-known/manifest.json`               | Create | Grouped permissions for BRC-77                                   |
 
 ---
 
 ### Task 1: Replace autoDetect with autoReconnect in WalletProvider
 
 **Files:**
+
 - Modify: `packages/react/src/wallet-context.tsx`
 
 - [ ] **Step 1: Update WalletProviderProps interface**
@@ -82,7 +83,11 @@ Replace the existing mount effect (lines 158-167) with the auto-reconnect logic:
 ```typescript
 // Auto-reconnect on mount
 useEffect(() => {
-	const { autoReconnect: shouldReconnect, availableProviders: configured, connect: doConnect } = mountRef.current
+	const {
+		autoReconnect: shouldReconnect,
+		availableProviders: configured,
+		connect: doConnect,
+	} = mountRef.current
 
 	if (!shouldReconnect) {
 		setStatus('disconnected')
@@ -164,6 +169,7 @@ guard prevents OAuth loops via sessionStorage flag."
 ### Task 2: Clear sigma guard in SigmaCallback
 
 **Files:**
+
 - Modify: `packages/react/src/SigmaCallback.tsx`
 
 - [ ] **Step 1: Import clearSigmaGuard**
@@ -234,6 +240,7 @@ flags don't block future reconnect attempts."
 ### Task 3: Export clearSigmaGuard from package index
 
 **Files:**
+
 - Modify: `packages/react/src/index.ts`
 
 - [ ] **Step 1: Add clearSigmaGuard to wallet-context exports**
@@ -269,6 +276,7 @@ git commit -m "feat(react): export clearSigmaGuard from package"
 ### Task 4: Update droplit to use autoReconnect
 
 **Files:**
+
 - Modify: `droplit/components/providers/WalletProviderWrapper.tsx`
 
 - [ ] **Step 1: Replace autoDetect with autoReconnect**
@@ -283,7 +291,7 @@ export function WalletProviderWrapper({ children }: { children: ReactNode }) {
 				<WalletSync>{children}</WalletSync>
 			</ConnectDialogProvider>
 		</WalletProvider>
-	);
+	)
 }
 ```
 
@@ -293,10 +301,10 @@ In `droplit/components/layout/MarketingHeader.tsx` line 75, fix:
 
 ```typescript
 // Before:
-disopenConnectDialog();
+disopenConnectDialog()
 
 // After:
-disconnect();
+disconnect()
 ```
 
 - [ ] **Step 3: Verify droplit builds**
@@ -317,23 +325,24 @@ git commit -m "feat: use autoReconnect and fix logout disconnect"
 ### Task 5: Create droplit manifest.json
 
 **Files:**
+
 - Create: `droplit/public/.well-known/manifest.json`
 
 - [ ] **Step 1: Create the manifest**
 
 ```json
 {
-  "metanet": {
-    "groupPermissions": {
-      "description": "Droplit needs to sign API requests on your behalf",
-      "protocolPermissions": [
-        {
-          "protocolID": [2, "brc77"],
-          "description": "Sign API requests"
-        }
-      ]
-    }
-  }
+	"metanet": {
+		"groupPermissions": {
+			"description": "Droplit needs to sign API requests on your behalf",
+			"protocolPermissions": [
+				{
+					"protocolID": [2, "brc77"],
+					"description": "Sign API requests"
+				}
+			]
+		}
+	}
 }
 ```
 

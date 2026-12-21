@@ -2,28 +2,28 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import type { Server } from 'node:http'
 import { PrivateKey } from '@bsv/sdk'
 import express, { type Express } from 'express'
-import knexLib from 'knex'
 import type { Knex } from 'knex'
+import knexLib from 'knex'
 import { KnexHandleCertStore } from '../src/accounts/certs'
 import {
 	DISABLED_REVOCATION_OUTPOINT,
-	HandleCertConflictError,
 	ensureUserDomainCert,
+	HandleCertConflictError,
 	issueHandleCert,
 } from '../src/accounts/issueCert'
 import {
-	NO_USER_DOMAIN_ERROR,
 	mountRegistrationRoutes,
+	NO_USER_DOMAIN_ERROR,
 	registrationStatus,
 } from '../src/accounts/registrationRoutes'
 import {
 	AlreadyRegisteredError,
 	KnexAccountStore,
 	NotRegisteredError,
-	UsernameTakenError,
 	normalizeAvatarOrigin,
 	normalizeDisplayName,
 	normalizeUsername,
+	UsernameTakenError,
 } from '../src/accounts/store'
 import { createAccountResolver } from '../src/paymail/resolvers'
 import { mountPaymailRoutes } from '../src/paymail/routes'

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { OneColor } from '@1sat/templates'
 import {
+	assetBasket,
 	COLOR_KEY_ID,
 	ColorPlan,
-	assetBasket,
 	colorProtocolID,
 } from '@bsv/color-permission-module'
 import {
@@ -131,10 +131,7 @@ afterEach(() => {
  * asset's two baskets, each a proven output of its own transaction, plus a
  * `createAction` stand-in that records what the action asked for.
  */
-function walletHolding(opts: {
-	value?: Held[]
-	authorities?: Held[]
-}) {
+function walletHolding(opts: { value?: Held[]; authorities?: Held[] }) {
 	const created: CreateActionArgs[] = []
 	const listed: ListOutputsArgs[] = []
 	const baskets: Record<string, { outputs: WalletOutput[]; beef: number[] }> = {

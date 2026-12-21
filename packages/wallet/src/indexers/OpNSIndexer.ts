@@ -1,6 +1,6 @@
 import {
-	type IndexSummary,
 	Indexer,
+	type IndexSummary,
 	OPNS_BASKET,
 	type ParseContext,
 	type ParseResult,

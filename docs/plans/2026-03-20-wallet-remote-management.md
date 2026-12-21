@@ -15,10 +15,12 @@
 ## File Structure
 
 ### New files
+
 - `packages/wallet/src/factory.ts` — shared createWalletCore() + migrateRemote() + types
 - `packages/wallet/src/parsePrivateKey.ts` — shared private key parser (duplicated in all 3 packages today)
 
 ### Modified files
+
 - `packages/wallet/src/index.ts` — add factory exports
 - `packages/wallet/package.json` — add @bsv/wallet-toolbox as peer dep
 - `packages/wallet-browser/src/createWebWallet.ts` — rewrite as thin shim
@@ -29,10 +31,12 @@
 - `packages/wallet-remote/src/index.ts` — remove LocalBackupConfig export
 
 ### Deleted files
+
 - `packages/wallet-browser/src/fullSync.ts`
 - `packages/wallet-node/src/fullSync.ts`
 
 ### Unchanged files
+
 - `packages/wallet-node/src/storage-bun-sqlite.ts` — stays as-is
 - `packages/wallet-browser/src/types.ts` — MonitorEvent type stays (remove FullSyncStage import)
 
@@ -41,6 +45,7 @@
 ## Task 1: Create parsePrivateKey shared utility (OPL-1485)
 
 **Files:**
+
 - Create: `packages/wallet/src/parsePrivateKey.ts`
 - Modify: `packages/wallet/src/index.ts`
 
@@ -76,6 +81,7 @@ export function parsePrivateKey(input: PrivateKey | string): PrivateKey {
 - [ ] **Step 2: Export from index.ts**
 
 Add to `packages/wallet/src/index.ts`:
+
 ```typescript
 // Factory utilities
 export { parsePrivateKey } from './parsePrivateKey'
@@ -98,6 +104,7 @@ git commit -m "feat(wallet): extract shared parsePrivateKey utility"
 ## Task 2: Create shared wallet factory core (OPL-1485)
 
 **Files:**
+
 - Create: `packages/wallet/src/factory.ts`
 - Modify: `packages/wallet/src/index.ts`
 - Modify: `packages/wallet/package.json`
@@ -105,6 +112,7 @@ git commit -m "feat(wallet): extract shared parsePrivateKey utility"
 - [ ] **Step 1: Add @bsv/wallet-toolbox as peer dependency**
 
 In `packages/wallet/package.json`, add to peerDependencies:
+
 ```json
 "@bsv/wallet-toolbox": "^2.0.20"
 ```
@@ -221,7 +229,9 @@ export async function createWalletCore(
 	// 4. Connect remotes
 	const remoteClients: InstanceType<typeof toolbox.StorageClient>[] = []
 
-	const connectRemote = async (url: string): Promise<InstanceType<typeof toolbox.StorageClient>> => {
+	const connectRemote = async (
+		url: string,
+	): Promise<InstanceType<typeof toolbox.StorageClient>> => {
 		const client = new toolbox.StorageClient(
 			wallet as unknown as WalletInterface,
 			url,
@@ -298,9 +308,7 @@ export async function createWalletCore(
 	// 6. migrateRemote implementation
 	const migrateRemote = async (url: string): Promise<void> => {
 		// Check if this remote is already registered
-		const existing = remoteClients.find(
-			(c) => c.endpointUrl === url,
-		)
+		const existing = remoteClients.find((c) => c.endpointUrl === url)
 		if (existing) {
 			const settings = existing.getSettings()
 			if (settings?.storageIdentityKey) {
@@ -342,6 +350,7 @@ export async function createWalletCore(
 - [ ] **Step 3: Export from index.ts**
 
 Add to `packages/wallet/src/index.ts`:
+
 ```typescript
 // Factory core
 export {
@@ -371,6 +380,7 @@ git commit -m "feat(wallet): add shared createWalletCore factory with migrateRem
 ## Task 3: Refactor wallet-browser as thin shim (OPL-1487)
 
 **Files:**
+
 - Modify: `packages/wallet-browser/src/createWebWallet.ts` — rewrite
 - Delete: `packages/wallet-browser/src/fullSync.ts`
 - Modify: `packages/wallet-browser/src/index.ts` — update exports
@@ -506,6 +516,7 @@ Remove the `import type { FullSyncStage } from './fullSync'` line and any refere
 - [ ] **Step 4: Update index.ts**
 
 Replace with:
+
 ```typescript
 export * from '@1sat/wallet'
 
@@ -543,6 +554,7 @@ git commit -m "refactor(wallet-browser): thin shim over shared core, remove full
 ## Task 4: Refactor wallet-node as thin shim (OPL-1488)
 
 **Files:**
+
 - Modify: `packages/wallet-node/src/createNodeWallet.ts` — rewrite
 - Delete: `packages/wallet-node/src/fullSync.ts`
 - Modify: `packages/wallet-node/src/index.ts` — update exports
@@ -702,6 +714,7 @@ rm packages/wallet-node/src/fullSync.ts
 - [ ] **Step 3: Update index.ts**
 
 Replace with:
+
 ```typescript
 export * from '@1sat/wallet'
 
@@ -739,6 +752,7 @@ git commit -m "refactor(wallet-node): thin shim over shared core, remove fullSyn
 ## Task 5: Refactor wallet-remote as thin shim (OPL-1489)
 
 **Files:**
+
 - Modify: `packages/wallet-remote/src/createRemoteWallet.ts` — rewrite
 - Modify: `packages/wallet-remote/src/index.ts` — update exports
 
@@ -747,10 +761,7 @@ git commit -m "refactor(wallet-node): thin shim over shared core, remove fullSyn
 Replace the entire file with:
 
 ```typescript
-import {
-	createWalletCore,
-	DEFAULT_FEE_MODEL,
-} from '@1sat/wallet'
+import { createWalletCore, DEFAULT_FEE_MODEL } from '@1sat/wallet'
 import type { OneSatServices } from '@1sat/client'
 import type { PrivateKey } from '@bsv/sdk'
 import {
@@ -810,6 +821,7 @@ export async function createRemoteWallet(
 - [ ] **Step 2: Update index.ts**
 
 Replace with:
+
 ```typescript
 export * from '@1sat/wallet'
 
@@ -847,6 +859,7 @@ git commit -m "refactor(wallet-remote): thin shim over shared core, remove local
 The config renames (`remoteStorageUrl` → `activeRemote`) and type changes (`monitor` now optional, `fullSync` removed) break consumers within the monorepo. These must be updated before the full build will pass.
 
 **Files to search and update:**
+
 - `packages/cli/src/context.ts` — uses `remoteStorageUrl`, accesses `monitor` without null check
 - `packages/cli/src/config.ts` — defines `remoteStorageUrl` in config type
 - `packages/cli/src/commands/config.ts` — references config keys

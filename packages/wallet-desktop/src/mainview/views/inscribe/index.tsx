@@ -1,16 +1,3 @@
-import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from '@/components/ui/select'
-import { Separator } from '@/components/ui/separator'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
 	AlertCircle,
 	CheckCircle2,
@@ -35,6 +22,19 @@ import {
 	useRef,
 	useState,
 } from 'react'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from '@/components/ui/select'
+import { Separator } from '@/components/ui/separator'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { rpc } from '../../rpc'
 
 // ---------------------------------------------------------------------------
@@ -312,7 +312,8 @@ function Dropzone({ file, onFileSelect, onFileRemove }: DropzoneProps) {
 
 	return (
 		<div className="flex flex-col gap-2">
-			<div
+			<section
+				aria-label="File drop zone"
 				onDrop={handleDrop}
 				onDragOver={handleDragOver}
 				onDragLeave={handleDragLeave}
@@ -340,7 +341,7 @@ function Dropzone({ file, onFileSelect, onFileRemove }: DropzoneProps) {
 						aria-label="Choose file to inscribe"
 					/>
 				</div>
-			</div>
+			</section>
 			{error && (
 				<p className="text-xs text-destructive" role="alert">
 					{error}
