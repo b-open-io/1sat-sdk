@@ -19,8 +19,16 @@
  *   `p color` basket with BRC-207 receipt instructions; its transaction is
  *   first submitted to the asset's topic `tm_color_<assetId>` at the
  *   asset's overlay (`overlayFor(assetId)`, else `overlay`) (BRC-22), and
- *   the STEAK must admit the received output. Then one `internalizeAction`
- *   with every entry copied verbatim.
+ *   the STEAK must admit the received output. A `basket insertion` into
+ *   `opns` is an OpNS name, taken in from the name overlay `opnsOverlay`
+ *   (an instance root): the input the name's satoshi comes from is found
+ *   (BRC-159), the overlay's outpoint route (`GET <root>/opns/output/
+ *   <outpoint>`) must name it, the output must hold 1 satoshi and pay this
+ *   wallet's key `[1,'opns name']` (key ID = that outpoint, counterparty =
+ *   the sender), and `tm_opns` (`<root>/overlay/submit`) must admit it. It
+ *   is filed with the name and origin the overlay answered; the entry's own
+ *   customInstructions and tags are not read. Then one `internalizeAction`
+ *   with every other entry copied verbatim.
  *
  * A message is internalized whole or not at all, and acknowledged only after
  * its internalize succeeds. Anything else (a JSON envelope, a bad signature
@@ -29,18 +37,30 @@
  * reported.
  */
 
-import { OverlayClient } from '@1sat/client'
-import { BRC29_PROTOCOL_ID, TRANSACTION_DELIVERY_BOX } from '@1sat/types'
+import { NameOverlayClient, OverlayClient } from '@1sat/client'
+import {
+	BRC29_PROTOCOL_ID,
+	OPNS_BASKET,
+	OPNS_NAME_PROTOCOL,
+	TRANSACTION_DELIVERY_BOX,
+	formatOrdinalOutpoint,
+} from '@1sat/types'
 import { TRANSACTION_CBOR_CONTENT_TYPE, mediaType } from '@1sat/utils'
+import { oneSatSourceInput } from '@1sat/wallet'
 import { colorTopic } from '@bsv/color-permission-module'
 import {
 	Beef,
 	type InternalizeOutput,
+	P2PKH,
+	PublicKey,
+	type Transaction,
 	Utils,
 	type WalletInterface,
 } from '@bsv/sdk'
 import { checkColorReceipt } from '../1color/receipt.js'
 import type { Action } from '../types.js'
+import { randomActionId } from '../utils/createTrackedAction.js'
+import { buildOrdinalCustomInstructions } from '../utils/ordinalRemittance.js'
 import {
 	decodeTransactionDelivery,
 	transactionDeliveryBody,
@@ -69,6 +89,14 @@ export interface SyncTransactionInboxInput {
 	 * `overlay-required`; a thrown error leaves it with the error's message.
 	 */
 	overlayFor?: OverlayFor
+	/**
+	 * Root URL of the OpNS name instance (e.g. `https://1sat.name`) that
+	 * received names are checked with (`/opns/output/<outpoint>`) and
+	 * submitted to (`/overlay/submit`, topic `tm_opns`) before they are
+	 * internalized. No default: without it, a message with an `opns` entry
+	 * is left unacknowledged with reason `overlay-required`.
+	 */
+	opnsOverlay?: string
 }
 
 /** Resolves the BRC-22 overlay base URL for a 1Color asset id. */
@@ -86,6 +114,8 @@ export interface TransactionInboxReceipt {
 	memo?: string
 	/** 1Color assets received (`<txid>_<vout>`), BRC-232 deliveries only */
 	assetIds: string[]
+	/** OpNS names received, as the name overlay named them */
+	names?: string[]
 }
 
 export interface SyncTransactionInboxResult {
@@ -97,6 +127,82 @@ export interface SyncTransactionInboxResult {
 
 const BRC29_PROTOCOL = BRC29_PROTOCOL_ID[1]
 const COMPRESSED_KEY = /^0[23][0-9a-f]{64}$/
+const OPNS_TOPIC = 'tm_opns'
+const OPNS_CONTENT_TYPE = 'application/op-ns'
+
+/** Where a received name entry is filed, once the overlay has named it. */
+interface NameReceipt {
+	outputIndex: number
+	spent: string
+	name: string
+	origin: string
+}
+
+/**
+ * The outpoint a name output's satoshi comes from (BRC-159), with the input
+ * values read from the source transactions in the BEEF.
+ */
+function nameSourceOutpoint(
+	beef: Beef,
+	subject: Transaction,
+	outputIndex: number,
+): string {
+	const inputSatoshis = subject.inputs.map((input, i) => {
+		const sourceTxid = input.sourceTXID ?? input.sourceTransaction?.id('hex')
+		const source =
+			input.sourceTransaction ??
+			(sourceTxid ? beef.findTxid(sourceTxid)?.tx : undefined)
+		const out = source?.outputs[input.sourceOutputIndex]
+		if (!out)
+			throw new InboxSkipError(`source of input ${i} is not in the beef`)
+		return out.satoshis ?? 0
+	})
+	const vin = oneSatSourceInput(
+		inputSatoshis,
+		subject.outputs.map((o) => o.satoshis ?? 0),
+		outputIndex,
+	)
+	if (vin === undefined) {
+		throw new InboxSkipError(`output ${outputIndex}: no name input`)
+	}
+	const input = subject.inputs[vin]
+	const sourceTxid = input.sourceTXID ?? input.sourceTransaction?.id('hex')
+	return `${sourceTxid}.${input.sourceOutputIndex}`
+}
+
+/**
+ * Check one received name entry, in order: the input the name comes from,
+ * the overlay's outpoint route, 1 satoshi, and the derived key.
+ */
+async function checkNameEntry(
+	wallet: Pick<WalletInterface, 'getPublicKey'>,
+	names: NameOverlayClient,
+	beef: Beef,
+	subject: Transaction,
+	outputIndex: number,
+	sender: string,
+): Promise<NameReceipt> {
+	const spent = nameSourceOutpoint(beef, subject, outputIndex)
+	const at = await names.nameAt(spent)
+	if (!at) throw new InboxSkipError(`not a name at ${spent}`)
+	const output = subject.outputs[outputIndex]
+	if (output.satoshis !== 1) {
+		throw new InboxSkipError(`output ${outputIndex} is not 1 satoshi`)
+	}
+	const { publicKey } = await wallet.getPublicKey({
+		protocolID: OPNS_NAME_PROTOCOL,
+		keyID: spent,
+		counterparty: sender,
+		forSelf: true,
+	})
+	const expected = new P2PKH().lock(PublicKey.fromString(publicKey).toHash())
+	if (output.lockingScript.toHex() !== expected.toHex()) {
+		throw new InboxSkipError(
+			`output ${outputIndex} does not pay this wallet's name key`,
+		)
+	}
+	return { outputIndex, spent, name: at.name, origin: at.origin }
+}
 
 /** Internalize a §7.3 `payment` as a BRC-29 wallet payment of output 0. */
 async function internalizeEnvelopePayment(
@@ -150,18 +256,22 @@ async function internalizeEnvelopePayment(
 /**
  * Internalize one BRC-232 delivery body, whole or not at all: map its
  * entries, submit each 1Color asset's transaction to `tm_color_<assetId>` at
- * that asset's overlay and require admission of the received outputs, then
- * one `internalizeAction`. `overlay` is one base URL for every asset, or a
- * resolver called once per asset.
+ * that asset's overlay and require admission of the received outputs, check
+ * and submit each OpNS name to `tm_opns` at the name instance
+ * (`opns.overlay`), then one `internalizeAction`. `overlay` is one base URL
+ * for every asset, or a resolver called once per asset. `opns.sender` is the
+ * envelope's sender, the counterparty of a received name's key.
  *
  * @throws when the body is malformed, names an unsupported entry or basket,
- * the overlay does not admit a received output, or the wallet refuses it
+ * an overlay does not admit or name a received output, or the wallet
+ * refuses it
  */
 export async function internalizeTransactionDelivery(
-	wallet: Pick<WalletInterface, 'internalizeAction'>,
+	wallet: Pick<WalletInterface, 'internalizeAction' | 'getPublicKey'>,
 	overlay: string | OverlayFor | undefined,
 	body: Uint8Array,
-): Promise<{ txid: string; assetIds: string[] }> {
+	opns?: { sender: string; overlay?: string },
+): Promise<{ txid: string; assetIds: string[]; names?: string[] }> {
 	const delivery = decodeTransactionDelivery(body)
 	const txid = Utils.toHex(Array.from(delivery.txid))
 	const beef = Beef.fromBinary(Array.from(delivery.beef))
@@ -172,6 +282,8 @@ export async function internalizeTransactionDelivery(
 
 	const outputs: InternalizeOutput[] = []
 	const received = new Map<string, number[]>()
+	const names: NameReceipt[] = []
+	const opnsRoot = opns?.overlay?.replace(/\/+$/, '')
 	for (const entry of delivery.outputs) {
 		const { outputIndex } = entry
 		if (!subject.outputs[outputIndex]) {
@@ -197,6 +309,22 @@ export async function internalizeTransactionDelivery(
 			continue
 		}
 		const { basket, customInstructions, tags } = entry.insertionRemittance
+		if (basket === OPNS_BASKET) {
+			// The entry's own customInstructions and tags are not read: what is
+			// filed comes from the name overlay.
+			if (!opns || !opnsRoot) throw new InboxSkipError('overlay-required')
+			names.push(
+				await checkNameEntry(
+					wallet,
+					new NameOverlayClient(opnsRoot),
+					beef,
+					subject,
+					outputIndex,
+					opns.sender,
+				),
+			)
+			continue
+		}
 		if (!basket.startsWith('p color ')) {
 			throw new InboxSkipError(
 				`output ${outputIndex}: unsupported basket ${basket}`,
@@ -256,13 +384,63 @@ export async function internalizeTransactionDelivery(
 		}
 	}
 
+	// OpNS names: tm_opns at the name instance must admit each received name.
+	if (names.length > 0) {
+		const client = new OverlayClient(`${opnsRoot}/overlay`)
+		const steak = await client.submitBrc22(Array.from(delivery.beef), [
+			OPNS_TOPIC,
+		])
+		const admitted = steak?.[OPNS_TOPIC]?.outputsToAdmit ?? []
+		for (const { outputIndex } of names) {
+			if (!admitted.includes(outputIndex)) {
+				throw new InboxSkipError(
+					`${OPNS_TOPIC} did not admit ${txid}.${outputIndex}`,
+				)
+			}
+		}
+		const actionId = randomActionId()
+		for (const { outputIndex, spent, name, origin } of names) {
+			const originTag = `origin:${formatOrdinalOutpoint(origin)}`
+			outputs.push({
+				outputIndex,
+				protocol: 'basket insertion',
+				insertionRemittance: {
+					basket: OPNS_BASKET,
+					tags: [
+						'opns',
+						`type:${OPNS_CONTENT_TYPE}`,
+						originTag,
+						`name:${name}`,
+						`id:${actionId}_${outputIndex}`,
+					],
+					customInstructions: buildOrdinalCustomInstructions({
+						protocolID: OPNS_NAME_PROTOCOL,
+						keyID: spent,
+						counterparty: opns?.sender,
+						tags: [originTag],
+						name,
+					}),
+				},
+			})
+		}
+		outputs.sort((a, b) => a.outputIndex - b.outputIndex)
+	}
+
 	await wallet.internalizeAction({
 		tx: beef.toBinaryAtomic(txid),
 		outputs,
 		description:
-			received.size > 0 ? 'Receive 1Color tokens' : 'Receive delivered outputs',
+			received.size > 0
+				? 'Receive 1Color tokens'
+				: names.length > 0
+					? 'Receive OpNS name'
+					: 'Receive delivered outputs',
 	})
-	return { txid, assetIds: [...received.keys()] }
+	return {
+		txid,
+		assetIds: [...received.keys()],
+		...(names.length > 0 && { names: names.map((n) => n.name) }),
+	}
 }
 
 export const syncTransactionInbox: Action<
@@ -272,7 +450,7 @@ export const syncTransactionInbox: Action<
 	meta: {
 		name: 'syncTransactionInbox',
 		description:
-			'Collect the transaction-delivery message box: BRC-232 deliveries (1Color tokens, submitted to their overlay topic first; BRC-29 outputs) and BRC-169 handle payments, internalized into the wallet',
+			'Collect the transaction-delivery message box: BRC-232 deliveries (1Color tokens, submitted to their overlay topic first; OpNS names, checked with and submitted to the name overlay first; BRC-29 outputs) and BRC-169 handle payments, internalized into the wallet',
 		category: 'sync',
 		inputSchema: {
 			type: 'object',
@@ -286,6 +464,11 @@ export const syncTransactionInbox: Action<
 					type: 'string',
 					description:
 						'Base URL of the BRC-22 overlay that 1Color receipts are submitted to before internalizing, for every asset; without it (or overlayFor, the per-asset resolver programmatic callers may pass, which wins), messages with 1Color receipts stay in the box (overlay-required)',
+				},
+				opnsOverlay: {
+					type: 'string',
+					description:
+						'Root URL of the OpNS name instance received names are checked with (/opns/output/<outpoint>) and submitted to (tm_opns at /overlay/submit) before internalizing; without it, messages with names stay in the box (overlay-required)',
 				},
 			},
 		},
@@ -330,12 +513,20 @@ export const syncTransactionInbox: Action<
 							'a BRC-232 delivery requires the envelope contentHash',
 						)
 					}
-					const { txid, assetIds } = await internalizeTransactionDelivery(
-						ctx.wallet,
-						input.overlayFor ?? input.overlay,
-						transactionDeliveryBody(plaintext),
-					)
-					return { messageId: msg.messageId, txid, sender, assetIds }
+					const { txid, assetIds, names } =
+						await internalizeTransactionDelivery(
+							ctx.wallet,
+							input.overlayFor ?? input.overlay,
+							transactionDeliveryBody(plaintext),
+							{ sender, overlay: input.opnsOverlay },
+						)
+					return {
+						messageId: msg.messageId,
+						txid,
+						sender,
+						assetIds,
+						...(names && { names }),
+					}
 				}
 				throw new InboxSkipError(
 					`nothing to internalize: no payment, content type ${entity.contentType}`,
