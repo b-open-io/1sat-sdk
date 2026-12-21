@@ -12,10 +12,15 @@ import {
 import { decodeProfile } from '@1sat/utils'
 import {
 	type CreateActionArgs,
+	type InternalizeActionArgs,
 	LockingScript,
+	MerklePath,
+	P2PKH,
 	PrivateKey,
 	ProtoWallet,
 	PushDrop,
+	Transaction,
+	UnlockingScript,
 	Utils,
 	type WalletInterface,
 } from '@bsv/sdk'
@@ -28,10 +33,33 @@ import { registerOpns } from './index.js'
 const NAME_OUTPOINT = `${'cd'.repeat(32)}.0`
 const AVATAR = `${'ef'.repeat(32)}_1`
 
+/** The transaction `args` describes, from a proven parent, as Atomic BEEF. */
+function signedFor(args: CreateActionArgs): { txid: string; tx: number[] } {
+	const parent = new Transaction()
+	parent.addOutput({ lockingScript: new LockingScript([]), satoshis: 1000 })
+	parent.merklePath = new MerklePath(1, [
+		[{ offset: 0, hash: parent.id('hex'), txid: true }],
+	])
+	const tx = new Transaction()
+	tx.addInput({
+		sourceTransaction: parent,
+		sourceOutputIndex: 0,
+		unlockingScript: new UnlockingScript([]),
+	})
+	for (const out of args.outputs ?? []) {
+		tx.addOutput({
+			lockingScript: LockingScript.fromHex(out.lockingScript),
+			satoshis: out.satoshis,
+		})
+	}
+	return { txid: tx.id('hex'), tx: tx.toAtomicBEEF() }
+}
+
 /** ProtoWallet keys + a one-row OPNS basket; createAction records its args. */
 function fakeWallet(seed: number) {
 	const proto = new ProtoWallet(new PrivateKey(seed))
 	const created: CreateActionArgs[] = []
+	const internalized: InternalizeActionArgs[] = []
 	const wallet = {
 		getPublicKey: proto.getPublicKey.bind(proto),
 		createSignature: proto.createSignature.bind(proto),
@@ -57,10 +85,14 @@ function fakeWallet(seed: number) {
 		},
 		async createAction(args: CreateActionArgs) {
 			created.push(args)
-			return { txid: 'ab'.repeat(32) }
+			return signedFor(args)
+		},
+		async internalizeAction(args: InternalizeActionArgs) {
+			internalized.push(args)
+			return { accepted: true }
 		},
 	} as unknown as WalletInterface
-	return { wallet, proto, created }
+	return { wallet, proto, created, internalized }
 }
 
 async function draftFor(
@@ -79,7 +111,7 @@ async function draftFor(
 	const args = created[0]
 	const out = args.outputs?.find((o) => o.basket === OPNS_BASKET)
 	if (!out) throw new Error('no opns output')
-	return { args, out, proto }
+	return { args, out, proto, res }
 }
 
 async function verifySealed(proto: ProtoWallet, script: LockingScript) {
@@ -235,5 +267,66 @@ describe('registerOpns record', () => {
 		await expect(
 			applyOpnsRegister(proto as unknown as WalletInterface, args),
 		).rejects.toThrow(/key\/value pairs/)
+	})
+})
+
+describe('registerOpns answers the signed transaction for its caller', () => {
+	const SITE = new P2PKH()
+		.lock(PrivateKey.fromRandom().toPublicKey().toAddress())
+		.toHex()
+
+	test('noSend with the site output: bind at 0, the site output at 1, tx returned', async () => {
+		const { args, res } = await draftFor(9010, {
+			noSend: true,
+			outputs: [
+				{
+					lockingScript: SITE,
+					satoshis: 500,
+					outputDescription: 'hosting',
+				},
+			],
+		})
+		expect(args.options?.noSend).toBe(true)
+		expect(args.options?.randomizeOutputs).toBe(false)
+		expect(args.outputs).toHaveLength(2)
+		expect(args.outputs?.[0].basket).toBe(OPNS_BASKET)
+		expect(args.outputs?.[1]).toEqual({
+			lockingScript: SITE,
+			satoshis: 500,
+			outputDescription: 'hosting',
+		})
+		const tx = Transaction.fromAtomicBEEF(res.tx ?? [])
+		expect(tx.id('hex')).toBe(res.txid ?? '')
+		expect(tx.outputs[1].lockingScript.toHex()).toBe(SITE)
+	})
+
+	test('without noSend the wallet broadcasts as before', async () => {
+		const { args, res } = await draftFor(9011)
+		expect(args.options && 'noSend' in args.options).toBe(false)
+		expect(Transaction.fromAtomicBEEF(res.tx ?? []).id('hex')).toBe(
+			res.txid ?? '',
+		)
+	})
+
+	test('through a fundingProvider the answer carries the funded Atomic BEEF', async () => {
+		const { wallet, internalized } = fakeWallet(9012)
+		let funded: { txid: string; tx: number[] } | undefined
+		const res = await registerOpns.execute(createContext(wallet), {
+			id: 'name-1',
+			profile: { domain: '1sat.name' },
+			fundingProvider: {
+				async fund(args) {
+					funded = signedFor(args)
+					return funded
+				},
+			},
+		})
+		expect(res.error).toBeUndefined()
+		expect(funded).toBeDefined()
+		expect(res.txid).toBe(funded?.txid)
+		expect(Transaction.fromAtomicBEEF(res.tx ?? []).id('hex')).toBe(
+			funded?.txid ?? '',
+		)
+		expect(internalized).toHaveLength(1)
 	})
 })

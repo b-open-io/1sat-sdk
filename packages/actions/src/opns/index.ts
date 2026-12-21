@@ -29,6 +29,7 @@ import { encodeProfile } from '@1sat/utils'
 import {
 	type BEEF,
 	type CreateActionArgs,
+	type CreateActionOutput,
 	P2PKH,
 	PublicKey,
 	PushDrop,
@@ -65,6 +66,10 @@ const OPNS_CONTENT_TYPE = 'application/op-ns'
 
 export interface OpnsOperationResponse {
 	txid?: string
+	/**
+	 * Atomic BEEF (BRC-95) of the signed transaction. The SDK submits it to no
+	 * name overlay; the caller submits it to the one it chooses.
+	 */
 	tx?: number[]
 	deliveries?: OrdinalTransferDelivery[]
 	error?: string
@@ -110,6 +115,18 @@ export interface RegisterOpnsRequest extends OpnsIdInput {
 	 * action does not interpret the content type.
 	 */
 	inscription?: OpnsInscription
+	/**
+	 * Further outputs (e.g. a hosting site's payment), appended after the
+	 * publish output, which stays output 0. Unbasketed, as given.
+	 */
+	outputs?: CreateActionOutput[]
+	/**
+	 * Build and sign without broadcasting (`options.noSend`): the answer's
+	 * `tx` is handed to the site's host, which publishes it. The caller then
+	 * ends the action with `createAction({ options: { sendWith: [txid] } })`,
+	 * or `abortAction({ reference: txid })` on a refusal.
+	 */
+	noSend?: boolean
 }
 
 export type DeregisterOpnsRequest = OpnsIdInput
@@ -485,6 +502,17 @@ export const registerOpns: Action<RegisterOpnsRequest, OpnsOperationResponse> =
 						},
 						required: ['contentType', 'content'],
 					},
+					outputs: {
+						type: 'array',
+						description:
+							'Further outputs (e.g. the hosting site payment), after the publish output 0',
+						items: { type: 'object' },
+					},
+					noSend: {
+						type: 'boolean',
+						description:
+							'Sign without broadcasting; the caller hands tx to the site host, then sendWith or abortAction',
+					},
 				},
 				required: ['id', 'profile'],
 			},
@@ -576,8 +604,12 @@ export const registerOpns: Action<RegisterOpnsRequest, OpnsOperationResponse> =
 								name,
 							}),
 						},
+						...(input.outputs ?? []),
 					],
-					options: { randomizeOutputs: false },
+					options: {
+						randomizeOutputs: false,
+						...(input.noSend && { noSend: true }),
+					},
 				}
 
 				await prepareP1SatArgs(ctx, args)
