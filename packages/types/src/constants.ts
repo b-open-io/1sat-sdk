@@ -43,6 +43,19 @@ export const BSV21_AUTH_TAG = 'bsv21:auth'
 /** Tag on a single-CA deploy output; tokenId is the outpoint (`txid_vout`). */
 export const BSV21_DEPLOY_TAG = 'bsv21:deploy'
 export const OPNS_BASKET = 'opns'
+/**
+ * Key-derivation protocol of every OpNS name output. Key ID = the outpoint
+ * (`txid.vout`) the name is spent from, or the name itself for a mint
+ * receipt; counterparty self, the recipient, or `anyone` for a published
+ * name. Spends read the protocol recorded in customInstructions, so outputs
+ * made under an earlier protocol still spend.
+ */
+export const OPNS_NAME_PROTOCOL: [0 | 1 | 2, string] = [1, 'opns name']
+/**
+ * The fixed text whose base64 is the BRC-29 derivation suffix of an OpNS
+ * listing's payout (`sellOpns`); the prefix is the listed-from outpoint.
+ */
+export const OPNS_PAYOUT_SUFFIX = 'payout'
 export const LOCK_BASKET = 'lock'
 export const SIGMA_BASKET = 'sigma'
 export const BSOCIAL_BASKET = 'bsocial'
