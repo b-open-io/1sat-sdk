@@ -5,10 +5,9 @@
 import type { OneSatServices } from '@1sat/client'
 import {
 	IDENTITY_FIELD,
-	P1SAT_PROTOCOL,
+	OPNS_NAME_PROTOCOL,
 	PROFILE_FIELD,
 	formatOutpoint,
-	opnsRegisterKeyId,
 	outpointFromWire,
 	parseOutpoint,
 } from '@1sat/types'
@@ -115,13 +114,15 @@ export async function verifyPushDropBind(
 	if (!sourceTxid) {
 		throw new Error('missing creation input outpoint')
 	}
-	const keyID = opnsRegisterKeyId(`${sourceTxid}.${sourceVout}`)
+	// [1,'opns name'], key ID = the outpoint the name was spent from. Any
+	// earlier layout (onesat / p 1sat, opns: key IDs) is no bind.
+	const keyID = `${sourceTxid}.${sourceVout}`
 
 	const anyone = new ProtoWallet('anyone')
 	// forSelf: false = the identity's derived key for counterparty 'anyone',
 	// which is the key PushDrop.lock derives on the owner's wallet.
 	const { publicKey: expectedLockPub } = await anyone.getPublicKey({
-		protocolID: P1SAT_PROTOCOL,
+		protocolID: OPNS_NAME_PROTOCOL,
 		keyID,
 		counterparty: identityKey,
 		forSelf: false,
@@ -134,7 +135,7 @@ export async function verifyPushDropBind(
 	const { valid } = await anyone.verifySignature({
 		data,
 		signature,
-		protocolID: P1SAT_PROTOCOL,
+		protocolID: OPNS_NAME_PROTOCOL,
 		keyID,
 		counterparty: identityKey,
 	})

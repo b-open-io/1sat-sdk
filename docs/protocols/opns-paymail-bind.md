@@ -35,9 +35,9 @@ OP_2DROP … OP_DROP
 
 | Item | Value |
 |------|-------|
-| Protocol | `P1SAT_PROTOCOL` = `[0, 'onesat']` |
+| Protocol | `OPNS_NAME_PROTOCOL` = `[1, 'opns name']` |
 | Counterparty | `anyone` (`OPNS_REGISTER_COUNTERPARTY`) |
-| keyID | `opnsRegisterKeyId(inputOutpoint)` → `opns:{txid}_{vout}` of the name UTXO spent to create this output |
+| keyID | `{txid}.{vout}` of the name UTXO spent to create this output (`tx.inputs[0]`) |
 | forSelf | `true` |
 | Field signature | yes, same derivation; covers the concatenation of every field before it |
 | Wallet tag | `opns:published` |
@@ -93,7 +93,7 @@ rev.
 2. Load the transaction (BEEF) and the output's locking script.
 3. `PushDrop.decode` → fields; pop the trailing signature.
 4. `fieldPairs(fields)` → `[key, value]` pairs; take the one `identity` (check `isIdentityKey`), at most one `profile` (`decodeProfile`), skip unknown keys.
-5. keyID = `opnsRegisterKeyId(<tx.inputs[0] outpoint>)`.
+5. keyID = `<tx.inputs[0] source txid>.<source vout>`; protocolID = `[1, 'opns name']`.
 6. Re-derive the lock pubkey: `ProtoWallet('anyone').getPublicKey({ protocolID, keyID, counterparty: identityKey, forSelf: false })`; it must equal the script's lock pubkey.
 7. Verify the field signature over the concatenated fields with the same protocol / keyID / counterparty.
 
@@ -101,9 +101,18 @@ rev.
 
 ## Compatibility
 
-Clean break. The earlier positional bind
-(`[identityKey, displayName?, avatarOutpoint?, sig]`) is not read: verifiers
-treat it as "no bind". Re-register to publish the key/value fields.
+Clean break. Only the layout above is read; every earlier layout is "no
+bind":
+
+- the positional bind (`[identityKey, displayName?, avatarOutpoint?, sig]`)
+  under `p 1sat`;
+- the positional bind under `onesat`;
+- the key/value fields under `onesat` (`[0, 'onesat']`) with key ID
+  `opns:{txid}_{vout}`.
+
+Re-register to publish under `[1, 'opns name']`. An old bind still spends
+(deregister, re-register): the spend reads the key from the output's stored
+customInstructions.
 
 ## Lifecycle
 

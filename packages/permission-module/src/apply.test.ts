@@ -9,7 +9,6 @@ import {
 	PROFILE_FIELD,
 	buildActionDispatchLabel,
 	buildInputAssetLabel,
-	opnsRegisterKeyId,
 } from '@1sat/types'
 import { encodeProfile } from '@1sat/utils'
 import type {
@@ -232,11 +231,5 @@ describe('handleCreateActionRequest admin vs dApp', () => {
 			handleCreateActionRequest(deps, args, 'https://dapp.example'),
 		).rejects.toThrow(/rejected/)
 		expect(args.outputs![0].lockingScript).toBe(before)
-	})
-})
-
-describe('opnsRegisterKeyId binding', () => {
-	test('key id derived from spent outpoint', () => {
-		expect(opnsRegisterKeyId('abcd.1')).toBe('opns:abcd_1')
 	})
 })

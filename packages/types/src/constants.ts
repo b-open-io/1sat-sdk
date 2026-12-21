@@ -215,9 +215,6 @@ export const LEGACY_ONESAT_PROTOCOL: [0 | 1 | 2, string] = [0, 'p 1sat']
 /** customInstructions.template when the name is locked with signed PushDrop */
 export const OPNS_PUSHDROP_TEMPLATE = 'pushdrop'
 
-/** keyID prefix: full id is `opns:{txid}_{vout}` of the input spent to create the bind */
-export const OPNS_REGISTER_KEY_PREFIX = 'opns:'
-
 /** Counterparty for bind lock + field-sig */
 export const OPNS_REGISTER_COUNTERPARTY = 'anyone' as const
 
@@ -249,12 +246,6 @@ export const PROFILE_FIELDS = {
 	name: 'name',
 	avatar: 'avatar',
 } as const
-
-/** PushDrop keyID from spent input outpoint (`txid.vout` → `opns:{txid}_{vout}`) */
-export function opnsRegisterKeyId(outpoint: string): string {
-	const [txid, vout] = outpoint.split('.')
-	return `${OPNS_REGISTER_KEY_PREFIX}${txid}_${vout}`
-}
 
 // ============================================================================
 // Permission schemes (BRC-99) — one scheme id per asset class

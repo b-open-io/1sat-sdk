@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import {
 	IDENTITY_FIELD,
+	OPNS_NAME_PROTOCOL,
 	OPNS_REGISTER_COUNTERPARTY,
 	P1SAT_PROTOCOL,
 	PROFILE_FIELD,
 	normalizeOutpoint,
-	opnsRegisterKeyId,
 	outpointToWire,
 } from '@1sat/types'
 import { type Profile, encodeProfile } from '@1sat/utils'
@@ -33,14 +33,21 @@ function publishFields(identityKey: string, profile?: Profile): number[][] {
 	]
 }
 
+/** The bind's key: `[1,'opns name']`, key ID = the spent outpoint. */
+const NAME_KEY = {
+	protocolID: OPNS_NAME_PROTOCOL,
+	keyID: `${SOURCE_TXID}.0`,
+}
+
 async function bindTx(
 	wallet: ProtoWallet,
 	fields: number[][],
+	key: { protocolID: [0 | 1 | 2, string]; keyID: string } = NAME_KEY,
 ): Promise<{ tx: Transaction; lock: LockingScript }> {
 	const lock = await new PushDrop(wallet).lock(
 		fields,
-		P1SAT_PROTOCOL,
-		opnsRegisterKeyId(`${SOURCE_TXID}.0`),
+		key.protocolID,
+		key.keyID,
 		OPNS_REGISTER_COUNTERPARTY,
 		true,
 		true,
@@ -133,6 +140,19 @@ describe('verifyPushDropBind (key/value fields)', () => {
 			utf8('Alice'),
 		])
 		await expect(verifyPushDropBind(tx, 0, lock)).rejects.toThrow(/no bind/)
+	})
+
+	test('a key/value bind under onesat with an opns: key ID is no bind', async () => {
+		const wallet = new ProtoWallet(new PrivateKey(7008))
+		const identityKey = await identityOf(wallet)
+		const { tx, lock } = await bindTx(
+			wallet,
+			publishFields(identityKey, { domain: '1sat.name' }),
+			{ protocolID: P1SAT_PROTOCOL, keyID: `opns:${SOURCE_TXID}_0` },
+		)
+		await expect(verifyPushDropBind(tx, 0, lock)).rejects.toThrow(
+			/does not match bind derivation/,
+		)
 	})
 
 	test('rejects fields signed by someone else', async () => {
