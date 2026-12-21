@@ -10,7 +10,9 @@ import { Inscription, OpNS, OrdLockV2 } from '@1sat/templates'
 import {
 	IDENTITY_FIELD,
 	OPNS_BASKET,
+	BRC29_PROTOCOL_ID,
 	OPNS_NAME_PROTOCOL,
+	OPNS_PAYOUT_SUFFIX,
 	OPNS_PUBLISHED_TAG,
 	OPNS_REGISTER_COUNTERPARTY,
 	OPNS_REGISTER_SIG_PLACEHOLDER_LEN,
@@ -41,7 +43,6 @@ import {
 	buildOrdLockScript,
 	buildOrdinalTransferDelivery,
 	buyOrdinal,
-	defaultPayAddress,
 	deriveCancelAddressInternal,
 } from '../ordinals/index.js'
 import type { OrdinalTransferDelivery } from '../ordinals/index.js'
@@ -115,7 +116,11 @@ export type DeregisterOpnsRequest = OpnsIdInput
 
 export interface SellOpnsRequest extends OpnsIdInput {
 	price: number
-	/** Payment receive address; default P1SAT keyID `1sat 0` */
+	/**
+	 * Payment receive address. Default: the seller's own BRC-29 payout for
+	 * this listing ({@link opnsPayoutAddress}), which `collectOpnsSales`
+	 * collects. A sale paid to an address given here is not collected.
+	 */
 	payAddress?: string
 }
 
@@ -205,6 +210,44 @@ async function loadOpnsSpend(
 	input: OpnsIdInput,
 ): Promise<{ output: WalletOutput; beef: number[] } | { error: string }> {
 	return loadBasketOutputBeef(ctx.wallet, OPNS_BASKET, input.id)
+}
+
+/**
+ * BRC-29 derivation of an OpNS listing's payout to the seller itself:
+ * prefix = base64 of the listed-from outpoint as 36 bytes (the txid in
+ * internal order, then the vout as 4-byte little-endian), suffix = base64 of
+ * {@link OPNS_PAYOUT_SUFFIX}. Rebuilt from the listing row alone (its CI key
+ * ID is the listed-from outpoint).
+ */
+export function opnsPayoutDerivation(outpoint: string): {
+	derivationPrefix: string
+	derivationSuffix: string
+} {
+	const { txid, vout } = parseOutpoint(outpoint)
+	return {
+		derivationPrefix: Utils.toBase64(Array.from(outpointToWire(txid, vout))),
+		derivationSuffix: Utils.toBase64(Utils.toArray(OPNS_PAYOUT_SUFFIX, 'utf8')),
+	}
+}
+
+/**
+ * The seller's BRC-29 payout address for a listing of `outpoint`: the key
+ * `[2,'3241645161d8']`, key ID `<prefix> <suffix>` of
+ * {@link opnsPayoutDerivation}, counterparty self. A `wallet payment`
+ * internalize with sender = this wallet's own identity key derives the same.
+ */
+export async function opnsPayoutAddress(
+	ctx: OneSatContext,
+	outpoint: string,
+): Promise<string> {
+	const { derivationPrefix, derivationSuffix } = opnsPayoutDerivation(outpoint)
+	const { publicKey } = await ctx.wallet.getPublicKey({
+		protocolID: BRC29_PROTOCOL_ID,
+		keyID: `${derivationPrefix} ${derivationSuffix}`,
+		counterparty: 'self',
+		forSelf: true,
+	})
+	return PublicKey.fromString(publicKey).toAddress(ctx.chain)
 }
 
 /** Ordinal seed + opns domain tag; optional extras (ordlock, published, …). */
@@ -678,7 +721,8 @@ export const sellOpns: Action<SellOpnsRequest, OpnsOperationResponse> = {
 				price: { type: 'integer' },
 				payAddress: {
 					type: 'string',
-					description: 'Payment address (default: P1SAT keyID 1sat 0)',
+					description:
+						"Payment address (default: the seller's BRC-29 payout for this listing, collected by collectOpnsSales)",
 				},
 			},
 			required: ['id', 'price'],
@@ -695,7 +739,8 @@ export const sellOpns: Action<SellOpnsRequest, OpnsOperationResponse> = {
 			}
 
 			const outpoint = output.outpoint
-			const payAddress = input.payAddress ?? (await defaultPayAddress(ctx))
+			const payAddress =
+				input.payAddress ?? (await opnsPayoutAddress(ctx, outpoint))
 			const cancelAddress = await deriveCancelAddressInternal(
 				ctx,
 				outpoint,
