@@ -1,10 +1,9 @@
 import {
 	IDENTITY_FIELD,
 	OPNS_BASKET,
+	OPNS_NAME_PROTOCOL,
 	OPNS_REGISTER_COUNTERPARTY,
-	P1SAT_PROTOCOL,
 	PROFILE_FIELD,
-	opnsRegisterKeyId,
 } from '@1sat/types'
 import { decodeProfile, fieldPairs, isIdentityKey } from '@1sat/utils'
 import {
@@ -84,9 +83,10 @@ export async function applyOpnsRegister(
 	}
 	assertPublishFields(fields)
 
-	const keyID = opnsRegisterKeyId(input.outpoint)
+	// Key ID = the outpoint the name is spent from.
+	const keyID = input.outpoint
 	const { publicKey } = await wallet.getPublicKey({
-		protocolID: P1SAT_PROTOCOL,
+		protocolID: OPNS_NAME_PROTOCOL,
 		keyID,
 		counterparty: OPNS_REGISTER_COUNTERPARTY,
 		forSelf: true,
@@ -97,7 +97,7 @@ export async function applyOpnsRegister(
 
 	const { signature } = await wallet.createSignature({
 		data: fields.flat(),
-		protocolID: P1SAT_PROTOCOL,
+		protocolID: OPNS_NAME_PROTOCOL,
 		keyID,
 		counterparty: OPNS_REGISTER_COUNTERPARTY,
 	})

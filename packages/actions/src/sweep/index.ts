@@ -7,7 +7,12 @@
 import { BSV20, BSV21, OrdLockV2 } from '@1sat/templates'
 import type { IndexedOutput } from '@1sat/types'
 import type { OrdfsMetadata } from '@1sat/types'
-import { formatOutpoint, parseOutpoint } from '@1sat/types'
+import {
+	OPNS_BASKET,
+	OPNS_NAME_PROTOCOL,
+	formatOutpoint,
+	parseOutpoint,
+} from '@1sat/types'
 import {
 	type CreateActionOutput,
 	P2PKH,
@@ -450,6 +455,7 @@ export const sweepOrdinals: Action<
 
 			// Build outputs - one per ordinal, each 1 sat to derived address
 			const outputs: CreateActionOutput[] = []
+			const outputProtocols: [0 | 1 | 2, string][] = []
 			for (const input of inputs) {
 				const meta = metadata.get(input.outpoint)
 				const contentType = meta?.contentType
@@ -480,8 +486,12 @@ export const sweepOrdinals: Action<
 					parent: meta?.parent,
 				})
 
+				// Names derive under the OpNS name protocol; ordinals keep P1SAT.
+				const protocolID =
+					basket === OPNS_BASKET ? OPNS_NAME_PROTOCOL : P1SAT_PROTOCOL
+				outputProtocols.push(protocolID)
 				const pubKeyResult = await ctx.wallet.getPublicKey({
-					protocolID: P1SAT_PROTOCOL,
+					protocolID,
 					keyID: input.outpoint,
 					forSelf: true,
 				})
@@ -506,7 +516,7 @@ export const sweepOrdinals: Action<
 					basket,
 					tags,
 					customInstructions: buildOrdinalCustomInstructions({
-						protocolID: P1SAT_PROTOCOL,
+						protocolID,
 						keyID: input.outpoint,
 						counterparty: 'self',
 						tags,
@@ -535,7 +545,7 @@ export const sweepOrdinals: Action<
 			if (ctx.debug && ctx.log) {
 				const logOutputs: ActionLogEntry['outputs'] = inputs.map((inp, i) => ({
 					index: i,
-					protocolID: P1SAT_PROTOCOL,
+					protocolID: outputProtocols[i],
 					keyID: inp.outpoint,
 					satoshis: 1,
 				}))

@@ -28,6 +28,7 @@ import {
 	Script,
 	Utils,
 	type WalletOutput,
+	type WalletProtocol,
 } from '@bsv/sdk'
 import { prepareP1SatArgs } from '../apply/index.js'
 import {
@@ -237,6 +238,8 @@ export interface BuyOrdinalRequest extends ActionOptions {
 	basket?: string
 	/** Tags for the purchased output; default resolveOrdinalTags for ordinals ingress */
 	tags?: string[]
+	/** Key-derivation protocol of the purchased output (default P1SAT) */
+	protocolID?: WalletProtocol
 }
 
 export interface OrdinalOperationResponse {
@@ -297,13 +300,17 @@ export function buildOrdinalTransferDeliveries(
 // Internal helpers
 // ============================================================================
 
-/** Cancel/list key address for an outpoint (P1SAT self). */
+/**
+ * Cancel/list key address for an outpoint (self). Protocol default
+ * P1SAT; OpNS passes its name protocol.
+ */
 export async function deriveCancelAddressInternal(
 	ctx: OneSatContext,
 	outpoint: string,
+	protocolID: WalletProtocol = P1SAT_PROTOCOL,
 ): Promise<string> {
 	const result = await ctx.wallet.getPublicKey({
-		protocolID: P1SAT_PROTOCOL,
+		protocolID,
 		keyID: outpoint,
 		forSelf: true,
 	})
@@ -1319,8 +1326,9 @@ export const buyOrdinal: Action<BuyOrdinalRequest, OrdinalOperationResponse> = {
 				}
 			}
 
+			const protocolID = input.protocolID ?? P1SAT_PROTOCOL
 			const { publicKey } = await ctx.wallet.getPublicKey({
-				protocolID: P1SAT_PROTOCOL,
+				protocolID,
 				keyID: outpoint,
 				counterparty: 'self',
 				forSelf: true,
@@ -1341,7 +1349,7 @@ export const buyOrdinal: Action<BuyOrdinalRequest, OrdinalOperationResponse> = {
 				basket,
 				tags,
 				customInstructions: buildOrdinalCustomInstructions({
-					protocolID: P1SAT_PROTOCOL,
+					protocolID,
 					keyID: outpoint,
 					counterparty: 'self',
 					tags,
@@ -1430,7 +1438,7 @@ export const buyOrdinal: Action<BuyOrdinalRequest, OrdinalOperationResponse> = {
 					outputs: [
 						{
 							index: receiveIndex,
-							protocolID: P1SAT_PROTOCOL,
+							protocolID,
 							keyID: outpoint,
 							basket: basket,
 							satoshis: 1,

@@ -4,10 +4,10 @@ import { outpointFromWire, parseOutpoint } from '@1sat/types'
 import {
 	IDENTITY_FIELD,
 	OPNS_BASKET,
+	OPNS_NAME_PROTOCOL,
 	OPNS_REGISTER_SIG_PLACEHOLDER_LEN,
 	P1SAT_PROTOCOL,
 	PROFILE_FIELD,
-	opnsRegisterKeyId,
 } from '@1sat/types'
 import { decodeProfile } from '@1sat/utils'
 import {
@@ -91,8 +91,8 @@ async function verifySealed(proto: ProtoWallet, script: LockingScript) {
 	const { valid } = await new ProtoWallet('anyone').verifySignature({
 		data: fields.flat(),
 		signature,
-		protocolID: P1SAT_PROTOCOL,
-		keyID: opnsRegisterKeyId(NAME_OUTPOINT),
+		protocolID: OPNS_NAME_PROTOCOL,
+		keyID: NAME_OUTPOINT,
 		counterparty: identityKey,
 	})
 	return { valid, fields }
@@ -214,8 +214,8 @@ describe('registerOpns record', () => {
 				Utils.toArray(publicKey, 'hex'),
 				new Array(OPNS_REGISTER_SIG_PLACEHOLDER_LEN).fill(0),
 			],
-			P1SAT_PROTOCOL,
-			opnsRegisterKeyId(NAME_OUTPOINT),
+			OPNS_NAME_PROTOCOL,
+			NAME_OUTPOINT,
 			'anyone',
 			true,
 			false,

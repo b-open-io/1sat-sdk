@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import {
 	IDENTITY_FIELD,
 	OPNS_BASKET,
+	OPNS_NAME_PROTOCOL,
 	OPNS_REGISTER_COUNTERPARTY,
 	OPNS_REGISTER_SIG_PLACEHOLDER_LEN,
 	P1SAT_PROTOCOL,
@@ -71,8 +72,8 @@ async function unsealedLock(
 			encodeProfile({ domain: '1sat.name' }),
 			new Array(OPNS_REGISTER_SIG_PLACEHOLDER_LEN).fill(0),
 		],
-		P1SAT_PROTOCOL,
-		opnsRegisterKeyId(outpoint),
+		OPNS_NAME_PROTOCOL,
+		outpoint,
 		OPNS_REGISTER_COUNTERPARTY,
 		true,
 		false,

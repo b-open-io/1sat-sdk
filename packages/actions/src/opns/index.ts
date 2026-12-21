@@ -10,6 +10,7 @@ import { Inscription, OpNS, OrdLockV2 } from '@1sat/templates'
 import {
 	IDENTITY_FIELD,
 	OPNS_BASKET,
+	OPNS_NAME_PROTOCOL,
 	OPNS_PUBLISHED_TAG,
 	OPNS_REGISTER_COUNTERPARTY,
 	OPNS_REGISTER_SIG_PLACEHOLDER_LEN,
@@ -18,7 +19,6 @@ import {
 	PROFILE_FIELD,
 	buildInputAssetLabel,
 	formatOrdinalOutpoint,
-	opnsRegisterKeyId,
 	outpointToWire,
 	parseOutpoint,
 	readAssetIdTag,
@@ -57,8 +57,6 @@ import { ordLockCancelUnlockLength } from '../utils/ordlockCancelLength.js'
 import { unlockingScriptLengthForInstructions } from '../utils/signOrdinalInput.js'
 
 const OPNS_CONTENT_TYPE = 'application/op-ns'
-
-export { opnsRegisterKeyId } from '@1sat/types'
 
 // ============================================================================
 // Types
@@ -448,7 +446,8 @@ export const registerOpns: Action<RegisterOpnsRequest, OpnsOperationResponse> =
 					return { error: 'missing-custom-instructions' }
 				}
 
-				const keyID = opnsRegisterKeyId(output.outpoint)
+				// The published name's key: key ID = the outpoint it is spent from.
+				const keyID = output.outpoint
 				const { publicKey: identityKey } = await ctx.wallet.getPublicKey({
 					identityKey: true,
 				})
@@ -474,7 +473,7 @@ export const registerOpns: Action<RegisterOpnsRequest, OpnsOperationResponse> =
 				// signature, so the size here is the size on chain.
 				const pushDropLock = await new PushDrop(ctx.wallet).lock(
 					[...fields, new Array(OPNS_REGISTER_SIG_PLACEHOLDER_LEN).fill(0)],
-					P1SAT_PROTOCOL,
+					OPNS_NAME_PROTOCOL,
 					keyID,
 					OPNS_REGISTER_COUNTERPARTY,
 					true,
@@ -518,7 +517,7 @@ export const registerOpns: Action<RegisterOpnsRequest, OpnsOperationResponse> =
 							basket: OPNS_BASKET,
 							tags,
 							customInstructions: buildOrdinalCustomInstructions({
-								protocolID: P1SAT_PROTOCOL,
+								protocolID: OPNS_NAME_PROTOCOL,
 								keyID,
 								counterparty: OPNS_REGISTER_COUNTERPARTY,
 								tags,
@@ -583,7 +582,7 @@ export const deregisterOpns: Action<
 
 			const outpoint = output.outpoint
 			const { publicKey } = await ctx.wallet.getPublicKey({
-				protocolID: P1SAT_PROTOCOL,
+				protocolID: OPNS_NAME_PROTOCOL,
 				keyID: outpoint,
 				counterparty: 'self',
 				forSelf: true,
@@ -618,7 +617,7 @@ export const deregisterOpns: Action<
 						basket: OPNS_BASKET,
 						tags,
 						customInstructions: buildOrdinalCustomInstructions({
-							protocolID: P1SAT_PROTOCOL,
+							protocolID: OPNS_NAME_PROTOCOL,
 							keyID: outpoint,
 							counterparty: 'self',
 							tags,
@@ -688,7 +687,11 @@ export const sellOpns: Action<SellOpnsRequest, OpnsOperationResponse> = {
 
 			const outpoint = output.outpoint
 			const payAddress = input.payAddress ?? (await defaultPayAddress(ctx))
-			const cancelAddress = await deriveCancelAddressInternal(ctx, outpoint)
+			const cancelAddress = await deriveCancelAddressInternal(
+				ctx,
+				outpoint,
+				OPNS_NAME_PROTOCOL,
+			)
 			const ordLockScript = buildOrdLockScript(
 				cancelAddress,
 				payAddress,
@@ -731,7 +734,7 @@ export const sellOpns: Action<SellOpnsRequest, OpnsOperationResponse> = {
 						basket: OPNS_BASKET,
 						tags,
 						customInstructions: buildOrdinalCustomInstructions({
-							protocolID: P1SAT_PROTOCOL,
+							protocolID: OPNS_NAME_PROTOCOL,
 							keyID: outpoint,
 							counterparty: 'self',
 							tags,
@@ -799,7 +802,7 @@ export const sendOpns: Action<SendOpnsRequest, OpnsOperationResponse> = {
 			let recipientAddress: string
 			if (input.counterparty) {
 				const { publicKey } = await ctx.wallet.getPublicKey({
-					protocolID: P1SAT_PROTOCOL,
+					protocolID: isSelf ? OPNS_NAME_PROTOCOL : P1SAT_PROTOCOL,
 					keyID: outpoint,
 					counterparty: input.counterparty,
 					forSelf: isSelf,
@@ -851,7 +854,7 @@ export const sendOpns: Action<SendOpnsRequest, OpnsOperationResponse> = {
 								basket: OPNS_BASKET,
 								tags,
 								customInstructions: buildOrdinalCustomInstructions({
-									protocolID: P1SAT_PROTOCOL,
+									protocolID: OPNS_NAME_PROTOCOL,
 									keyID: outpoint,
 									counterparty: 'self',
 									tags,
@@ -924,7 +927,11 @@ export const cancelOpnsListing: Action<
 			}
 
 			const newKeyID = outpoint
-			const cancelAddress = await deriveCancelAddressInternal(ctx, newKeyID)
+			const cancelAddress = await deriveCancelAddressInternal(
+				ctx,
+				newKeyID,
+				OPNS_NAME_PROTOCOL,
+			)
 			const tags = opnsFileTags(listing)
 			const name = nameFromOutput(listing)
 			const inputId = readAssetIdTag(listing.tags)
@@ -956,7 +963,7 @@ export const cancelOpnsListing: Action<
 						basket: OPNS_BASKET,
 						tags,
 						customInstructions: buildOrdinalCustomInstructions({
-							protocolID: P1SAT_PROTOCOL,
+							protocolID: OPNS_NAME_PROTOCOL,
 							keyID: newKeyID,
 							counterparty: 'self',
 							tags,
@@ -1039,6 +1046,7 @@ export const buyOpns: Action<BuyOpnsRequest, OpnsOperationResponse> = {
 			fundingProvider: input.fundingProvider,
 			basket: OPNS_BASKET,
 			tags: ['opns'],
+			protocolID: OPNS_NAME_PROTOCOL,
 		})
 	},
 }
