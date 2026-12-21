@@ -6,7 +6,7 @@
  * Ingress (internalizeOpns / buyOpns) stamps full tags including id:.
  */
 
-import { resolveHandle } from '@1sat/client'
+import { NameOverlayClient, resolveHandle } from '@1sat/client'
 import { Inscription, OpNS, OrdLockV2 } from '@1sat/templates'
 import {
 	BRC29_PROTOCOL_ID,
@@ -32,6 +32,7 @@ import {
 	Beef,
 	type CreateActionArgs,
 	type CreateActionOutput,
+	LockingScript,
 	P2PKH,
 	PublicKey,
 	PushDrop,
@@ -61,6 +62,7 @@ import { buildOrdinalCustomInstructions } from '../utils/ordinalRemittance.js'
 import { ordinalSeedTags } from '../utils/ordinalSeedTags.js'
 import { ordLockCancelUnlockLength } from '../utils/ordlockCancelLength.js'
 import { unlockingScriptLengthForInstructions } from '../utils/signOrdinalInput.js'
+import { ensurePlaintextCi } from '../utils/walletMetadataCi.js'
 
 const OPNS_CONTENT_TYPE = 'application/op-ns'
 
@@ -1286,6 +1288,229 @@ export const buyOpns: Action<BuyOpnsRequest, OpnsOperationResponse> = {
 	},
 }
 
+// ============================================================================
+// collectOpnsSales
+// ============================================================================
+
+export interface CollectOpnsSalesInput {
+	/** Root URL of the OpNS name instance to ask (e.g. `https://1sat.name`) */
+	opnsOverlay: string
+}
+
+export interface CollectOpnsSalesResult {
+	/** Sales taken in: the listing outpoint, the purchase, the payout */
+	collected: Array<{
+		outpoint: string
+		txid: string
+		satoshis: number
+		name?: string
+	}>
+	/** Listings spent by a cancel this storage does not hold; nothing changed */
+	cancelled: Array<{ outpoint: string; txid: string }>
+	/** Listing rows not asked about or not collected, and why */
+	skipped: Array<{ outpoint: string; reason: string }>
+	/** The overlay query failed; nothing was internalized */
+	error?: string
+}
+
+function sameProtocol(a: unknown, b: readonly [number, string]): boolean {
+	return Array.isArray(a) && a[0] === b[0] && a[1] === b[1]
+}
+
+/**
+ * Collect sold OpNS listings. Lists this wallet's spendable listing rows
+ * (basket `opns`, tag `ordlock2`) whose CI is under `[1,'opns name']` and
+ * whose script pays the BRC-29 payout derived from the listed-from outpoint
+ * (the CI key ID); listings paid to a `payAddress`, or older listings, are
+ * skipped. Asks the name overlay ONCE (`ls_opns` `spender`) which of them
+ * were spent. A purchase (OrdLock v2 purchase unlock) is taken in with one
+ * `internalizeAction` `wallet payment` of the payout at the spending input's
+ * index, sender = this wallet's own identity key; the same call marks the
+ * listing row spent. A cancel changes nothing and is reported.
+ *
+ * Called by the site's page when the user opens it, or by the CLI; not by a
+ * poller.
+ */
+export const collectOpnsSales: Action<
+	CollectOpnsSalesInput,
+	CollectOpnsSalesResult
+> = {
+	meta: {
+		name: 'collectOpnsSales',
+		description:
+			'Collect sold OpNS listings: one bulk ls_opns spender query to the name overlay, then each purchase payout is internalized as a BRC-29 wallet payment',
+		category: 'opns',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				opnsOverlay: {
+					type: 'string',
+					description:
+						'Root URL of the OpNS name instance (e.g. https://1sat.name)',
+				},
+			},
+			required: ['opnsOverlay'],
+		},
+	},
+	async execute(ctx, input) {
+		const result: CollectOpnsSalesResult = {
+			collected: [],
+			cancelled: [],
+			skipped: [],
+		}
+
+		// 1. Every spendable listing row (listOutputs pages; read them all).
+		const rows: WalletOutput[] = []
+		for (;;) {
+			const page = await ctx.wallet.listOutputs({
+				basket: OPNS_BASKET,
+				tags: [ORDLOCK_V2_TAG],
+				tagQueryMode: 'all',
+				include: 'locking scripts',
+				includeTags: true,
+				includeCustomInstructions: true,
+				limit: 1000,
+				offset: rows.length,
+			})
+			rows.push(...page.outputs)
+			if (
+				page.outputs.length === 0 ||
+				rows.length >= Number(page.totalOutputs)
+			) {
+				break
+			}
+		}
+
+		// 2. The rows this action can collect: name protocol, derived payout.
+		const listings = new Map<string, { listedFrom: string; name?: string }>()
+		for (const row of rows) {
+			let ci: { protocolID?: unknown; keyID?: unknown; name?: unknown }
+			try {
+				const plain = await ensurePlaintextCi(
+					ctx.wallet,
+					row.customInstructions,
+				)
+				ci = JSON.parse(plain ?? '')
+			} catch {
+				result.skipped.push({
+					outpoint: row.outpoint,
+					reason: 'customInstructions cannot be read',
+				})
+				continue
+			}
+			if (
+				!sameProtocol(ci.protocolID, OPNS_NAME_PROTOCOL) ||
+				typeof ci.keyID !== 'string'
+			) {
+				result.skipped.push({
+					outpoint: row.outpoint,
+					reason: 'not a listing under the OpNS name protocol',
+				})
+				continue
+			}
+			const listedFrom = ci.keyID
+			let payout: string | undefined
+			try {
+				payout = OrdLockV2.payoutOutput(
+					LockingScript.fromHex(row.lockingScript ?? ''),
+				).lockingScript.toHex()
+			} catch {
+				payout = undefined
+			}
+			const expected = new P2PKH()
+				.lock(await opnsPayoutAddress(ctx, listedFrom))
+				.toHex()
+			if (payout !== expected) {
+				result.skipped.push({
+					outpoint: row.outpoint,
+					reason: 'the listing does not pay the derived payout',
+				})
+				continue
+			}
+			listings.set(row.outpoint, {
+				listedFrom,
+				name: typeof ci.name === 'string' ? ci.name : nameFromOutput(row),
+			})
+		}
+		if (listings.size === 0) return result
+
+		// 3. One bulk spender query.
+		let spenders: Awaited<ReturnType<NameOverlayClient['spenders']>>['spenders']
+		try {
+			;({ spenders } = await new NameOverlayClient(input.opnsOverlay).spenders([
+				...listings.keys(),
+			]))
+		} catch (error) {
+			return {
+				...result,
+				error: error instanceof Error ? error.message : String(error),
+			}
+		}
+
+		// 4. Purchase or cancel, then take the payout in.
+		const { publicKey: identityKey } = await ctx.wallet.getPublicKey({
+			identityKey: true,
+		})
+		for (const [outpoint, spender] of spenders) {
+			const listing = listings.get(outpoint)
+			if (!listing) continue
+			try {
+				const beef = Beef.fromBinary(spender.beef)
+				const tx = beef.txs[beef.txs.length - 1]?.tx
+				const unlock = tx?.inputs[spender.outputIndex]?.unlockingScript
+				if (!tx || !unlock) {
+					result.skipped.push({ outpoint, reason: 'spender has no such input' })
+					continue
+				}
+				if (OrdLockV2.isCancel(unlock)) {
+					result.cancelled.push({ outpoint, txid: spender.txid })
+					continue
+				}
+				if (!OrdLockV2.isPurchase(unlock)) {
+					result.skipped.push({
+						outpoint,
+						reason: 'spent by neither a purchase nor a cancel',
+					})
+					continue
+				}
+				const { derivationPrefix, derivationSuffix } = opnsPayoutDerivation(
+					listing.listedFrom,
+				)
+				await ctx.wallet.internalizeAction({
+					tx: beef.toBinaryAtomic(spender.txid),
+					outputs: [
+						{
+							outputIndex: spender.outputIndex,
+							protocol: 'wallet payment',
+							paymentRemittance: {
+								derivationPrefix,
+								derivationSuffix,
+								senderIdentityKey: identityKey,
+							},
+						},
+					],
+					description: (listing.name
+						? `OpNS sale ${listing.name}`
+						: 'OpNS sale'
+					).slice(0, 50),
+				})
+				result.collected.push({
+					outpoint,
+					txid: spender.txid,
+					satoshis: tx.outputs[spender.outputIndex]?.satoshis ?? 0,
+					...(listing.name && { name: listing.name }),
+				})
+			} catch (error) {
+				result.skipped.push({
+					outpoint,
+					reason: error instanceof Error ? error.message : String(error),
+				})
+			}
+		}
+		return result
+	},
+}
+
 export const opnsActions = [
 	listOpns,
 	internalizeOpns,
@@ -1295,4 +1520,5 @@ export const opnsActions = [
 	sendOpns,
 	cancelOpnsListing,
 	buyOpns,
+	collectOpnsSales,
 ]
