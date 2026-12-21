@@ -149,8 +149,14 @@ export interface ListOpnsResult {
 export interface InternalizeOpnsInput {
 	/** AtomicBEEF (BRC-95) */
 	tx: number[]
-	protocolID: WalletProtocol
-	keyID: string
+	/**
+	 * Key the mint receipt is locked to. Default `[1,'opns name']`; give the
+	 * old tuple for receipts already paid to an earlier address.
+	 */
+	protocolID?: WalletProtocol
+	/** Default: the minted name */
+	keyID?: string
+	/** Default: self */
 	counterparty?: WalletCounterparty
 }
 
@@ -284,17 +290,20 @@ export const internalizeOpns: Action<
 	meta: {
 		name: 'internalizeOpns',
 		description:
-			'Internalize a foreign-created OpNS mint (AtomicBEEF) into the OPNS basket',
+			'Internalize a foreign-created OpNS mint (AtomicBEEF) into the OPNS basket (key default [1,"opns name"], key ID = the name, counterparty self)',
 		category: 'opns',
 		inputSchema: {
 			type: 'object',
 			properties: {
 				tx: { type: 'array', items: { type: 'integer' } },
-				protocolID: { type: 'array' },
-				keyID: { type: 'string' },
-				counterparty: { type: 'string' },
+				protocolID: {
+					type: 'array',
+					description: 'Default [1,"opns name"]',
+				},
+				keyID: { type: 'string', description: 'Default: the minted name' },
+				counterparty: { type: 'string', description: 'Default: self' },
 			},
-			required: ['tx', 'protocolID', 'keyID'],
+			required: ['tx'],
 		},
 	},
 	async execute(ctx, input) {
@@ -325,8 +334,8 @@ export const internalizeOpns: Action<
 								idTag,
 							],
 							customInstructions: buildOrdinalCustomInstructions({
-								protocolID: input.protocolID,
-								keyID: input.keyID,
+								protocolID: input.protocolID ?? OPNS_NAME_PROTOCOL,
+								keyID: input.keyID ?? name,
 								counterparty,
 								tags: [`origin:${formatOrdinalOutpoint(outpoint)}`],
 								name,
