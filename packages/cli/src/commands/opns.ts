@@ -10,6 +10,7 @@ import {
 	buyOpns,
 	cancelOpnsListing,
 	collectOpnsSales,
+	deliverOpns,
 	deregisterOpns,
 	getDisplayValue,
 	internalizeOpns,
@@ -21,13 +22,24 @@ import {
 import { ORDLOCK_V2_TAG, P1SAT_PROTOCOL } from '@1sat/types'
 import { confirm, isCancel } from '@clack/prompts'
 import type { GlobalFlags } from '../args.js'
-import { extractFlag } from '../args.js'
+import { extractFlag, extractFlags } from '../args.js'
 import { idFromTags, parseBeefFlag } from '../beef.js'
 import { loadContext } from '../context.js'
 import { printCommandHelp } from '../help.js'
 import { loadKey } from '../keys.js'
-import { fatal, formatLabel, formatValue, output } from '../output.js'
-import { parseOpnsDestination, submitToNameOverlay } from './opns-submit.js'
+import {
+	fatal,
+	formatError,
+	formatLabel,
+	formatValue,
+	output,
+} from '../output.js'
+import {
+	type HandleDeliveryResult,
+	handleDeliveryReport,
+	parseOpnsDestination,
+	submitToNameOverlay,
+} from './opns-submit.js'
 
 export async function handleOpnsCommand(
 	args: string[],
@@ -54,6 +66,8 @@ export async function handleOpnsCommand(
 			return opnsInternalize(rest, opts)
 		case 'collect':
 			return opnsCollect(rest, opts)
+		case 'deliver':
+			return opnsDeliver(rest, opts)
 		default:
 			printCommandHelp('opns', opts.json)
 			if (subcommand && subcommand !== 'help') {
@@ -66,6 +80,22 @@ function requireId(args: string[]): string {
 	const id = extractFlag(args, '--id')
 	if (!id) fatal('Missing --id <tracking-id>')
 	return id
+}
+
+/**
+ * Print a handle send or re-delivery. A failed delivery prints what delivers
+ * it again and sets a failing exit code.
+ */
+function printHandleDelivery(
+	result: HandleDeliveryResult,
+	opts: GlobalFlags,
+): void {
+	const { data, failed } = handleDeliveryReport(result, !!opts.json)
+	if (failed && !opts.json) {
+		console.error(formatError(`Error: ${result.error}`))
+	}
+	output(data, opts)
+	if (failed) process.exitCode = 1
 }
 
 /**
@@ -302,11 +332,7 @@ async function opnsSend(args: string[], opts: GlobalFlags): Promise<void> {
 		})
 		if (dest.handle) {
 			// Delivered to the handle; the recipient publishes it.
-			if (result.error) fatal(result.error)
-			output(
-				opts.json ? result : { txid: result.txid, delivered: result.delivered },
-				opts,
-			)
+			printHandleDelivery(result, opts)
 			return
 		}
 		await finishNameAction(result, opnsOverlay, opts)
@@ -411,6 +437,35 @@ async function opnsCollect(args: string[], opts: GlobalFlags): Promise<void> {
 		console.log(
 			`\n  ${result.collected.length} sale(s) collected, ${result.cancelled.length} cancelled, ${result.skipped.length} skipped.`,
 		)
+	} finally {
+		await destroy()
+	}
+}
+
+async function opnsDeliver(args: string[], opts: GlobalFlags): Promise<void> {
+	const txid = extractFlag(args, '--txid')
+	const beefFlag = extractFlag(args, '--beef')
+	const handle = extractFlag(args, '--to')
+	const memo = extractFlag(args, '--memo')
+	const tags = extractFlags(args, '--tags')
+	if (!txid === !beefFlag) {
+		fatal('Give exactly one of --txid <txid> or --beef <file|hex|base64>')
+	}
+	const tx = beefFlag ? parseBeefFlag(beefFlag) : undefined
+	if (beefFlag && !tx) fatal('Could not read --beef')
+	if (tx && !handle) fatal('Missing --to <handle> (required with --beef)')
+
+	const privateKey = await loadKey()
+	const { ctx, destroy } = await loadContext(privateKey, { chain: opts.chain })
+
+	try {
+		const result = await deliverOpns.execute(ctx, {
+			...(txid ? { txid } : { tx }),
+			...(handle && { handle }),
+			...(memo !== undefined && { memo }),
+			...(tags.length > 0 && { tags }),
+		})
+		printHandleDelivery(result, opts)
 	} finally {
 		await destroy()
 	}

@@ -655,7 +655,7 @@ export const COMMANDS: CommandSpec[] = [
 			{
 				name: 'send',
 				description:
-					'Send an OpNS name: to a handle (delivered to its transaction-delivery box, not broadcast; the recipient publishes it), an identity key, an address, or self',
+					'Send an OpNS name: to a handle (delivered to its transaction-delivery box, not broadcast; the recipient publishes it; a failed delivery prints the txid and the opns deliver command), an identity key, an address, or self',
 				args: [
 					{ flag: '--id', values: '<tracking-id>', required: true },
 					{
@@ -715,6 +715,36 @@ export const COMMANDS: CommandSpec[] = [
 						values: '<keyID>',
 						description:
 							"default: [1,'opns name'] with key ID = the name; given: the old 1sat tuple with this key ID, for mints paid to an old address",
+					},
+				],
+			},
+			{
+				name: 'deliver',
+				description:
+					'Deliver a built handle send again: the same signed transaction to the same recipient (a failed send prints this command)',
+				args: [
+					{
+						flag: '--txid',
+						values: '<txid>',
+						description:
+							'A handle send this wallet built (rebuilt from the wallet; the handle read from the action)',
+					},
+					{
+						flag: '--beef',
+						values: '<file|hex|base64>',
+						description: 'The Atomic BEEF a failed send printed',
+					},
+					{
+						flag: '--to',
+						values: '<handle>',
+						description:
+							'Required with --beef; with --txid, the action keeps it',
+					},
+					{ flag: '--memo', values: '<text>', description: 'BRC-232 memo' },
+					{
+						flag: '--tags',
+						values: '<a,b,c>',
+						description: 'Annotation tags to send (none when not given)',
 					},
 				],
 			},
