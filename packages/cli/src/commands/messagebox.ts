@@ -4,6 +4,7 @@
  * handle payments) into the wallet.
  *
  *   1sat messagebox sync [--url <host>] [--box <name>] [--overlay <url>]
+ *                        [--opns-overlay <instance root url>]
  */
 
 import { syncMessages, syncTransactionInbox } from '@1sat/actions'
@@ -38,6 +39,7 @@ async function messageboxSync(
 	const url = extractFlag(args, '--url')
 	const box = extractFlag(args, '--box')
 	const overlay = extractFlag(args, '--overlay')
+	const opnsOverlay = extractFlag(args, '--opns-overlay')
 
 	const privateKey = await loadKey()
 	const { ctx, destroy } = await loadContext(privateKey, {
@@ -49,11 +51,13 @@ async function messageboxSync(
 			...(url ? { messageboxUrl: url } : {}),
 			...(box ? { messageBox: box } : {}),
 		})
-		// 1Color receipts need an overlay to submit to; without one they stay
-		// in the box (overlay-required) and everything else is processed.
+		// 1Color receipts and OpNS names need an overlay to submit to; without
+		// one they stay in the box (overlay-required) and everything else is
+		// processed.
 		const metanet = await syncTransactionInbox.execute(ctx, {
 			...(url ? { messageboxUrl: url } : {}),
 			...(overlay ? { overlay } : {}),
+			...(opnsOverlay ? { opnsOverlay } : {}),
 		})
 
 		if (opts.json) {

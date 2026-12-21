@@ -611,12 +611,26 @@ export const COMMANDS: CommandSpec[] = [
 					{ flag: '--domain', values: '<hostname>', required: true },
 					{ flag: '--name', values: '<display name>' },
 					{ flag: '--avatar', values: '<txid_vout>' },
+					{
+						flag: '--opns-overlay',
+						values: '<instance root url>',
+						description:
+							'Submit the signed transaction to tm_opns at this name instance (without it, it is not submitted to a name overlay)',
+					},
 				],
 			},
 			{
 				name: 'deregister',
 				description: 'Deregister identity from an OpNS name',
-				args: [{ flag: '--id', values: '<tracking-id>', required: true }],
+				args: [
+					{ flag: '--id', values: '<tracking-id>', required: true },
+					{
+						flag: '--opns-overlay',
+						values: '<instance root url>',
+						description:
+							'Submit the signed transaction to tm_opns at this name instance (without it, it is not submitted to a name overlay)',
+					},
+				],
 			},
 			{
 				name: 'sell',
@@ -624,15 +638,42 @@ export const COMMANDS: CommandSpec[] = [
 				args: [
 					{ flag: '--id', values: '<tracking-id>', required: true },
 					{ flag: '--price', values: '<satoshis>', required: true },
-					{ flag: '--pay-address', values: '<address>' },
+					{
+						flag: '--pay-address',
+						values: '<address>',
+						description:
+							'Pay the sale here instead of the default BRC-29 payout (a sale paid here is not collected by opns collect)',
+					},
+					{
+						flag: '--opns-overlay',
+						values: '<instance root url>',
+						description:
+							'Submit the signed transaction to tm_opns at this name instance (without it, it is not submitted to a name overlay)',
+					},
 				],
 			},
 			{
 				name: 'send',
-				description: 'Send an OpNS name',
+				description:
+					'Send an OpNS name: to a handle (delivered to its transaction-delivery box, not broadcast; the recipient publishes it), an identity key, an address, or self',
 				args: [
 					{ flag: '--id', values: '<tracking-id>', required: true },
-					{ flag: '--to', values: '<address|identityKey>', required: true },
+					{
+						flag: '--to',
+						values: '<handle|identityKey|address|self>',
+						required: true,
+					},
+					{
+						flag: '--memo',
+						values: '<text>',
+						description: 'BRC-232 memo (handle sends only)',
+					},
+					{
+						flag: '--opns-overlay',
+						values: '<instance root url>',
+						description:
+							'Submit the signed transaction to tm_opns at this name instance (not for a handle send; without it, it is not submitted to a name overlay)',
+					},
 				],
 			},
 			{
@@ -643,12 +684,26 @@ export const COMMANDS: CommandSpec[] = [
 					{ flag: '--beef', values: '<file|hex|base64>' },
 					{ flag: '--name', values: '<name>' },
 					{ flag: '--origin', values: '<outpoint>' },
+					{
+						flag: '--opns-overlay',
+						values: '<instance root url>',
+						description:
+							'Submit the signed transaction to tm_opns at this name instance (without it, it is not submitted to a name overlay)',
+					},
 				],
 			},
 			{
 				name: 'cancel-listing',
 				description: 'Cancel a market listing on an OpNS name',
-				args: [{ flag: '--id', values: '<tracking-id>', required: true }],
+				args: [
+					{ flag: '--id', values: '<tracking-id>', required: true },
+					{
+						flag: '--opns-overlay',
+						values: '<instance root url>',
+						description:
+							'Submit the signed transaction to tm_opns at this name instance (without it, it is not submitted to a name overlay)',
+					},
+				],
 			},
 			{
 				name: 'internalize',
@@ -658,7 +713,20 @@ export const COMMANDS: CommandSpec[] = [
 					{
 						flag: '--key-id',
 						values: '<keyID>',
-						description: 'default 1sat 0',
+						description:
+							"default: [1,'opns name'] with key ID = the name; given: the old 1sat tuple with this key ID, for mints paid to an old address",
+					},
+				],
+			},
+			{
+				name: 'collect',
+				description:
+					"Collect sold listings: one spender query to the name instance, then each sale's BRC-29 payout is taken into the wallet",
+				args: [
+					{
+						flag: '--opns-overlay',
+						values: '<instance root url>',
+						required: true,
 					},
 				],
 			},
@@ -675,7 +743,7 @@ export const COMMANDS: CommandSpec[] = [
 			{
 				name: 'sync',
 				description:
-					'Pull payment_inbox (default) and internalize paymail payments, then the transaction-delivery box (BRC-169 handle payments; 1Color tokens, submitted to --overlay first)',
+					'Pull payment_inbox (default) and internalize paymail payments, then the transaction-delivery box (BRC-169 handle payments; 1Color tokens, submitted to --overlay first; OpNS names, checked with and submitted to --opns-overlay first)',
 				args: [
 					{
 						flag: '--url',
@@ -693,6 +761,12 @@ export const COMMANDS: CommandSpec[] = [
 						values: '<url>',
 						description:
 							'BRC-22 overlay that received 1Color tokens are submitted to before internalizing (no default; without it, 1Color deliveries stay in the box)',
+					},
+					{
+						flag: '--opns-overlay',
+						values: '<instance root url>',
+						description:
+							'OpNS name instance that received names are checked with and submitted to (tm_opns) before internalizing (no default; without it, name deliveries stay in the box)',
 					},
 				],
 			},
