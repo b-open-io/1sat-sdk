@@ -146,7 +146,7 @@ const tools = actionRegistry.toMcpTools()
 The complete, generated list of all actions:
 
 <!-- ACTION-INDEX -->
-_60 actions, generated from the registry — do not edit by hand._
+_61 actions, generated from the registry — do not edit by hand._
 
 | Category | Action | Services | Purpose |
 |----------|--------|:--------:|---------|
@@ -166,12 +166,13 @@ _60 actions, generated from the registry — do not edit by hand._
 | `locks` | `unlockBsv` |  | Unlock matured time-locked BSV (all unlockable, or specific ids) |
 | `opns` | `buyOpns` | ✓ | Purchase an OpNS name listing into the OPNS basket |
 | `opns` | `cancelOpnsListing` |  | Cancel an OpNS name listing back into the OPNS basket |
+| `opns` | `collectOpnsSales` |  | Collect sold OpNS listings: one bulk ls_opns spender query to the name overlay, then each purchase payout is internalized as a BRC-29 wallet payment |
 | `opns` | `deregisterOpns` |  | Remove identity bind from an OpNS name (self-transfer to P2PKH) |
-| `opns` | `internalizeOpns` |  | Internalize a foreign-created OpNS mint (AtomicBEEF) into the OPNS basket |
+| `opns` | `internalizeOpns` |  | Internalize a foreign-created OpNS mint (AtomicBEEF) into the OPNS basket (key default [1,"opns name"], key ID = the name, counterparty self) |
 | `opns` | `listOpns` |  | List OpNS names from the wallet (metadata by default; optional BEEF) |
 | `opns` | `registerOpns` |  | Bind BRC-100 identity key to an OpNS name via signed PushDrop identity + profile fields, optionally with an inscription |
 | `opns` | `sellOpns` |  | List an OpNS name for sale |
-| `opns` | `sendOpns` |  | Transfer an OpNS name to a new owner |
+| `opns` | `sendOpns` |  | Transfer an OpNS name: to a BRC-169 handle (noSend, delivered to its transaction-delivery box; the recipient publishes), an identity key, an address, or self |
 | `ordinals` | `burnOrdinals` |  | Burn one or more ordinals by sending to OP_RETURN |
 | `ordinals` | `buyOrdinal` | ✓ | Purchase an ordinal from the global orderbook |
 | `ordinals` | `cancelOrdinalListing` |  | Cancel an ordinal listing and return the ordinal to the wallet |
@@ -193,7 +194,7 @@ _60 actions, generated from the registry — do not edit by hand._
 | `sync` | `syncAddresses` | ✓ | Sync external payments to P1SAT deposit addresses into the wallet |
 | `sync` | `syncCosignDeliveries` | ✓ | Pull cosign-wrapped BSV21 deliveries from a MessageBox and internalize them into the wallet |
 | `sync` | `syncMessages` |  | Sync incoming paymail payments from the message box into the wallet |
-| `sync` | `syncTransactionInbox` |  | Collect the transaction-delivery message box: BRC-232 deliveries (1Color tokens, submitted to their overlay topic first; BRC-29 outputs) and BRC-169 handle payments, internalized into the wallet |
+| `sync` | `syncTransactionInbox` |  | Collect the transaction-delivery message box: BRC-232 deliveries (1Color tokens, submitted to their overlay topic first; OpNS names, checked with and submitted to the name overlay first; BRC-29 outputs) and BRC-169 handle payments, internalized into the wallet |
 | `tokens` | `authorities1Color` |  | This wallet's unspent 1Color (BRC-162) authority outputs for an asset, read through the wallet's BRC-207 color module, with its value balance: what `mint1Color` and `endAuthority1Color` can act on |
 | `tokens` | `burn1Color` |  | Burn 1Color (BRC-162) tokens through the wallet's BRC-207 color module: spends this wallet's value outputs covering `amount` with no output for the difference, which is what destroys them |
 | `tokens` | `buyBsv21` | ✓ | Purchase BSV21 tokens from the marketplace |

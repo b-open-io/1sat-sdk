@@ -212,16 +212,23 @@ Tags (`--tags a,b,c`) land on the on-chain post's MAP payload and on the wallet 
 
 ```bash
 bunx @1sat/cli opns lookup [--limit] [--offset] [--ids] [--names] [--tags] …
-bunx @1sat/cli opns register --id <id> --domain <hostname> [--name <n>] [--avatar <txid_vout>]
-bunx @1sat/cli opns deregister --id <id>
-bunx @1sat/cli opns sell --id <id> --price <sats> [--pay-address <addr>]
-bunx @1sat/cli opns cancel-listing --id <id>
-bunx @1sat/cli opns send --id <id> --to <addr|identityKey>
-bunx @1sat/cli opns buy --outpoint <txid.vout> [--beef …]
-bunx @1sat/cli opns internalize --beef <file|hex|base64> [--key-id 1sat 0]
+bunx @1sat/cli opns register --id <id> --domain <hostname> [--name <n>] [--avatar <txid_vout>] [--opns-overlay <root>]
+bunx @1sat/cli opns deregister --id <id> [--opns-overlay <root>]
+bunx @1sat/cli opns sell --id <id> --price <sats> [--pay-address <addr>] [--opns-overlay <root>]
+bunx @1sat/cli opns cancel-listing --id <id> [--opns-overlay <root>]
+bunx @1sat/cli opns send --id <id> --to <handle|identityKey|address|self> [--memo <text>] [--opns-overlay <root>]
+bunx @1sat/cli opns buy --outpoint <txid.vout> [--beef …] [--opns-overlay <root>]
+bunx @1sat/cli opns internalize --beef <file|hex|base64> [--key-id <keyID>]
+bunx @1sat/cli opns collect --opns-overlay <root>
+bunx @1sat/cli messagebox sync [--overlay <url>] [--opns-overlay <root>]
 ```
 
 Print **id**, name, outpoint on lookup. Wallet spends: `--id` only.
+
+- `<root>` is the OpNS name instance's root URL. The SDK's name actions submit to no name overlay: with `--opns-overlay` the command submits the signed transaction to `tm_opns` at `<root>/overlay/submit` and prints the STEAK; without it, it prints `not submitted to a name overlay`.
+- `send --to` a handle delivers the name to the handle's transaction-delivery box and does not broadcast; the recipient publishes it (`messagebox sync --opns-overlay <root>` checks each delivered name with the instance and submits it to `tm_opns` before filing it). An identity key, an address or `self` is broadcast as before.
+- `sell` pays the sale to a BRC-29 payout derived from the listed outpoint; `opns collect` asks the instance once which listings were bought and takes each payout in. A sale paid to `--pay-address` is not collected.
+- `internalize` without `--key-id` files the mint under `[1,'opns name']`, key ID = the name; `--key-id` keeps the old `1sat` tuple with that key ID.
 
 ### Sweep / Import
 

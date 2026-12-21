@@ -18,6 +18,8 @@ Never pass a bare name string to `registerOpns` as if it creates the name.
 ## What is OpNS?
 
 - Names are ordinal inscriptions (1-sat) with content type `application/op-ns`
+- Name keys: BRC-42 protocol `[1, 'opns name']` (`OPNS_NAME_PROTOCOL`), key ID = the name for a mint receipt, else the outpoint the name was spent from
+- The SDK's name actions submit to no name overlay: each answers its signed transaction (`tx`, Atomic BEEF) and the caller submits it to `tm_opns` at its name instance (`<root>/overlay/submit`). The CLI does this with `--opns-overlay <root>`
 - Published names are locked in the plain signed PushDrop whose fields are key/value pairs: `identity` (pubkey) + `profile` (DAG-CBOR `{ domain, name?, avatar? }`), optionally followed by an inscription. Field codecs are in `@1sat/utils` (`encodeProfile`/`decodeProfile`, `isIdentityKey`, `fieldPairs`); `registerOpns` owns the layout — spec: `docs/protocols/opns-paymail-bind.md`
 - Overlay tracks the mine tree; ORDFS resolves ordinal-level state
 - Genesis: `58b7558ea379f24266c7e2f5fe321992ad9a724fd7a87423ba412677179ccb25`
@@ -31,12 +33,15 @@ External buys take **`outpoint`** + optional **`inputBEEF`** (else services fetc
 |--------|-------------|
 | `listOpns` | List owned names (metadata/tags default; optional BEEF) |
 | `internalizeOpns` | File foreign mint AtomicBEEF → OPNS basket + full tags |
-| `registerOpns` | Publish identity + profile fields (`{ id, profile: { domain, name?, avatar? }, inscription? }`) |
+| `registerOpns` | Publish identity + profile fields (`{ id, profile: { domain, name?, avatar? }, inscription?, outputs?, noSend? }`) |
 | `deregisterOpns` | Clear identity bind (`{ id }`) |
-| `sellOpns` | List for sale (`{ id, price, payAddress? }`) |
-| `sendOpns` | Send to counterparty or address (`{ id, counterparty? \| address? }`) |
+| `sellOpns` | List for sale; pays the BRC-29 payout unless `payAddress` (`{ id, price, payAddress? }`) |
+| `sendOpns` | Send to exactly one of a handle, an identity key, an address or self (`{ id, handle? \| counterparty? \| address?, memo? }`) |
 | `cancelOpnsListing` | Cancel listing back into OPNS basket (`{ id }`) |
 | `buyOpns` | Buy external listing → file OPNS basket (`{ outpoint, inputBEEF?, name?, origin? }`) |
+| `collectOpnsSales` | Take in sold listings' payouts: one spender query to the name instance (`{ opnsOverlay }`) |
+
+Receiving a name sent to a handle: `syncTransactionInbox({ opnsOverlay })` (section below).
 
 
 ## Claim or Buy at 1sat.name
@@ -112,14 +117,56 @@ Self-moves: `id` → one `loadBasketOutputBeef` → `ordinalSeedTags` + domain t
 ```typescript
 import { sellOpns, sendOpns, cancelOpnsListing } from '@1sat/actions'
 
-// payAddress optional — default P1SAT keyID `1sat 0`
+// Pays the seller's BRC-29 payout: prefix = the listed outpoint (36 bytes,
+// base64), suffix = 'payout' (base64), counterparty self. payAddress
+// overrides it (such a sale is not collected by collectOpnsSales).
 await sellOpns.execute(ctx, { id, price: 100_000 })
 
+// Exactly one destination:
+await sendOpns.execute(ctx, { id, handle: 'bob@1sat.name', memo: 'yours' })
+await sendOpns.execute(ctx, { id, counterparty: '02abc...' }) // or 'self'
 await sendOpns.execute(ctx, { id, address: '1Recipient...' })
-// or { id, counterparty: '02abc...' }
 
 await cancelOpnsListing.execute(ctx, { id })
 ```
+
+A **handle** send is not broadcast: the action is built `noSend` with the
+label `p nosend expiry never` and the transaction is delivered as a BRC-232
+body to the handle's `transaction-delivery` box (`delivered: 'envelope'`).
+The recipient publishes it. The output pays
+`[1,'opns name']` / key ID = the spent outpoint / counterparty = the
+recipient. An **identity key** or `self` uses the same tuple and is
+broadcast; an **address** is a plain P2PKH, broadcast. Adapter (draft):
+`docs/protocols/opns-transaction-delivery.md`.
+
+### Receive a name sent to a handle
+
+```typescript
+import { syncTransactionInbox } from '@1sat/actions'
+
+await syncTransactionInbox.execute(ctx, { opnsOverlay: 'https://<name instance>' })
+```
+
+For each delivered name: find the input its satoshi comes from, ask
+`GET <root>/opns/output/<txid>.<vout>` (404 → skipped), check 1 satoshi and
+the derived key, submit to `tm_opns` at `<root>/overlay`, then file into
+`opns` with the overlay's name and origin. The message's tags are never
+read. Without `opnsOverlay` name deliveries stay in the box
+(`overlay-required`).
+
+### Collect sales
+
+```typescript
+import { collectOpnsSales } from '@1sat/actions'
+
+const { collected, cancelled, skipped, error } =
+  await collectOpnsSales.execute(ctx, { opnsOverlay: 'https://<name instance>' })
+```
+
+One `ls_opns` `spender` query for every listing paid to the derived
+payout; a purchase's payout is internalized as a `wallet payment` (sender =
+own identity key). Call it when the user opens the page, or from the CLI
+(`opns collect`); not from a poller.
 
 Use **`cancelOpnsListing`**, not generic `cancelOrdinalListing`, so filing stays in OPNS.
 
