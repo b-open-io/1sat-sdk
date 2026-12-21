@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { OPNS_NAME_PROTOCOL } from '@1sat/types'
 import {
+	Beef,
 	type CreateActionArgs,
 	EncryptedMessage,
 	Hash,
@@ -13,6 +14,7 @@ import {
 	Transaction,
 	UnlockingScript,
 	Utils,
+	type WalletAction,
 	type WalletInterface,
 	type WalletOutput,
 } from '@bsv/sdk'
@@ -22,7 +24,7 @@ import { signEnvelope } from '../metanet/envelope.js'
 import { syncTransactionInbox } from '../metanet/receive.js'
 import { messageRelay } from '../metanet/relay.js'
 import { createContext } from '../types.js'
-import { sendOpns } from './index.js'
+import { deliverOpns, sendOpns } from './index.js'
 
 const SENDER = PrivateKey.fromHex('41'.repeat(32))
 const SENDER_ID = SENDER.toPublicKey().toString()
@@ -75,6 +77,62 @@ const nameRow: WalletOutput = {
 	}),
 }
 
+// The funding coin the sender's transfer spends.
+const FUNDING = proven([{ satoshis: 1000 }])
+
+/** What the sender's wallet built: the transaction and its createAction args. */
+let built: { tx: Transaction; args: CreateActionArgs } | undefined
+
+/**
+ * The sender's action as a toolbox `listActions` gives it: inputs in an
+ * order that is not the transaction's (reversed), no transaction bytes.
+ */
+function listedAction(): WalletAction {
+	if (!built) throw new Error('nothing built')
+	const { tx, args } = built
+	return {
+		txid: tx.id('hex'),
+		satoshis: 0,
+		status: 'nosend',
+		isOutgoing: true,
+		description: args.description,
+		labels: args.labels ?? [],
+		version: tx.version,
+		lockTime: tx.lockTime,
+		inputs: tx.inputs
+			.map((input) => ({
+				sourceOutpoint: `${input.sourceTXID ?? input.sourceTransaction?.id('hex')}.${input.sourceOutputIndex}`,
+				sourceSatoshis:
+					input.sourceTransaction?.outputs[input.sourceOutputIndex].satoshis ??
+					0,
+				unlockingScript: input.unlockingScript?.toHex(),
+				inputDescription: '',
+				sequenceNumber: input.sequence ?? 0xffffffff,
+			}))
+			.reverse(),
+		outputs: tx.outputs.map((o, outputIndex) => ({
+			satoshis: o.satoshis ?? 0,
+			lockingScript: o.lockingScript.toHex(),
+			spendable: false,
+			tags: [],
+			outputIndex,
+			outputDescription: '',
+			basket: '',
+		})),
+	}
+}
+
+/** Services fake: the BEEF of the two parents. */
+const services = {
+	getBeefForTxid: async (txid: string) => {
+		const parent = [NAME_PARENT, FUNDING].find((t) => t.id('hex') === txid)
+		if (!parent) throw new Error(`unknown parent ${txid}`)
+		const beef = new Beef()
+		beef.mergeTransaction(parent)
+		return beef
+	},
+}
+
 /**
  * Sender wallet: the transfer spends the name coin first, then a funding
  * coin; the requested outputs, then change. `nameSats` overrides the name
@@ -83,13 +141,20 @@ const nameRow: WalletOutput = {
 function senderContext(nameSats?: number) {
 	const proto = new ProtoWallet(SENDER)
 	const wallet = Object.assign(Object.create(proto), {
+		listActions: async (args: { labels: string[] }) => {
+			const actions =
+				built && args.labels.every((l) => built?.args.labels?.includes(l))
+					? [listedAction()]
+					: []
+			return { actions, totalActions: actions.length }
+		},
 		listOutputs: async () => ({
 			outputs: [nameRow],
 			BEEF: [1],
 			totalOutputs: 1,
 		}),
 		createAction: async (args: CreateActionArgs) => {
-			const funding = proven([{ satoshis: 1000 }])
+			const funding = FUNDING
 			const tx = new Transaction()
 			tx.addInput({
 				sourceTransaction: NAME_PARENT,
@@ -108,20 +173,43 @@ function senderContext(nameSats?: number) {
 				})
 			}
 			tx.addOutput({ lockingScript: new LockingScript([]), satoshis: 990 })
+			built = { tx, args }
 			return { txid: tx.id('hex'), tx: tx.toAtomicBEEF() }
 		},
 	}) as WalletInterface
-	return createContext(wallet)
+	return createContext(wallet, { services: services as never })
 }
 
-/** Recipient wallet: ProtoWallet crypto plus a recorded internalizeAction. */
+/**
+ * Recipient wallet: ProtoWallet crypto, a recorded internalizeAction, and
+ * the `opns` rows it filed (kept across syncs in `held`).
+ */
 function recipientContext() {
 	const internalized: InternalizeActionArgs[] = []
 	const wallet = Object.assign(Object.create(new ProtoWallet(RECIPIENT)), {
 		internalizeAction: async (args: InternalizeActionArgs) => {
 			log.push('internalize')
 			internalized.push(args)
+			const txid = Transaction.fromAtomicBEEF(args.tx).id('hex')
+			for (const o of args.outputs) {
+				const r = o.insertionRemittance
+				if (r?.basket !== 'opns') continue
+				held.push({
+					outpoint: `${txid}.${o.outputIndex}`,
+					satoshis: 1,
+					spendable: true,
+					tags: r.tags ?? [],
+				})
+			}
 			return { accepted: true }
+		},
+		listOutputs: async (args: { basket: string; tags?: string[] }) => {
+			const outputs = held.filter(
+				(o) =>
+					args.basket === 'opns' &&
+					(args.tags ?? []).every((t) => o.tags?.includes(t)),
+			)
+			return { outputs, totalOutputs: outputs.length }
 		},
 	}) as WalletInterface
 	return { ctx: createContext(wallet), internalized }
@@ -136,6 +224,10 @@ interface Stored {
 }
 const relayed: Stored[] = []
 const acknowledged: string[] = []
+const held: WalletOutput[] = []
+/** Acknowledged messages, gone from the box. */
+const removed: string[] = []
+let relayDown = false
 const log: string[] = []
 let routeAnswer: { name: string; origin: string } | null = null
 let admit: number[] = [0]
@@ -145,6 +237,10 @@ const realFetch = globalThis.fetch
 beforeEach(() => {
 	relayed.length = 0
 	acknowledged.length = 0
+	held.length = 0
+	removed.length = 0
+	relayDown = false
+	built = undefined
 	log.length = 0
 	routeAnswer = { name: 'alice', origin: OVERLAY_ORIGIN }
 	admit = [0]
@@ -156,6 +252,7 @@ beforeEach(() => {
 			messageBox: string,
 			body: Uint8Array,
 		) => {
+			if (relayDown) throw new Error('messagebox down')
 			relayed.push({
 				recipient,
 				messageBox,
@@ -171,7 +268,12 @@ beforeEach(() => {
 		) => {
 			const { publicKey } = await wallet.getPublicKey({ identityKey: true })
 			return relayed
-				.filter((m) => m.recipient === publicKey && m.messageBox === messageBox)
+				.filter(
+					(m) =>
+						m.recipient === publicKey &&
+						m.messageBox === messageBox &&
+						!removed.includes(m.messageId),
+				)
 				.map((m) => ({
 					messageId: m.messageId,
 					body: m.body,
@@ -184,6 +286,7 @@ beforeEach(() => {
 			ids: string[],
 		) => {
 			acknowledged.push(...ids)
+			removed.push(...ids)
 			return { status: 'success' }
 		},
 	})
@@ -205,6 +308,23 @@ beforeEach(() => {
 					domain: 'names.example',
 					identityKey: RECIPIENT_ID,
 					certificate: { subject: RECIPIENT_ID },
+					messagebox: BOX,
+					ttl: 3600,
+					revoked: false,
+				}),
+			)
+		}
+		if (
+			u ===
+			'https://names.example/.well-known/metanet-handles/resolve?handle=eve'
+		) {
+			return new Response(
+				JSON.stringify({
+					metanetHandles: '1.0',
+					handle: 'eve',
+					domain: 'names.example',
+					identityKey: MALLORY.toPublicKey().toString(),
+					certificate: { subject: MALLORY.toPublicKey().toString() },
 					messagebox: BOX,
 					ttl: 3600,
 					revoked: false,
@@ -399,5 +519,155 @@ describe('an OpNS name sent to a handle and received', () => {
 		])
 		expect(log).toEqual([])
 		expect(internalized).toEqual([])
+	})
+})
+
+describe('a built handle send delivered again (deliverOpns)', () => {
+	/** A handle send whose delivery failed: built, not delivered. */
+	async function failedSend() {
+		relayDown = true
+		const res = await sendOpns.execute(senderContext(), {
+			id: 'name-id',
+			handle: HANDLE,
+			usePermissionModule: true,
+		})
+		relayDown = false
+		expect(res.error).toStartWith('delivery-failed: ')
+		expect(res.txid).toBeDefined()
+		expect(res.tx).toBeDefined()
+		expect(relayed).toEqual([])
+		return res
+	}
+
+	test('the send keeps the handle on its action', async () => {
+		await failedSend()
+		expect(built?.args.labels).toContain('opns send @bob@names.example')
+		expect(built?.args.labels).toContain('p nosend expiry never')
+	})
+
+	test('from the returned tx: the same transaction is delivered and received', async () => {
+		const sent = await failedSend()
+		const res = await deliverOpns.execute(senderContext(), {
+			tx: sent.tx,
+			handle: 'bob@names.example',
+			tags: ['opns', 'name:alice'],
+			memo: 'yours',
+		})
+		expect(res).toEqual({ txid: sent.txid, tx: sent.tx, delivered: 'envelope' })
+		expect(relayed).toHaveLength(1)
+		const { res: got, internalized } = await sync()
+		expect(got.skipped).toEqual([])
+		expect(got.received[0].names).toEqual(['alice'])
+		expect(Transaction.fromAtomicBEEF(internalized[0].tx).id('hex')).toBe(
+			sent.txid ?? '',
+		)
+	})
+
+	test('from the txid alone: rebuilt from the wallet (inputs out of order), the handle read from the label', async () => {
+		const sent = await failedSend()
+		const res = await deliverOpns.execute(senderContext(), {
+			txid: sent.txid,
+		})
+		expect(res.error).toBeUndefined()
+		expect(res.delivered).toBe('envelope')
+		expect(res.txid).toBe(sent.txid)
+		expect(Transaction.fromAtomicBEEF(res.tx ?? []).id('hex')).toBe(
+			sent.txid ?? '',
+		)
+		const { res: got } = await sync()
+		expect(got.skipped).toEqual([])
+		expect(got.received[0].txid).toBe(sent.txid ?? '')
+	})
+
+	test('a txid this wallet did not build as a handle send: not found, nothing sent', async () => {
+		await failedSend()
+		const res = await deliverOpns.execute(senderContext(), {
+			txid: 'ab'.repeat(32),
+		})
+		expect(res).toEqual({ error: 'action-not-found' })
+		expect(relayed).toEqual([])
+	})
+
+	test('a handle of another identity than the output is locked for: refused, nothing sent', async () => {
+		const sent = await failedSend()
+		const res = await deliverOpns.execute(senderContext(), {
+			tx: sent.tx,
+			handle: 'eve@names.example',
+		})
+		expect(res).toEqual({ txid: sent.txid, error: 'recipient-key-mismatch' })
+		expect(relayed).toEqual([])
+	})
+
+	test('the delivery fails again: the same txid and tx come back, nothing built', async () => {
+		const sent = await failedSend()
+		built = undefined
+		relayDown = true
+		const res = await deliverOpns.execute(senderContext(), {
+			tx: sent.tx,
+			handle: HANDLE,
+		})
+		expect(res.txid).toBe(sent.txid)
+		expect(res.tx).toEqual(sent.tx)
+		expect(res.error).toBe('delivery-failed: messagebox down')
+		expect(built).toBeUndefined()
+	})
+
+	test('exactly one of tx or txid', async () => {
+		const sent = await failedSend()
+		expect(
+			await deliverOpns.execute(senderContext(), {
+				tx: sent.tx,
+				txid: sent.txid,
+				handle: HANDLE,
+			}),
+		).toEqual({ error: 'must-provide-exactly-one-of-tx-or-txid' })
+		expect(await deliverOpns.execute(senderContext(), {})).toEqual({
+			error: 'must-provide-exactly-one-of-tx-or-txid',
+		})
+	})
+})
+
+describe('a second copy of a delivered name', () => {
+	test('in the same sync: one filed, the copy acknowledged, nothing submitted twice', async () => {
+		const sent = await send()
+		await deliverOpns.execute(senderContext(), {
+			tx: sent.tx,
+			handle: HANDLE,
+		})
+		log.length = 0
+		const { res, internalized } = await sync()
+		expect(res.skipped).toEqual([])
+		expect(acknowledged).toEqual(['m1', 'm2'])
+		expect(internalized).toHaveLength(1)
+		expect(res.received[0].alreadyHeld).toBeUndefined()
+		expect(res.received[1]).toMatchObject({
+			messageId: 'm2',
+			txid: sent.txid,
+			names: ['alice'],
+			alreadyHeld: true,
+		})
+		expect(log).toEqual([
+			`route ${NAME_OUTPOINT}`,
+			'submit tm_opns',
+			'internalize',
+			`route ${NAME_OUTPOINT}`,
+		])
+	})
+
+	test('in a later sync: acknowledged, not submitted or filed again', async () => {
+		const sent = await send()
+		await sync()
+		await deliverOpns.execute(senderContext(), {
+			tx: sent.tx,
+			handle: HANDLE,
+		})
+		acknowledged.length = 0
+		log.length = 0
+		admit = []
+		const { res, internalized } = await sync()
+		expect(res.skipped).toEqual([])
+		expect(acknowledged).toEqual(['m2'])
+		expect(internalized).toEqual([])
+		expect(log).toEqual([`route ${NAME_OUTPOINT}`])
 	})
 })

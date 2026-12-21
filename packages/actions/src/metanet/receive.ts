@@ -116,6 +116,11 @@ export interface TransactionInboxReceipt {
 	assetIds: string[]
 	/** OpNS names received, as the name overlay named them */
 	names?: string[]
+	/**
+	 * The delivery's names were already taken in (held in `opns` at these
+	 * outpoints): nothing was filed again; the copy is acknowledged.
+	 */
+	alreadyHeld?: true
 }
 
 export interface SyncTransactionInboxResult {
@@ -142,7 +147,7 @@ interface NameReceipt {
  * The outpoint a name output's satoshi comes from (BRC-159), with the input
  * values read from the source transactions in the BEEF.
  */
-function nameSourceOutpoint(
+export function nameSourceOutpoint(
 	beef: Beef,
 	subject: Transaction,
 	outputIndex: number,
@@ -254,6 +259,35 @@ async function internalizeEnvelopePayment(
 }
 
 /**
+ * Whether every received name output (`<txid>.<outputIndex>`) is already
+ * held in `opns`, read by its `name:` tag.
+ */
+async function namesHeld(
+	wallet: Pick<WalletInterface, 'listOutputs'>,
+	txid: string,
+	names: NameReceipt[],
+): Promise<boolean> {
+	for (const { name, outputIndex } of names) {
+		const outpoint = `${txid}.${outputIndex}`
+		let held = false
+		for (let offset = 0; !held; ) {
+			const page = await wallet.listOutputs({
+				basket: OPNS_BASKET,
+				tags: [`name:${name}`],
+				tagQueryMode: 'all',
+				limit: 1000,
+				offset,
+			})
+			held = page.outputs.some((o) => o.outpoint === outpoint)
+			offset += page.outputs.length
+			if (page.outputs.length === 0 || offset >= page.totalOutputs) break
+		}
+		if (!held) return false
+	}
+	return true
+}
+
+/**
  * Internalize one BRC-232 delivery body, whole or not at all: map its
  * entries, submit each 1Color asset's transaction to `tm_color_<assetId>` at
  * that asset's overlay and require admission of the received outputs, check
@@ -267,11 +301,19 @@ async function internalizeEnvelopePayment(
  * refuses it
  */
 export async function internalizeTransactionDelivery(
-	wallet: Pick<WalletInterface, 'internalizeAction' | 'getPublicKey'>,
+	wallet: Pick<
+		WalletInterface,
+		'internalizeAction' | 'getPublicKey' | 'listOutputs'
+	>,
 	overlay: string | OverlayFor | undefined,
 	body: Uint8Array,
 	opns?: { sender: string; overlay?: string },
-): Promise<{ txid: string; assetIds: string[]; names?: string[] }> {
+): Promise<{
+	txid: string
+	assetIds: string[]
+	names?: string[]
+	alreadyHeld?: true
+}> {
 	const delivery = decodeTransactionDelivery(body)
 	const txid = Utils.toHex(Array.from(delivery.txid))
 	const beef = Beef.fromBinary(Array.from(delivery.beef))
@@ -381,6 +423,21 @@ export async function internalizeTransactionDelivery(
 					throw new InboxSkipError(`${topic} did not admit ${txid}.${i}`)
 				}
 			}
+		}
+	}
+
+	// A copy of a name delivery this wallet already took in (the same name
+	// outputs held in `opns`) is acknowledged, not submitted or filed again.
+	if (
+		names.length > 0 &&
+		outputs.length === 0 &&
+		(await namesHeld(wallet, txid, names))
+	) {
+		return {
+			txid,
+			assetIds: [],
+			names: names.map((n) => n.name),
+			alreadyHeld: true,
 		}
 	}
 
@@ -513,7 +570,7 @@ export const syncTransactionInbox: Action<
 							'a BRC-232 delivery requires the envelope contentHash',
 						)
 					}
-					const { txid, assetIds, names } =
+					const { txid, assetIds, names, alreadyHeld } =
 						await internalizeTransactionDelivery(
 							ctx.wallet,
 							input.overlayFor ?? input.overlay,
@@ -526,6 +583,7 @@ export const syncTransactionInbox: Action<
 						sender,
 						assetIds,
 						...(names && { names }),
+						...(alreadyHeld && { alreadyHeld }),
 					}
 				}
 				throw new InboxSkipError(
