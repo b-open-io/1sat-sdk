@@ -98,6 +98,17 @@ In order; any failure leaves the message unacknowledged and stores nothing:
 
 The message's `tags` are never read, compared or warned on.
 
+### Re-delivery
+
+The same transaction may be delivered more than once. The sender's action is
+a `never` action and cannot be aborted, so a delivery that failed is made
+again with the same signed transaction to the same recipient, never a second
+transaction (`deliverOpns`; the action keeps the label
+`opns send <handle>`). A re-delivery's `tags` are what its caller passes, or
+none. A receiver acknowledges a copy of what it already took in: after step
+4, when every name output of the body is already held in its `opns` basket,
+it acknowledges the message without submitting or filing it again.
+
 ## 6. What a name overlay must serve
 
 The receiver is configured with the name instance's root URL

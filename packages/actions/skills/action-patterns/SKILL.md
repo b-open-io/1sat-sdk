@@ -146,7 +146,7 @@ const tools = actionRegistry.toMcpTools()
 The complete, generated list of all actions:
 
 <!-- ACTION-INDEX -->
-_61 actions, generated from the registry — do not edit by hand._
+_62 actions, generated from the registry — do not edit by hand._
 
 | Category | Action | Services | Purpose |
 |----------|--------|:--------:|---------|
@@ -167,6 +167,7 @@ _61 actions, generated from the registry — do not edit by hand._
 | `opns` | `buyOpns` | ✓ | Purchase an OpNS name listing into the OPNS basket |
 | `opns` | `cancelOpnsListing` |  | Cancel an OpNS name listing back into the OPNS basket |
 | `opns` | `collectOpnsSales` |  | Collect sold OpNS listings: one bulk ls_opns spender query to the name overlay, then each purchase payout is internalized as a BRC-29 wallet payment |
+| `opns` | `deliverOpns` |  | Deliver a built OpNS handle send again: the same signed transaction to the same recipient (from its Atomic BEEF or rebuilt from the wallet by txid) |
 | `opns` | `deregisterOpns` |  | Remove identity bind from an OpNS name (self-transfer to P2PKH) |
 | `opns` | `internalizeOpns` |  | Internalize a foreign-created OpNS mint (AtomicBEEF) into the OPNS basket (key default [1,"opns name"], key ID = the name, counterparty self) |
 | `opns` | `listOpns` |  | List OpNS names from the wallet (metadata by default; optional BEEF) |

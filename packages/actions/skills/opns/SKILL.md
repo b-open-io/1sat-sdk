@@ -40,6 +40,7 @@ External buys take **`outpoint`** + optional **`inputBEEF`** (else services fetc
 | `cancelOpnsListing` | Cancel listing back into OPNS basket (`{ id }`) |
 | `buyOpns` | Buy external listing → file OPNS basket (`{ outpoint, inputBEEF?, name?, origin? }`) |
 | `collectOpnsSales` | Take in sold listings' payouts: one spender query to the name instance (`{ opnsOverlay }`) |
+| `deliverOpns` | Deliver a built handle send again: the same transaction (`{ tx, handle }` or `{ txid }`, `memo?`, `tags?`) |
 
 Receiving a name sent to a handle: `syncTransactionInbox({ opnsOverlay })` (section below).
 
@@ -133,7 +134,21 @@ await cancelOpnsListing.execute(ctx, { id })
 A **handle** send is not broadcast: the action is built `noSend` with the
 label `p nosend expiry never` and the transaction is delivered as a BRC-232
 body to the handle's `transaction-delivery` box (`delivered: 'envelope'`).
-The recipient publishes it. The output pays
+The recipient publishes it. The action keeps the label
+`opns send <handle>`. A `never` action cannot be aborted: when the delivery
+fails (`{ txid, tx, error: 'delivery-failed: …' }`) deliver the SAME
+transaction again, when the caller chooses:
+
+```typescript
+import { deliverOpns } from '@1sat/actions'
+
+await deliverOpns.execute(ctx, { tx, handle: 'bob@1sat.name' }) // the returned tx
+await deliverOpns.execute(ctx, { txid })                         // after a reload: rebuilt from the wallet
+```
+
+It resolves the handle again and refuses (`recipient-key-mismatch`) unless the
+name output pays the key derived for that identity. Tags are the caller's
+(none when not given). The output pays
 `[1,'opns name']` / key ID = the spent outpoint / counterparty = the
 recipient. An **identity key** or `self` uses the same tuple and is
 broadcast; an **address** is a plain P2PKH, broadcast. Adapter (draft):
@@ -152,7 +167,8 @@ For each delivered name: find the input its satoshi comes from, ask
 the derived key, submit to `tm_opns` at `<root>/overlay`, then file into
 `opns` with the overlay's name and origin. The message's tags are never
 read. Without `opnsOverlay` name deliveries stay in the box
-(`overlay-required`).
+(`overlay-required`). A copy of a name this wallet already holds in `opns`
+is acknowledged (`alreadyHeld: true`), not submitted or filed again.
 
 ### Collect sales
 
