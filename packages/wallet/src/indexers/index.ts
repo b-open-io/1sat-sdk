@@ -20,6 +20,7 @@ export {
 export { SigmaIndexer, type Sigma } from './SigmaIndexer.js'
 export { MapIndexer } from './MapIndexer.js'
 export { OriginIndexer, type Origin } from './OriginIndexer.js'
+export { oneSatSourceInput } from './oneSatSource.js'
 export { Bsv21Indexer, deriveFundAddress, type Bsv21 } from './Bsv21Indexer.js'
 export { OrdLockIndexer, Listing } from './OrdLockIndexer.js'
 export { OpNSIndexer } from './OpNSIndexer.js'

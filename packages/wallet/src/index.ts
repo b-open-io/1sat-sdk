@@ -36,6 +36,7 @@ export {
 	LockIndexer,
 	Listing,
 	MapIndexer,
+	oneSatSourceInput,
 	OpNSIndexer,
 	OrdLockIndexer,
 	OriginIndexer,

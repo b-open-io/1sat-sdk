@@ -29,5 +29,11 @@ export {
 	type OpnsOriginResult,
 	type OpnsMineResult,
 } from './OpnsClient.js'
+export {
+	type NameAt,
+	NameOverlayClient,
+	type NameSpender,
+	type NameSpenders,
+} from './NameOverlayClient.js'
 export { OverlayClient } from './OverlayClient.js'
 export { OneSatServices, type OneSatServicesSdk } from './OneSatServices.js'

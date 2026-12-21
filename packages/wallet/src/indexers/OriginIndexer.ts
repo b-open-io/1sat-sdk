@@ -1,17 +1,18 @@
 import { HttpError, type OneSatServices } from '@1sat/client'
 import {
-	type IndexSummary,
 	Indexer,
+	type IndexSummary,
 	OPNS_BASKET,
 	ORDINALS_BASKET,
+	ordinalTagsFromMetadata,
 	type ParseContext,
 	type ParseResult,
 	type Txo,
-	ordinalTagsFromMetadata,
 } from '@1sat/types'
 import type { Inscription } from './InscriptionIndexer.js'
-import type { Sigma } from './SigmaIndexer.js'
+import { oneSatSourceInput } from './oneSatSource.js'
 import { parseAddress } from './parseAddress.js'
+import type { Sigma } from './SigmaIndexer.js'
 
 export interface Origin {
 	outpoint?: string
@@ -145,13 +146,8 @@ export class OriginIndexer extends Indexer {
 	 * This determines whether each is a new origin or a transfer.
 	 */
 	private async resolveOrigins(ctx: ParseContext): Promise<void> {
-		// Calculate satoshi positions for all outputs
-		const satPositions: bigint[] = []
-		let cumulative = 0n
-		for (const txo of ctx.txos) {
-			satPositions.push(cumulative)
-			cumulative += BigInt(txo.output.satoshis || 0)
-		}
+		const inputSatoshis = ctx.spends.map((spend) => spend.output.satoshis || 0)
+		const outputSatoshis = ctx.txos.map((txo) => txo.output.satoshis || 0)
 
 		// Process each output that has origin data
 		for (let vout = 0; vout < ctx.txos.length; vout++) {
@@ -160,27 +156,10 @@ export class OriginIndexer extends Indexer {
 			if (!originData) continue
 
 			const origin = originData.data as Origin
-			const outSat = satPositions[vout]
-
-			// Track accumulated input satoshis to find which input contains our satoshi
-			let satsIn = 0n
-			let sourceOutpoint: string | undefined
-
-			for (const spend of ctx.spends) {
-				const spendSatoshis = BigInt(spend.output.satoshis || 0)
-				// Check if this input's satoshi range contains our output's satoshi
-				if (satsIn === outSat && spendSatoshis === 1n) {
-					sourceOutpoint = spend.outpoint.toString()
-					break
-				}
-
-				satsIn += spendSatoshis
-
-				// If we've passed our satoshi position, this is a new origin
-				if (satsIn > outSat) {
-					break
-				}
-			}
+			// The input holding this output's satoshi, if any (else a new origin)
+			const vin = oneSatSourceInput(inputSatoshis, outputSatoshis, vout)
+			const sourceOutpoint =
+				vin === undefined ? undefined : ctx.spends[vin].outpoint.toString()
 
 			if (sourceOutpoint) {
 				// Transfer - resolve origin + type via OrdFS. Seq 0 is the origin
