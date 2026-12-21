@@ -6,28 +6,30 @@
  * Ingress (internalizeOpns / buyOpns) stamps full tags including id:.
  */
 
+import { resolveHandle } from '@1sat/client'
 import { Inscription, OpNS, OrdLockV2 } from '@1sat/templates'
 import {
+	BRC29_PROTOCOL_ID,
+	buildInputAssetLabel,
+	formatOrdinalOutpoint,
 	IDENTITY_FIELD,
 	OPNS_BASKET,
-	BRC29_PROTOCOL_ID,
 	OPNS_NAME_PROTOCOL,
 	OPNS_PAYOUT_SUFFIX,
 	OPNS_PUBLISHED_TAG,
 	OPNS_REGISTER_COUNTERPARTY,
 	OPNS_REGISTER_SIG_PLACEHOLDER_LEN,
 	ORDLOCK_V2_TAG,
-	P1SAT_PROTOCOL,
-	PROFILE_FIELD,
-	buildInputAssetLabel,
-	formatOrdinalOutpoint,
 	outpointToWire,
+	PROFILE_FIELD,
 	parseOutpoint,
 	readAssetIdTag,
+	TRANSACTION_DELIVERY_BOX,
 } from '@1sat/types'
 import { encodeProfile } from '@1sat/utils'
 import {
 	type BEEF,
+	Beef,
 	type CreateActionArgs,
 	type CreateActionOutput,
 	P2PKH,
@@ -40,13 +42,15 @@ import {
 	type WalletProtocol,
 } from '@bsv/sdk'
 import { prepareP1SatArgs } from '../apply/index.js'
+import { sendEnvelope } from '../metanet/deliver.js'
+import { encodeTransactionDeliveryMime } from '../metanet/delivery.js'
+import type { OrdinalTransferDelivery } from '../ordinals/index.js'
 import {
-	buildOrdLockScript,
 	buildOrdinalTransferDelivery,
+	buildOrdLockScript,
 	buyOrdinal,
 	deriveCancelAddressInternal,
 } from '../ordinals/index.js'
-import type { OrdinalTransferDelivery } from '../ordinals/index.js'
 import type { Action, ActionOptions, OneSatContext } from '../types.js'
 import {
 	executeTrackedAction,
@@ -72,6 +76,8 @@ export interface OpnsOperationResponse {
 	 */
 	tx?: number[]
 	deliveries?: OrdinalTransferDelivery[]
+	/** `envelope`: a handle send, delivered to the recipient's messagebox */
+	delivered?: 'envelope'
 	error?: string
 }
 
@@ -141,9 +147,20 @@ export interface SellOpnsRequest extends OpnsIdInput {
 	payAddress?: string
 }
 
+/** Exactly one destination: `handle`, `counterparty` or `address`. */
 export interface SendOpnsRequest extends OpnsIdInput {
+	/**
+	 * BRC-169 handle (`@handle@domain`): the transfer is built noSend
+	 * (`p nosend expiry never`) and delivered to the handle's
+	 * `transaction-delivery` box; the recipient publishes it.
+	 */
+	handle?: string
+	/** `'self'`, or the recipient's identity key (broadcast, not delivered) */
 	counterparty?: string
+	/** P2PKH address (broadcast) */
 	address?: string
+	/** BRC-232 memo; handle sends only */
+	memo?: string
 }
 
 export interface CancelOpnsListingRequest extends OpnsIdInput {}
@@ -856,25 +873,69 @@ export const sellOpns: Action<SellOpnsRequest, OpnsOperationResponse> = {
 	},
 }
 
+/** BRC-177 label of a handle send: the receiver publishes, never reclaimed. */
+const OPNS_HANDLE_SEND_LABEL = 'p nosend expiry never'
+
+/**
+ * The tags that carry over with a name, sent as the annotation of its
+ * delivery entry: the carried ordinal tags, `opns`, and `name:`. Never `id:`.
+ * The receiver files what its name overlay answers, not these.
+ */
+function opnsCarriedTags(output: WalletOutput, name?: string): string[] {
+	const tags = opnsFileTags(output)
+	if (name && !tags.includes(`name:${name}`)) tags.push(`name:${name}`)
+	return tags
+}
+
+/**
+ * Transfer an OpNS name. Exactly one destination:
+ *
+ * - `handle` (BRC-169): the output is locked to the recipient's key under
+ *   `[1,'opns name']`, key ID = the outpoint the name is spent from,
+ *   counterparty = the recipient. The transfer is built `noSend` with the
+ *   BRC-177 label `p nosend expiry never` and delivered as a BRC-232 body to
+ *   the recipient's `transaction-delivery` box (one `basket insertion` into
+ *   `opns`, `customInstructions` empty, the carried tags as an annotation,
+ *   `lifecycles: []`). The recipient publishes it. On a failed delivery the
+ *   answer carries the error with `txid` and `tx`.
+ * - `counterparty` an identity key: the same key, broadcast by the wallet,
+ *   not delivered; `deliveries` describes it.
+ * - `counterparty: 'self'`: re-filed in `opns`.
+ * - `address`: a P2PKH output to the address.
+ */
 export const sendOpns: Action<SendOpnsRequest, OpnsOperationResponse> = {
 	meta: {
 		name: 'sendOpns',
-		description: 'Transfer an OpNS name to a new owner',
+		description:
+			'Transfer an OpNS name: to a BRC-169 handle (noSend, delivered to its transaction-delivery box; the recipient publishes), an identity key, an address, or self',
 		category: 'opns',
 		inputSchema: {
 			type: 'object',
 			properties: {
 				id: { type: 'string' },
-				counterparty: { type: 'string' },
+				handle: {
+					type: 'string',
+					description:
+						'BRC-169 handle (@handle@domain): delivered, not broadcast',
+				},
+				counterparty: {
+					type: 'string',
+					description: "'self' or the recipient's identity key",
+				},
 				address: { type: 'string' },
+				memo: {
+					type: 'string',
+					description: 'BRC-232 memo (handle sends only)',
+				},
 			},
 			required: ['id'],
 		},
 	},
 	async execute(ctx, input) {
 		try {
-			if (!input.counterparty && !input.address) {
-				return { error: 'must-provide-counterparty-or-address' }
+			const destinations = [input.handle, input.counterparty, input.address]
+			if (destinations.filter(Boolean).length !== 1) {
+				return { error: 'must-provide-exactly-one-destination' }
 			}
 			const loaded = await loadOpnsSpend(ctx, input)
 			if ('error' in loaded) return loaded
@@ -884,19 +945,126 @@ export const sendOpns: Action<SendOpnsRequest, OpnsOperationResponse> = {
 			}
 
 			const outpoint = output.outpoint
-			const isSelf = input.counterparty === 'self'
-			let recipientAddress: string
-			if (input.counterparty) {
+			const inputId = readAssetIdTag(output.tags)
+			const name = nameFromOutput(output)
+			const tags = opnsFileTags(output)
+			const nameInput = {
+				outpoint,
+				inputDescription: 'OpNS name to transfer',
+				unlockingScriptLength: unlockingScriptLengthForInstructions(
+					output.customInstructions,
+				),
+			}
+			const inputLabels = inputId
+				? [buildInputAssetLabel(OPNS_BASKET, inputId)]
+				: []
+			const trackedOptions = {
+				spends: inputId ? [{ basket: OPNS_BASKET, id: inputId }] : [],
+				usePermissionModule:
+					input.usePermissionModule ?? input.useOneSatModule ?? input.useModule,
+				permissionScheme: 'opns' as const,
+			}
+			const recipientKey = async (counterparty: string) => {
+				const isSelf = counterparty === 'self'
 				const { publicKey } = await ctx.wallet.getPublicKey({
-					protocolID: isSelf ? OPNS_NAME_PROTOCOL : P1SAT_PROTOCOL,
+					protocolID: OPNS_NAME_PROTOCOL,
 					keyID: outpoint,
-					counterparty: input.counterparty,
+					counterparty,
 					forSelf: isSelf,
 				})
-				recipientAddress = PublicKey.fromString(publicKey).toAddress(ctx.chain)
-			} else {
-				recipientAddress = input.address as string
+				return PublicKey.fromString(publicKey).toAddress(ctx.chain)
 			}
+
+			if (input.handle) {
+				const resolution = await resolveHandle(input.handle)
+				const handle = `@${resolution.handle}${resolution.tag ? `+${resolution.tag}` : ''}@${resolution.domain}`
+				const recipientAddress = await recipientKey(resolution.identityKey)
+				const { publicKey: senderIdentityKey } = await ctx.wallet.getPublicKey({
+					identityKey: true,
+				})
+				const carried = opnsCarriedTags(output, name)
+				// The delivery body, checked (memo bound) before the transfer
+				// exists, so a bad memo leaves no noSend action behind.
+				const deliveryMime = (txid: number[], txBeef: number[]) =>
+					Array.from(
+						encodeTransactionDeliveryMime({
+							version: 1,
+							txid: Uint8Array.from(txid),
+							beef: Uint8Array.from(txBeef),
+							outputs: [
+								{
+									outputIndex: 0,
+									protocol: 'basket insertion',
+									insertionRemittance: {
+										basket: OPNS_BASKET,
+										customInstructions: '',
+										tags: carried,
+									},
+								},
+							],
+							// No code fetches the wallet's BRC-177 statements yet.
+							lifecycles: [],
+							...(input.memo !== undefined && { memo: input.memo }),
+						}),
+					)
+				deliveryMime(new Array(32).fill(0), [])
+
+				const args: CreateActionArgs = {
+					description: (name
+						? `Send OpNS ${name} to ${handle}`
+						: `Send OpNS name to ${handle}`
+					).slice(0, 50),
+					inputBEEF: beef,
+					labels: [...inputLabels, OPNS_HANDLE_SEND_LABEL],
+					inputs: [nameInput],
+					outputs: [
+						{
+							lockingScript: new P2PKH().lock(recipientAddress).toHex(),
+							satoshis: 1,
+							outputDescription: 'OpNS transfer',
+							tags: [],
+						},
+					],
+					options: { randomizeOutputs: false, noSend: true },
+				}
+				await prepareP1SatArgs(ctx, args)
+				const result = await executeTrackedAction(
+					ctx.wallet,
+					args,
+					input.fundingProvider,
+					beef,
+					undefined,
+					trackedOptions,
+				)
+				if (result.error) return result
+				if (!result.txid || !result.tx) return { error: 'no-transaction' }
+				const { txid, tx } = result
+				try {
+					await sendEnvelope(ctx.wallet, resolution, {
+						senderIdentityKey,
+						plaintext: deliveryMime(
+							Utils.toArray(txid, 'hex'),
+							Beef.fromBinary(tx).toBinary(),
+						),
+						payment: null,
+						messageBox: TRANSACTION_DELIVERY_BOX,
+					})
+					return { txid, tx, delivered: 'envelope' }
+				} catch (error) {
+					// The transfer exists as a noSend action: return it so the
+					// caller can retry delivery or abortAction it.
+					return {
+						txid,
+						tx,
+						error: `delivery-failed: ${error instanceof Error ? error.message : String(error)}`,
+					}
+				}
+			}
+
+			const isSelf = input.counterparty === 'self'
+			const recipientAddress = input.counterparty
+				? await recipientKey(input.counterparty)
+				: (input.address as string)
 			const senderIdentityKey =
 				input.counterparty && !isSelf
 					? (await ctx.wallet.getPublicKey({ identityKey: true })).publicKey
@@ -907,30 +1075,18 @@ export const sendOpns: Action<SendOpnsRequest, OpnsOperationResponse> = {
 						input.counterparty,
 						senderIdentityKey,
 						0,
+						OPNS_NAME_PROTOCOL,
 					)
 				: undefined
 
-			const inputId = readAssetIdTag(output.tags)
-			const name = nameFromOutput(output)
-			const tags = opnsFileTags(output)
 			const args: CreateActionArgs = {
 				description: (name
 					? `Transfer OpNS ${name}`
 					: 'Transfer OpNS name'
 				).slice(0, 50),
 				inputBEEF: beef,
-				labels: [
-					...(inputId ? [buildInputAssetLabel(OPNS_BASKET, inputId)] : []),
-				],
-				inputs: [
-					{
-						outpoint,
-						inputDescription: 'OpNS name to transfer',
-						unlockingScriptLength: unlockingScriptLengthForInstructions(
-							output.customInstructions,
-						),
-					},
-				],
+				labels: inputLabels,
+				inputs: [nameInput],
 				outputs: [
 					isSelf
 						? {
@@ -964,14 +1120,7 @@ export const sendOpns: Action<SendOpnsRequest, OpnsOperationResponse> = {
 				input.fundingProvider,
 				beef,
 				undefined,
-				{
-					spends: inputId ? [{ basket: OPNS_BASKET, id: inputId }] : [],
-					usePermissionModule:
-						input.usePermissionModule ??
-						input.useOneSatModule ??
-						input.useModule,
-					permissionScheme: 'opns',
-				},
+				trackedOptions,
 			)
 			return {
 				...result,
