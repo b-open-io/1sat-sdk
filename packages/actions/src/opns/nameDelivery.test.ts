@@ -20,6 +20,10 @@ import {
 } from '@bsv/sdk'
 import { decode as dagCborDecode } from '@ipld/dag-cbor'
 import { encryptBrc78 } from '../metanet/brc78.js'
+import {
+	decodeTransactionDelivery,
+	transactionDeliveryBody,
+} from '../metanet/delivery.js'
 import { signEnvelope } from '../metanet/envelope.js'
 import { syncTransactionInbox } from '../metanet/receive.js'
 import { messageRelay } from '../metanet/relay.js'
@@ -535,6 +539,13 @@ describe('a built handle send delivered again (deliverOpns)', () => {
 		expect(res.error).toStartWith('delivery-failed: ')
 		expect(res.txid).toBeDefined()
 		expect(res.tx).toBeDefined()
+		expect(res.handle).toBe(HANDLE)
+		expect(res.tags).toEqual([
+			'opns',
+			`origin:${TAGGED_ORIGIN}`,
+			'type:application/op-ns',
+			'name:alice',
+		])
 		expect(relayed).toEqual([])
 		return res
 	}
@@ -561,6 +572,27 @@ describe('a built handle send delivered again (deliverOpns)', () => {
 		expect(Transaction.fromAtomicBEEF(internalized[0].tx).id('hex')).toBe(
 			sent.txid ?? '',
 		)
+	})
+
+	test('the failed answer handed straight back: the body carries the same tags', async () => {
+		const sent = await failedSend()
+		const res = await deliverOpns.execute(senderContext(), {
+			tx: sent.tx,
+			handle: sent.handle,
+			tags: sent.tags,
+		})
+		expect(res.delivered).toBe('envelope')
+		const env = dagCborDecode(relayed[0].body) as { content: Uint8Array }
+		const plaintext = EncryptedMessage.decrypt(
+			Array.from(env.content),
+			RECIPIENT,
+		)
+		const body = transactionDeliveryBody(Uint8Array.from(plaintext))
+		const entry = decodeTransactionDelivery(body).outputs[0]
+		expect(entry.protocol).toBe('basket insertion')
+		expect(
+			entry.protocol === 'basket insertion' && entry.insertionRemittance.tags,
+		).toEqual(sent.tags as string[])
 	})
 
 	test('from the txid alone: rebuilt from the wallet (inputs out of order), the handle read from the label', async () => {

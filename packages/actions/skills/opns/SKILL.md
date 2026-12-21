@@ -136,13 +136,15 @@ label `p nosend expiry never` and the transaction is delivered as a BRC-232
 body to the handle's `transaction-delivery` box (`delivered: 'envelope'`).
 The recipient publishes it. The action keeps the label
 `opns send <handle>`. A `never` action cannot be aborted: when the delivery
-fails (`{ txid, tx, error: 'delivery-failed: …' }`) deliver the SAME
+fails (`{ txid, tx, error: 'delivery-failed: …', handle, tags }`: the
+canonical handle and the tags the body carried) deliver the SAME
 transaction again, when the caller chooses:
 
 ```typescript
 import { deliverOpns } from '@1sat/actions'
 
-await deliverOpns.execute(ctx, { tx, handle: 'bob@1sat.name' }) // the returned tx
+const { tx, handle, tags } = failed                    // the failed sendOpns answer
+await deliverOpns.execute(ctx, { tx, handle, tags })   // the same body again
 await deliverOpns.execute(ctx, { txid })                         // after a reload: rebuilt from the wallet
 ```
 

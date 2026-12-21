@@ -87,6 +87,12 @@ export interface OpnsOperationResponse {
 	deliveries?: OrdinalTransferDelivery[]
 	/** `envelope`: a handle send, delivered to the recipient's messagebox */
 	delivered?: 'envelope'
+	/**
+	 * A handle send whose delivery failed: the canonical handle it resolved
+	 * and the tags its body carried, to hand to `deliverOpns` as they are.
+	 */
+	handle?: string
+	tags?: string[]
 	error?: string
 }
 
@@ -993,8 +999,9 @@ function opnsCarriedTags(output: WalletOutput, name?: string): string[] {
  *   `opns`, `customInstructions` empty, the carried tags as an annotation,
  *   `lifecycles: []`). The recipient publishes it. The action keeps the
  *   label `opns send <handle>`. On a failed delivery the answer carries the
- *   error with `txid` and `tx`; the transfer cannot be aborted (`never`), it
- *   is delivered again with `deliverOpns`.
+ *   error with `txid`, `tx`, the canonical `handle` and the `tags` the body
+ *   carried; the transfer cannot be aborted (`never`), it is delivered again
+ *   with `deliverOpns` (pass those members as they are).
  * - `counterparty` an identity key: the same key, broadcast by the wallet,
  *   not delivered; `deliveries` describes it.
  * - `counterparty: 'self'`: re-filed in `opns`.
@@ -1114,7 +1121,7 @@ export const sendOpns: Action<SendOpnsRequest, OpnsOperationResponse> = {
 				)
 				if (result.error) return result
 				if (!result.txid || !result.tx) return { error: 'no-transaction' }
-				return deliverNameTransfer(
+				const delivery = await deliverNameTransfer(
 					ctx,
 					resolution,
 					result.txid,
@@ -1122,6 +1129,9 @@ export const sendOpns: Action<SendOpnsRequest, OpnsOperationResponse> = {
 					carried,
 					input.memo,
 				)
+				return delivery.error
+					? { ...delivery, handle, tags: carried }
+					: delivery
 			}
 
 			const isSelf = input.counterparty === 'self'
