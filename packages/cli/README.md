@@ -229,7 +229,7 @@ OpNS (Ordinals Name System) binds your BAP identity to an on-chain name inscript
 1sat opns sell --id <id> --price <sats> --opns-overlay <root>        # List a name for sale
 1sat opns cancel-listing --id <id> --opns-overlay <root>             # Cancel the listing
 1sat opns buy --outpoint <txid.vout> --opns-overlay <root>           # Buy a listed name
-1sat opns send --id <id> --to <handle>                               # Send a name to a handle
+1sat opns send --id <id> --to <handle> --opns-overlay <root>         # Send a name to a handle
 ```
 
 `<root>` is the root URL of the OpNS name instance (e.g. `https://1sat.name`). The wallet broadcasts, then the same transaction is submitted there; the command prints what the instance answered.

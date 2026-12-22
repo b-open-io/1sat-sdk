@@ -37,16 +37,17 @@ Every spend the wallet broadcasts takes **`opnsOverlay`** (required).
 | `registerOpns` | Publish identity + profile fields (`{ id, profile: { domain, name?, avatar? }, inscription?, outputs?, opnsOverlay }`) |
 | `deregisterOpns` | Clear identity bind (`{ id, opnsOverlay }`) |
 | `sellOpns` | List for sale; pays the BRC-29 payout unless `payAddress` (`{ id, price, payAddress?, opnsOverlay }`) |
-| `sendOpns` | Send to a BRC-169 handle (`{ id, destination: { handle }, memo? }`) |
+| `sendOpns` | Send to a BRC-169 handle, then tell the recipient (`{ id, destination: { handle }, memo?, opnsOverlay }`) |
 | `cancelOpnsListing` | Cancel listing back into OPNS basket (`{ id, opnsOverlay }`) |
 | `buyOpns` | Buy external listing → file OPNS basket (`{ outpoint, opnsOverlay, marketplaceAddress?, marketplaceRate? }`) |
 | `collectOpnsSales` | Take in sold listings' payouts: one spender query to the name instance (`{ opnsOverlay }`) |
-| `deliverOpns` | Deliver a built handle send again: the same transaction (`{ tx, handle }` or `{ txid }`, `memo?`, `tags?`) |
+| `deliverOpns` | Send the notice of a handle send again: the same transaction (`{ tx, handle }` or `{ txid, handle }`, `memo?`, `tags?`) |
 
 ### What the overlay said
 
-`registerOpns`, `deregisterOpns`, `sellOpns`, `cancelOpnsListing` and `buyOpns` answer
-`{ txid, tx, overlay }`:
+`registerOpns`, `deregisterOpns`, `sellOpns`, `sendOpns`, `cancelOpnsListing` and
+`buyOpns` answer `{ txid, tx, overlay }` (`sendOpns` also `delivered`, or an `error`
+beside the `txid` when the notice failed, below):
 
 | What happened | `overlay` |
 |---|---|
@@ -55,7 +56,7 @@ Every spend the wallet broadcasts takes **`opnsOverlay`** (required).
 | The host has no `tm_opns` | `{ admitted: [], steak, note: 'this overlay does not host tm_opns' }` |
 | Unreachable, or refused | `{ admitted: [], error }` |
 
-In all four the transaction is on the chain (the top-level `error` is not set): do not
+In all four the transaction is on the chain (there is a `txid`): do not
 do the action again. The same `tx` can be submitted again at any time, by anyone:
 `` new OverlayClient(`${root}/overlay`).submitBrc22(tx, ['tm_opns']) `` (`@1sat/client`).
 When the wallet's own send fails the answer is `{ error }` and nothing is submitted.
@@ -143,34 +144,45 @@ import { sellOpns, sendOpns, cancelOpnsListing } from '@1sat/actions'
 // overrides it (such a sale is not collected by collectOpnsSales).
 await sellOpns.execute(ctx, { id, price: 100_000, opnsOverlay })
 
-await sendOpns.execute(ctx, { id, destination: { handle: 'bob@1sat.name' }, memo: 'yours' })
+await sendOpns.execute(ctx, { id, destination: { handle: 'bob@1sat.name' }, memo: 'yours', opnsOverlay })
 
 await cancelOpnsListing.execute(ctx, { id, opnsOverlay })
 ```
 
-A send is not broadcast: the action is built `noSend` with the
-label `p nosend expiry never` and the transaction is delivered as a BRC-232
-body to the handle's `transaction-delivery` box (`delivered: 'envelope'`).
-The recipient publishes it and submits it to the name overlay, so `sendOpns`
-takes no `opnsOverlay`. The action keeps the label
-`opns send <handle>`. A `never` action cannot be aborted: when the delivery
-fails (`{ txid, tx, error: 'delivery-failed: …', handle, tags }`: the
-canonical handle and the tags the body carried) deliver the SAME
-transaction again, when the caller chooses:
+A send is an ordinary action with the one label `opns send`
+(`OPNS_SEND_LABEL`) and the description `Send OpNS <name> to <handle>`. In
+order: the wallet broadcasts it, it is submitted to `tm_opns` at
+`opnsOverlay`, and the handle's `transaction-delivery` box is told
+(`delivered: 'envelope'`), whatever the overlay said. `listActions` with that
+label is the history of names sent.
+
+The notice uses the BRC-232 message format and the `transaction-delivery`
+box, but the sender publishes and submits to the name overlay, which BRC-232
+as written does not allow.
+
+| What happened | Answer |
+|---|---|
+| Sent, recipient told | `{ txid, tx, overlay, delivered: 'envelope' }` |
+| Refused, or the broadcast failed | `{ error }`; nothing submitted, no notice |
+| Sent, the notice failed | `{ txid, tx, overlay, error: 'delivery-failed: …', tags }` |
+
+In the last case the name is on the chain and the recipient was not told:
+send the notice again, when the caller chooses.
 
 ```typescript
 import { deliverOpns } from '@1sat/actions'
 
-const { tx, handle, tags } = failed                    // the failed sendOpns answer
-await deliverOpns.execute(ctx, { tx, handle, tags })   // the same body again
-await deliverOpns.execute(ctx, { txid })                         // after a reload: rebuilt from the wallet
+const { tx, tags } = failed                                  // the sendOpns answer
+await deliverOpns.execute(ctx, { tx, handle, tags })         // the same body again
+await deliverOpns.execute(ctx, { txid, handle })             // later: read from ctx.services
 ```
 
-It resolves the handle again and refuses (`recipient-key-mismatch`) unless the
-name output pays the key derived for that identity. Tags are the caller's
-(none when not given). The output pays
-`[1,'opns name']` / key ID = the spent outpoint / counterparty = the
-recipient. Adapter (draft):
+`handle` is always the caller's: the one the name was sent to. It is resolved
+again and refused (`recipient-key-mismatch`) unless the name output pays the
+key derived for that identity. Tags are the caller's (none when not given).
+By `txid`, services answer an error for a transaction they do not know (yet).
+The output pays `[1,'opns name']` / key ID = the spent outpoint /
+counterparty = the recipient. The notice (draft):
 `docs/protocols/opns-transaction-delivery.md`.
 
 ### Receive a name sent to a handle
@@ -183,8 +195,11 @@ await syncTransactionInbox.execute(ctx, { opnsOverlay: 'https://<name instance>'
 
 For each delivered name: find the input its satoshi comes from, ask
 `GET <root>/opns/output/<txid>.<vout>` (404 → skipped), check 1 satoshi and
-the derived key, submit to `tm_opns` at `<root>/overlay`, then file into
-`opns` with the overlay's name and origin. The message's tags are never
+the derived key, submit to `tm_opns` at `<root>/overlay` (already held after
+the sender's submit: answered the same), ask once for the transaction's
+proof (`ls_opns` `spender`), then file into `opns` with the overlay's name
+and origin. With the proof the overlay's BEEF is internalized and the wallet
+broadcasts nothing; without it, the delivered one. The message's tags are never
 read. Without `opnsOverlay` name deliveries stay in the box
 (`overlay-required`). A copy of a name this wallet already holds in `opns`
 is acknowledged (`alreadyHeld: true`), not submitted or filed again.

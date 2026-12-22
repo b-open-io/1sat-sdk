@@ -215,10 +215,10 @@ bunx @1sat/cli opns register --id <id> --domain <hostname> [--name <n>] [--avata
 bunx @1sat/cli opns deregister --id <id> --opns-overlay <root>
 bunx @1sat/cli opns sell --id <id> --price <sats> [--pay-address <addr>] --opns-overlay <root>
 bunx @1sat/cli opns cancel-listing --id <id> --opns-overlay <root>
-bunx @1sat/cli opns send --id <id> --to <handle> [--memo <text>]
+bunx @1sat/cli opns send --id <id> --to <handle> [--memo <text>] --opns-overlay <root>
 bunx @1sat/cli opns buy --outpoint <txid.vout> --opns-overlay <root>
 bunx @1sat/cli opns internalize --beef <file|hex|base64> [--key-id <keyID>]
-bunx @1sat/cli opns deliver --txid <txid> | --beef <file|hex|base64> --to <handle> [--memo <text>] [--tags a,b]
+bunx @1sat/cli opns deliver (--txid <txid> | --beef <file|hex|base64>) --to <handle> [--memo <text>] [--tags a,b]
 bunx @1sat/cli opns collect --opns-overlay <root>
 bunx @1sat/cli messagebox sync [--overlay <url>] [--opns-overlay <root>]
 ```
@@ -227,7 +227,7 @@ Print **id**, name, outpoint on lookup. Wallet spends: `--id` only.
 
 - `<root>` is the OpNS name instance's root URL. The wallet broadcasts, then the same transaction is submitted to `tm_opns` at `<root>/overlay/submit`; the command prints the txid and what the instance answered. When it took nothing or failed, it says so and prints the transaction (Atomic BEEF hex), which can be submitted again; the name has moved on the chain either way.
 - `buy` reads the listing from the instance and buys only the name's current output there.
-- `send --to` takes a handle only: it delivers the name to the handle's transaction-delivery box and does not broadcast; the recipient publishes it (`messagebox sync --opns-overlay <root>` checks each delivered name with the instance and submits it to `tm_opns` before filing it). An address, an identity key or `self` is refused. A failed delivery prints the txid, the Atomic BEEF and `opns deliver --txid <txid>`: the transfer cannot be aborted, it is delivered again (same transaction, same recipient).
+- `send --to` takes a handle only: the wallet broadcasts the transfer, it is submitted to the instance, and the handle's transaction-delivery box is told (the recipient's `messagebox sync --opns-overlay <root>` checks each name with the instance and submits it to `tm_opns` before filing it). The notice uses the BRC-232 message format, but the sender publishes, which BRC-232 as written does not allow. An address, an identity key or `self` is refused. A failed notice prints the txid, the Atomic BEEF and `opns deliver --txid <txid> --to <handle>`, and exits non-zero: the name is sent, only the notice is sent again (same transaction, same recipient; `--to` is always given).
 - `sell` pays the sale to a BRC-29 payout derived from the listed outpoint; `opns collect` asks the instance once which listings were bought and takes each payout in. A sale paid to `--pay-address` is not collected.
 - `internalize` without `--key-id` files the mint under `[1,'opns name']`, key ID = the name; `--key-id` keeps the old `1sat` tuple with that key ID.
 

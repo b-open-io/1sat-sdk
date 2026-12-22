@@ -167,13 +167,13 @@ _62 actions, generated from the registry — do not edit by hand._
 | `opns` | `buyOpns` |  | Purchase an OpNS name listing into the OPNS basket (read from the name overlay, broadcast, then submitted to it) |
 | `opns` | `cancelOpnsListing` |  | Cancel an OpNS name listing back into the OPNS basket (broadcast, then submitted to the name overlay) |
 | `opns` | `collectOpnsSales` |  | Collect sold OpNS listings: one bulk ls_opns spender query to the name overlay, then each purchase payout is internalized as a BRC-29 wallet payment |
-| `opns` | `deliverOpns` |  | Deliver a built OpNS handle send again: the same signed transaction to the same recipient (from its Atomic BEEF or rebuilt from the wallet by txid) |
+| `opns` | `deliverOpns` |  | Send the notice of an OpNS handle send again: the same transaction to the same recipient (from its Atomic BEEF, or by txid from services) |
 | `opns` | `deregisterOpns` |  | Remove identity bind from an OpNS name (self-transfer to P2PKH; broadcast, then submitted to the name overlay) |
 | `opns` | `internalizeOpns` |  | Internalize a foreign-created OpNS mint (AtomicBEEF) into the OPNS basket (key default [1,"opns name"], key ID = the name, counterparty self) |
 | `opns` | `listOpns` |  | List OpNS names from the wallet (metadata by default; optional BEEF) |
 | `opns` | `registerOpns` |  | Bind BRC-100 identity key to an OpNS name via signed PushDrop identity + profile fields, optionally with an inscription (broadcast, then submitted to the name overlay) |
 | `opns` | `sellOpns` |  | List an OpNS name for sale (broadcast, then submitted to the name overlay) |
-| `opns` | `sendOpns` |  | Send an OpNS name to a BRC-169 handle (noSend, delivered to its transaction-delivery box; the recipient publishes) |
+| `opns` | `sendOpns` |  | Send an OpNS name to a BRC-169 handle (broadcast, submitted to the name overlay, then the recipient is told in its transaction-delivery box) |
 | `ordinals` | `burnOrdinals` |  | Burn one or more ordinals by sending to OP_RETURN |
 | `ordinals` | `buyOrdinal` | ✓ | Purchase an ordinal from the global orderbook |
 | `ordinals` | `cancelOrdinalListing` |  | Cancel an ordinal listing and return the ordinal to the wallet |
