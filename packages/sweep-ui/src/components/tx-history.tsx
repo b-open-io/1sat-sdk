@@ -1,3 +1,4 @@
+import type { SweepLeft } from '@1sat/actions'
 import { ExternalLink, Loader2 } from 'lucide-react'
 
 const EXPLORER_BASE = 'https://bananablocks.com/tx/'
@@ -15,6 +16,8 @@ interface Props {
 	history: TxRecord[]
 	/** Marketplace listings canceled into the wallet across this session. */
 	cancelledListings?: number
+	/** OpNS names the last sweep did not take, and why. */
+	left?: SweepLeft[]
 }
 
 export function TxHistory({
@@ -22,6 +25,7 @@ export function TxHistory({
 	progress,
 	history,
 	cancelledListings = 0,
+	left = [],
 }: Props) {
 	return (
 		<>
@@ -32,6 +36,24 @@ export function TxHistory({
 						{progress}
 					</p>
 					<p className="text-xs text-destructive/80">Do not close this page.</p>
+				</div>
+			)}
+
+			{left.length > 0 && !sweeping && (
+				<div className="border border-border/50 rounded-lg p-3 space-y-2">
+					<div className="text-xs font-medium text-muted-foreground">
+						Names not swept ({left.length})
+					</div>
+					<div className="space-y-2 max-h-48 overflow-y-auto">
+						{left.map(({ outpoint, reason }) => (
+							<div key={outpoint} className="text-xs text-muted-foreground">
+								<code className="text-[10px] font-mono">
+									{outpoint.substring(0, 12)}...{outpoint.slice(64)}
+								</code>{' '}
+								{reason}
+							</div>
+						))}
+					</div>
 				</div>
 			)}
 

@@ -6,6 +6,8 @@
 
 import {
 	SWEEP_BATCH_SIZE,
+	type SweepLeft,
+	type SweepOrdinalsResponse,
 	bsv21SweepBatches,
 	groupBsv20Tokens,
 	prepareSweepInputs,
@@ -15,7 +17,7 @@ import {
 	sweepBsv21,
 	sweepOrdinals,
 } from '@1sat/actions'
-import { PrivateKey } from '@bsv/sdk'
+import { PrivateKey, Utils } from '@bsv/sdk'
 import { confirm, isCancel } from '@clack/prompts'
 import type { GlobalFlags } from '../args.js'
 import { extractFlag, hasFlag } from '../args.js'
@@ -200,6 +202,7 @@ async function sweepImport(args: string[], opts: GlobalFlags): Promise<void> {
 	const { wif, address } = loadSweepKey(args, opts.chain)
 	const classes = loadClasses(args)
 	const dryRun = hasFlag(args, '--dry-run')
+	const opnsOverlay = extractFlag(args, '--opns-overlay')
 	const sweepKey = PrivateKey.fromWif(wif)
 
 	const privateKey = await loadKey()
@@ -237,10 +240,19 @@ async function sweepImport(args: string[], opts: GlobalFlags): Promise<void> {
 
 		const txids: string[] = []
 		const errors: string[] = []
+		const left: SweepLeft[] = []
+		// What the name overlay said to a sweep that carried names, when it
+		// took nothing or failed.
+		const overlay: { txid?: string; said: string; tx?: string }[] = []
 
 		const run = async (
 			label: string,
-			fn: () => Promise<{ txid?: string; error?: string }>,
+			fn: () => Promise<
+				Pick<
+					SweepOrdinalsResponse,
+					'txid' | 'beef' | 'error' | 'left' | 'overlay'
+				>
+			>,
 		): Promise<boolean> => {
 			try {
 				const result = await fn()
@@ -249,6 +261,15 @@ async function sweepImport(args: string[], opts: GlobalFlags): Promise<void> {
 					return false
 				}
 				if (result.txid) txids.push(result.txid)
+				if (result.left) left.push(...result.left)
+				const said = result.overlay?.note ?? result.overlay?.error
+				if (said) {
+					overlay.push({
+						txid: result.txid,
+						said,
+						...(result.beef && { tx: Utils.toHex(result.beef) }),
+					})
+				}
 				return true
 			} catch (error) {
 				errors.push(
@@ -280,6 +301,7 @@ async function sweepImport(args: string[], opts: GlobalFlags): Promise<void> {
 						return sweepOrdinals.execute(ctx, {
 							inputs,
 							keys: keysFor(inputs),
+							opnsOverlay,
 						})
 					},
 				)
@@ -345,7 +367,7 @@ async function sweepImport(args: string[], opts: GlobalFlags): Promise<void> {
 		}
 
 		if (opts.json) {
-			output({ txids, errors, swept: parts }, opts)
+			output({ txids, errors, swept: parts, left, overlay }, opts)
 		} else if (errors.length) {
 			console.log(
 				`Sweep finished with errors. ${txids.length} transaction(s): ${txids.join(', ') || '(none)'}`,
@@ -356,6 +378,15 @@ async function sweepImport(args: string[], opts: GlobalFlags): Promise<void> {
 				`Sweep complete. ${txids.length} transaction(s): ${txids.join(', ')}`,
 				opts,
 			)
+		}
+		if (!opts.json && !opts.quiet) {
+			for (const { outpoint, reason } of left) {
+				console.log(`Name not swept: ${formatValue(outpoint)}  ${reason}`)
+			}
+			for (const { txid, said, tx } of overlay) {
+				console.log(`Name overlay on ${formatValue(txid ?? '')}: ${said}`)
+				if (tx) console.log(`${formatLabel('tx:')} ${tx}`)
+			}
 		}
 
 		if (errors.length) failed = true

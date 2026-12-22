@@ -1,6 +1,7 @@
 import {
 	type Bsv20Balance,
 	SWEEP_BATCH_SIZE,
+	type SweepLeft,
 	bsv20SweepBatches,
 	bsv21SweepBatches,
 	createContext,
@@ -95,6 +96,8 @@ export interface SweepResult {
 	errors: string[]
 	/** Outpoints successfully swept (ordinals/OpNS, including listed OrdLocks). */
 	sweptOutpoints: string[]
+	/** OpNS names not swept, and why; they stay where they are. */
+	left: SweepLeft[]
 	/** Swept outpoints that were marketplace listings canceled into the wallet. */
 	cancelledListings: string[]
 }
@@ -146,6 +149,8 @@ export async function executeSweep(params: {
 	keys: Map<string, PrivateKey>
 	funding: IndexedOutput[]
 	ordinals: IndexedOutput[]
+	/** Root URL of the name instance; without it, OpNS names are left. */
+	opnsOverlay?: string
 	amount?: number
 	onProgress: (stage: string) => void
 	/** Outpoints to skip; successes are added (canonical `txid.vout` form). */
@@ -162,6 +167,7 @@ export async function executeSweep(params: {
 		bsv21Txids: [],
 		errors: [],
 		sweptOutpoints: [],
+		left: [],
 		cancelledListings: [],
 	}
 
@@ -182,6 +188,7 @@ export async function executeSweep(params: {
 		ctx,
 		keys,
 		ordinals,
+		opnsOverlay: params.opnsOverlay,
 		sweepClass: 'ordinals',
 		completed: params.completed,
 		signal: params.signal,
@@ -190,6 +197,7 @@ export async function executeSweep(params: {
 	})
 	result.ordinalTxids.push(...ordinalBatches.txids)
 	result.sweptOutpoints.push(...ordinalBatches.swept)
+	result.left.push(...ordinalBatches.left)
 	result.errors.push(...ordinalBatches.errors)
 	result.cancelledListings.push(
 		...cancelledIn(funding, fundingStep.swept),
@@ -271,23 +279,30 @@ async function sweepOrdinalBatches(options: {
 	ctx: ReturnType<typeof createContext>
 	keys: Map<string, PrivateKey>
 	ordinals: IndexedOutput[]
+	opnsOverlay?: string
 	sweepClass: 'ordinals' | 'opns'
 	completed?: Set<string>
 	signal?: AbortSignal
 	onProgress: (stage: string) => void
 	onResult?: (result: SweepStepResult) => void
-}): Promise<{ txids: string[]; swept: string[]; errors: string[] }> {
+}): Promise<{
+	txids: string[]
+	swept: string[]
+	left: SweepLeft[]
+	errors: string[]
+}> {
 	const { ctx, keys, sweepClass, completed, signal, onProgress, onResult } =
 		options
 	const label = ORDINAL_CLASS_LABEL[sweepClass]
 	const singular = sweepClass === 'opns' ? 'OpNS name' : 'ordinal'
 	const txids: string[] = []
 	const swept: string[] = []
+	const left: SweepLeft[] = []
 	const errors: string[] = []
 	const pending = options.ordinals.filter(
 		(o) => !isCompleted(completed, o.outpoint),
 	)
-	if (pending.length === 0) return { txids, swept, errors }
+	if (pending.length === 0) return { txids, swept, left, errors }
 
 	const batches = chunk(pending, SWEEP_BATCH_SIZE)
 	for (let b = 0; b < batches.length; b++) {
@@ -309,13 +324,23 @@ async function sweepOrdinalBatches(options: {
 			const ordResult = await sweepOrdinals.execute(ctx, {
 				inputs,
 				keys: buildKeys(batch, keys, inputs),
+				opnsOverlay: options.opnsOverlay,
 			})
 			if (ordResult.error) throw new Error(ordResult.error)
+			if (ordResult.left) left.push(...ordResult.left)
 			const txid = ordResult.txid?.trim()
-			if (!txid) throw new Error('Sweep returned no transaction ID')
+			if (!txid) {
+				// Every name of the batch was left: nothing to send, no error.
+				if (ordResult.left?.length) continue
+				throw new Error('Sweep returned no transaction ID')
+			}
+			const spent = new Set(ordResult.spentOutpoints?.map(normalizeOutpoint))
+			const sweptBatch = batch.filter((o) =>
+				spent.has(normalizeOutpoint(o.outpoint)),
+			)
 			txids.push(txid)
-			swept.push(...batch.map((o) => o.outpoint))
-			markCompleted(completed, batch)
+			swept.push(...sweptBatch.map((o) => o.outpoint))
+			markCompleted(completed, sweptBatch)
 			onResult?.({ sweepClass, label: batchLabel, txid })
 		} catch (e) {
 			if (signal?.aborted) throw e
@@ -325,7 +350,7 @@ async function sweepOrdinalBatches(options: {
 			break
 		}
 	}
-	return { txids, swept, errors }
+	return { txids, swept, left, errors }
 }
 
 /**
@@ -516,6 +541,8 @@ export async function sweepAllClasses(params: {
 	wallet: WalletInterface
 	keys: Map<string, PrivateKey>
 	assets: ScannedAssets
+	/** Root URL of the name instance; without it, OpNS names are left. */
+	opnsOverlay?: string
 	amount?: number
 	onProgress: (stage: string) => void
 	selection?: SweepClassSelection
@@ -537,6 +564,7 @@ export async function sweepAllClasses(params: {
 		bsv21Txids: [],
 		errors: [],
 		sweptOutpoints: [],
+		left: [],
 		cancelledListings: [],
 	}
 
@@ -578,6 +606,7 @@ export async function sweepAllClasses(params: {
 			ctx,
 			keys,
 			ordinals: outputs,
+			opnsOverlay: params.opnsOverlay,
 			sweepClass,
 			completed,
 			signal,
@@ -586,6 +615,7 @@ export async function sweepAllClasses(params: {
 		})
 		result.ordinalTxids.push(...batches.txids)
 		result.sweptOutpoints.push(...batches.swept)
+		result.left.push(...batches.left)
 		result.errors.push(...batches.errors)
 		result.cancelledListings.push(...cancelledIn(outputs, batches.swept))
 	}

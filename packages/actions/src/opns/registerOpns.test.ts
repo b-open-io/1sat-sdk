@@ -46,7 +46,9 @@ beforeEach(() => {
 	globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
 		submitted.push({
 			to: `${url} ${new Headers(init?.headers).get('X-Topics')}`,
-			tx: Array.from(new Uint8Array(await (init?.body as Blob).arrayBuffer())),
+			tx: Array.from(
+				new Uint8Array(await new Response(init?.body as Blob).arrayBuffer()),
+			),
 		})
 		return Response.json(STEAK)
 	}) as typeof fetch

@@ -4,6 +4,7 @@
 
 import type { IndexedOutput } from '@1sat/types'
 import type { PrivateKey } from '@bsv/sdk'
+import type { NameOverlayAnswer } from '../opns/submit.js'
 
 /** Page size for ordinal / OpNS / listing batches in CLI, sweep-ui, and Yours. */
 export const SWEEP_BATCH_SIZE = 25
@@ -44,14 +45,32 @@ export interface SweepOrdinalsRequest {
 	inputs: SweepInput[]
 	/** Private keys for signing, parallel to inputs */
 	keys: PrivateKey[]
+	/**
+	 * Root URL of the OpNS name instance (e.g. `https://1sat.name`). Needed
+	 * for the names among the inputs only: each is checked there first, and
+	 * the sweep is submitted there. Without it, names are left (`left`).
+	 */
+	opnsOverlay?: string
+}
+
+/** An input a sweep did not spend, and why. */
+export interface SweepLeft {
+	outpoint: string
+	reason: string
 }
 
 /** Response from ordinal sweep operation */
 export interface SweepOrdinalsResponse {
-	/** Transaction ID if successful */
+	/** Transaction ID if successful; none when every input was left */
 	txid?: string
 	/** BEEF (transaction with validity proof) */
 	beef?: number[]
+	/** Inputs the transaction spent */
+	spentOutpoints?: string[]
+	/** OpNS names not swept, and why */
+	left?: SweepLeft[]
+	/** What the name overlay said to a sweep that carries names */
+	overlay?: NameOverlayAnswer
 	/** Error message if failed */
 	error?: string
 }

@@ -1,4 +1,4 @@
-import { groupBsv20Tokens } from '@1sat/actions'
+import { type SweepLeft, groupBsv20Tokens } from '@1sat/actions'
 import { PrivateKey, type WalletInterface } from '@bsv/sdk'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Toaster, toast } from 'sonner'
@@ -47,12 +47,18 @@ export interface SweepAppProps {
 	legacyKeys?: LegacyKeys
 	wallet?: WalletInterface | null
 	sweepOnly?: boolean
+	/**
+	 * Root URL of the OpNS name instance (e.g. `https://1sat.name`) names are
+	 * checked with and submitted to. Without it, names are left and shown.
+	 */
+	opnsOverlay?: string
 }
 
 export function SweepApp({
 	legacyKeys: initialKeys,
 	wallet: externalWallet,
 	sweepOnly,
+	opnsOverlay,
 }: SweepAppProps) {
 	const [walletConnected, setWalletConnected] = useState(!!externalWallet)
 	const [scanning, setScanning] = useState(false)
@@ -63,6 +69,7 @@ export function SweepApp({
 	const [sweepProgress, setSweepProgress] = useState('')
 	const [txHistory, setTxHistory] = useState<TxRecord[]>([])
 	const [cancelledListings, setCancelledListings] = useState(0)
+	const [leftNames, setLeftNames] = useState<SweepLeft[]>([])
 	const [selectedOrdinals, setSelectedOrdinals] = useState<Set<string>>(
 		new Set(),
 	)
@@ -254,13 +261,15 @@ export function SweepApp({
 	}, [initialKeys, handleScan])
 
 	const runOperation = useCallback(
-		async (label: string, op: () => Promise<string>) => {
+		async (label: string, op: () => Promise<string | null>) => {
 			setSweeping(true)
 			setSweepProgress(`${label}...`)
+			setLeftNames([])
 			try {
 				const txid = await op()
 				if (txid) addTx(label, txid)
-				toast.success(label)
+				if (txid === null) toast.info('Nothing was swept')
+				else toast.success(label)
 				await refreshAssets()
 			} catch (e) {
 				const msg = e instanceof Error ? e.message : 'Operation failed'
@@ -339,8 +348,10 @@ export function SweepApp({
 					keys: keyMap,
 					funding: [],
 					ordinals: list,
+					opnsOverlay,
 					onProgress: setSweepProgress,
 				})
+				setLeftNames(result.left)
 				if (result.sweptOutpoints.length > 0) {
 					setSelectedOrdinals((prev) => {
 						const next = new Set(prev)
@@ -357,13 +368,14 @@ export function SweepApp({
 				for (let i = 0; i < result.ordinalTxids.length - 1; i++) {
 					addTx(label, result.ordinalTxids[i])
 				}
-				return result.ordinalTxids[result.ordinalTxids.length - 1] ?? ''
+				return result.ordinalTxids.at(-1) ?? null
 			})
 		},
 		[
 			resolveWallet,
 			legacyKeys,
 			keyMap,
+			opnsOverlay,
 			runOperation,
 			addTx,
 			addCancelled,
@@ -443,8 +455,10 @@ export function SweepApp({
 					keys: keyMap,
 					funding: [],
 					ordinals: list,
+					opnsOverlay,
 					onProgress: setSweepProgress,
 				})
+				setLeftNames(result.left)
 				if (result.sweptOutpoints.length > 0) {
 					setSelectedOpns((prev) => {
 						const next = new Set(prev)
@@ -461,13 +475,14 @@ export function SweepApp({
 				for (let i = 0; i < result.ordinalTxids.length - 1; i++) {
 					addTx(label, result.ordinalTxids[i])
 				}
-				return result.ordinalTxids[result.ordinalTxids.length - 1] ?? ''
+				return result.ordinalTxids.at(-1) ?? null
 			})
 		},
 		[
 			resolveWallet,
 			legacyKeys,
 			keyMap,
+			opnsOverlay,
 			runOperation,
 			addTx,
 			addCancelled,
@@ -636,6 +651,7 @@ export function SweepApp({
 				wallet,
 				keys: keyMap,
 				assets,
+				opnsOverlay,
 				amount: sweepAmount ?? undefined,
 				onProgress: setSweepProgress,
 				selection: {
@@ -658,6 +674,7 @@ export function SweepApp({
 						: all.bsv21TokenIds,
 				},
 			})
+			setLeftNames(result.left)
 			if (result.bsvTxid) addTx('BSV', result.bsvTxid)
 			for (const txid of result.ordinalTxids) addTx('Ordinals', txid)
 			for (const txid of result.bsv20Txids) addTx('BSV-20', txid)
@@ -669,7 +686,7 @@ export function SweepApp({
 				result.ordinalTxids.at(-1) ??
 				result.bsv20Txids.at(-1) ??
 				result.bsv21Txids.at(-1) ??
-				''
+				null
 			)
 		})
 	}, [
@@ -677,6 +694,7 @@ export function SweepApp({
 		legacyKeys,
 		assets,
 		keyMap,
+		opnsOverlay,
 		sweepAmount,
 		runOperation,
 		addTx,
@@ -862,6 +880,7 @@ export function SweepApp({
 					progress={sweepProgress}
 					history={txHistory}
 					cancelledListings={cancelledListings}
+					left={leftNames}
 				/>
 			</div>
 		</div>

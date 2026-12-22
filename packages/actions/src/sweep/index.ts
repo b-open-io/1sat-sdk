@@ -4,12 +4,14 @@
  * Functions for sweeping assets from external wallets into a BRC-100 wallet.
  */
 
+import { NameOverlayClient } from '@1sat/client'
 import { BSV20, BSV21, OrdLockV2 } from '@1sat/templates'
 import type { IndexedOutput } from '@1sat/types'
 import type { OrdfsMetadata } from '@1sat/types'
 import {
 	OPNS_BASKET,
 	OPNS_NAME_PROTOCOL,
+	formatOrdinalOutpoint,
 	formatOutpoint,
 	parseOutpoint,
 } from '@1sat/types'
@@ -23,6 +25,7 @@ import {
 	Utils,
 } from '@bsv/sdk'
 import { BSV20_BASKET, BSV21_BASKET, P1SAT_PROTOCOL } from '../constants.js'
+import { NAME_NOT_HELD, currentName, submitNameAction } from '../opns/submit.js'
 import { resolveOrdinalTags } from '../ordinals/index.js'
 import type { Action, ActionLogEntry, OneSatContext } from '../types.js'
 import {
@@ -42,6 +45,7 @@ import type {
 	SweepBsvRequest,
 	SweepBsvResponse,
 	SweepInput,
+	SweepLeft,
 	SweepOrdinalsRequest,
 	SweepOrdinalsResponse,
 } from './types.js'
@@ -346,6 +350,11 @@ export const sweepBsv: Action<SweepBsvRequest, SweepBsvResponse> = {
  *
  * Each input is expected to be a 1-sat ordinal output. Each ordinal is
  * transferred to a derived address using the wallet's key derivation.
+ *
+ * An OpNS name among the inputs is swept only when it is the name's current
+ * output at `opnsOverlay`; its name and origin are the overlay's. The others
+ * are left where they are and reported (`left`). A sweep that carries names
+ * is submitted to `tm_opns` there after the wallet's broadcast (`overlay`).
  */
 export const sweepOrdinals: Action<
 	SweepOrdinalsRequest,
@@ -386,6 +395,11 @@ export const sweepOrdinals: Action<
 					type: 'string',
 					description: 'WIF private key controlling the inputs',
 				},
+				opnsOverlay: {
+					type: 'string',
+					description:
+						'Root URL of the OpNS name instance (e.g. https://1sat.name) that names among the inputs are checked with and submitted to; without it names are left',
+				},
 			},
 			required: ['inputs', 'wif'],
 		},
@@ -397,17 +411,17 @@ export const sweepOrdinals: Action<
 		}
 
 		try {
-			const { inputs, keys } = request
+			const { inputs: given, keys, opnsOverlay } = request
 
-			if (!inputs || inputs.length === 0) {
+			if (!given || given.length === 0) {
 				return { error: 'no-inputs' }
 			}
 
-			const keyMap = buildKeyMap(inputs, keys)
-			const sourceMap = buildSourceMap(inputs)
+			const keyMap = buildKeyMap(given, keys)
+			const sourceMap = buildSourceMap(given)
 
 			// Resolve metadata for all inputs from ORDFS (API max 100/request)
-			const outpoints = inputs.map((i) => i.outpoint)
+			const outpoints = given.map((i) => i.outpoint)
 			console.log(
 				`[sweepOrdinals] Resolving metadata for ${outpoints.length} outpoints`,
 			)
@@ -422,6 +436,30 @@ export const sweepOrdinals: Action<
 					if (meta) metadata.set(op.replace(/:-2$/, ''), meta)
 				}
 			}
+
+			// Names: only one the overlay holds at this outpoint is swept.
+			const isName = (outpoint: string) =>
+				metadata.get(outpoint)?.contentType?.split(';')[0]?.trim() ===
+				'application/op-ns'
+			const names = new Map<string, { name: string; origin: string }>()
+			const left: SweepLeft[] = []
+			const client = opnsOverlay
+				? new NameOverlayClient(opnsOverlay)
+				: undefined
+			for (const { outpoint } of given) {
+				if (!isName(outpoint)) continue
+				if (!client) {
+					left.push({ outpoint, reason: 'no name overlay was given' })
+					continue
+				}
+				const held = await currentName(client, outpoint)
+				if (held) names.set(outpoint, held)
+				else left.push({ outpoint, reason: NAME_NOT_HELD })
+			}
+			const inputs = given.filter(
+				({ outpoint }) => !isName(outpoint) || names.has(outpoint),
+			)
+			if (inputs.length === 0) return { left }
 
 			// Fetch BEEF for all input transactions and merge them
 			const txids = [
@@ -467,20 +505,18 @@ export const sweepOrdinals: Action<
 				}
 
 				const mapName = meta?.map?.name
-				// OPNS names live in the origin's inscription content, not MAP.
-				// A map.name hint must not suppress resolveOrdinalTags' content
-				// lookup, so only forward it for non-OPNS ordinals.
-				const isOpns =
-					contentType?.split(';')[0]?.trim() === 'application/op-ns'
+				// An OPNS name and its origin are the overlay's, never MAP's or
+				// ORDFS's.
+				const held = names.get(input.outpoint)
 				const nameHint =
-					!isOpns && typeof mapName === 'string' ? mapName : undefined
+					held?.name ?? (typeof mapName === 'string' ? mapName : undefined)
 				const {
 					tags,
 					basket,
 					name: resolvedName,
 				} = await resolveOrdinalTags(ctx, input.outpoint, {
 					contentType,
-					origin: meta?.origin,
+					origin: held ? formatOrdinalOutpoint(held.origin) : meta?.origin,
 					name: nameHint,
 					map: meta?.map as Record<string, unknown> | undefined,
 					parent: meta?.parent,
@@ -506,7 +542,7 @@ export const sweepOrdinals: Action<
 
 				const ordName =
 					resolvedName ??
-					(!isOpns && typeof mapName === 'string'
+					(!held && typeof mapName === 'string'
 						? mapName.slice(0, 64)
 						: undefined)
 				outputs.push({
@@ -559,9 +595,18 @@ export const sweepOrdinals: Action<
 				})
 			}
 
+			if (result.error) return { error: result.error }
+
+			const { overlay } =
+				opnsOverlay && names.size > 0
+					? await submitNameAction(result, opnsOverlay)
+					: { overlay: undefined }
 			return {
 				txid: result.txid,
 				beef: result.tx,
+				spentOutpoints: inputs.map((i) => i.outpoint),
+				...(left.length > 0 && { left }),
+				...(overlay && { overlay }),
 			}
 		} catch (error) {
 			console.error('[sweepOrdinals]', error)

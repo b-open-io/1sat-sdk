@@ -65,6 +65,11 @@ function outputs(
 	}))
 }
 
+/** `sweepOrdinals`' answer when it spent every input. */
+function receipt(txid: string, input: { inputs: { outpoint: string }[] }) {
+	return { txid, spentOutpoints: input.inputs.map((i) => i.outpoint) }
+}
+
 beforeEach(() => {
 	transactions.clear()
 	configureServices('http://127.0.0.1:1')
@@ -78,9 +83,9 @@ beforeEach(() => {
 			return beef
 		},
 	)
-	ordinalSweep = spyOn(sweepOrdinals, 'execute').mockResolvedValue({
-		txid: 'ordinal-tx',
-	})
+	ordinalSweep = spyOn(sweepOrdinals, 'execute').mockImplementation(
+		async (_ctx, input) => receipt('ordinal-tx', input),
+	)
 	bsvSweep = spyOn(sweepBsv, 'execute').mockResolvedValue({
 		txid: 'funding-tx',
 	})
@@ -121,7 +126,7 @@ describe('classed sweep matches CLI import order', () => {
 		ordinalSweep.mockImplementation(async (ctx, input) => {
 			expect(ctx.wallet).toBe(wallet)
 			order.push(`ordinals:${input.inputs.length}`)
-			return { txid: `receipt-${order.length}` }
+			return receipt(`receipt-${order.length}`, input)
 		})
 
 		const result = await executeSweep({
@@ -161,7 +166,9 @@ describe('classed sweep matches CLI import order', () => {
 	it('stops remaining ordinal batches after a failure and keeps completed receipts', async () => {
 		const ordinals = outputs(51)
 		ordinalSweep
-			.mockResolvedValueOnce({ txid: 'first-ordinal-tx' })
+			.mockImplementationOnce(async (_ctx, input) =>
+				receipt('first-ordinal-tx', input),
+			)
 			.mockResolvedValueOnce({ error: 'Approval declined' })
 		const result = await executeSweep({
 			wallet,
@@ -215,7 +222,9 @@ describe('sweep receipts and owner key alignment', () => {
 		it(`retains completed ordinal batches and stops after a missing txid (${JSON.stringify(txid)})`, async () => {
 			const ordinals = outputs(51)
 			ordinalSweep
-				.mockResolvedValueOnce({ txid: 'first-ordinal-tx' })
+				.mockImplementationOnce(async (_ctx, input) =>
+					receipt('first-ordinal-tx', input),
+				)
 				.mockResolvedValueOnce({ txid })
 			const result = await executeSweep({
 				wallet,
@@ -564,6 +573,57 @@ describe('sweepAllClasses selection, retry, and abort', () => {
 			{ sweepClass: 'bsv20', label: 'SHUA', txid: 'bsv20-first' },
 			{ sweepClass: 'bsv20', label: 'SHUA', error: 'offline failure' },
 		])
+	})
+})
+
+describe('OpNS names a sweep leaves', () => {
+	const reason = "the overlay does not hold this name's current state"
+
+	it('passes the name overlay on, and marks only what was spent', async () => {
+		const names = outputs(3)
+		ordinalSweep.mockImplementation(async (_ctx, input) => ({
+			txid: 'names-tx',
+			spentOutpoints: [names[0].outpoint, names[2].outpoint],
+			left: [{ outpoint: input.inputs[1].outpoint, reason }],
+		}))
+		const completed = new Set<string>()
+		const result = await sweepAllClasses({
+			wallet,
+			keys,
+			assets: emptyAssets({ opnsNames: names }),
+			opnsOverlay: 'https://names.example',
+			onProgress: () => {},
+			completed,
+		})
+		expect(ordinalSweep.mock.calls[0][1].opnsOverlay).toBe(
+			'https://names.example',
+		)
+		expect(result.errors).toEqual([])
+		expect(result.ordinalTxids).toEqual(['names-tx'])
+		expect(result.sweptOutpoints).toEqual([
+			names[0].outpoint,
+			names[2].outpoint,
+		])
+		expect(result.left).toEqual([{ outpoint: names[1].outpoint, reason }])
+		expect([...completed]).toEqual([names[0].outpoint, names[2].outpoint])
+	})
+
+	it('a batch with every name left is no error, and the next batch runs', async () => {
+		const names = outputs(26)
+		ordinalSweep.mockImplementationOnce(async (_ctx, input) => ({
+			left: input.inputs.map(({ outpoint }) => ({ outpoint, reason })),
+		}))
+		const result = await executeSweep({
+			wallet,
+			keys,
+			funding: [],
+			ordinals: names,
+			onProgress: () => {},
+		})
+		expect(ordinalSweep).toHaveBeenCalledTimes(2)
+		expect(result.errors).toEqual([])
+		expect(result.left).toHaveLength(25)
+		expect(result.sweptOutpoints).toEqual([names[25].outpoint])
 	})
 })
 

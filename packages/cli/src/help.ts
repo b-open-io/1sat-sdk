@@ -843,6 +843,12 @@ export const COMMANDS: CommandSpec[] = [
 						flag: '--dry-run',
 						description: 'Print the plan and do not broadcast',
 					},
+					{
+						flag: '--opns-overlay',
+						values: '<instance root url>',
+						description:
+							'Name instance that OpNS names are checked with before they are swept, and the sweep is submitted to (tm_opns). Names it does not hold are left and printed; without it, every name is left',
+					},
 				],
 			},
 		],
