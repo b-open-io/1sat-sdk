@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.3.0
+
+### Changed
+- BREAKING: `sendOpns` sends to a BRC-169 handle only: `{ id, destination: { handle }, memo? }`. `counterparty` and `address` are gone. The transfer is not broadcast by the sender: it is delivered to the handle's `transaction-delivery` box, and the recipient publishes it. A failed delivery answers the error with `txid`, `tx`, `handle` and `tags`, to hand to `deliverOpns`.
+- BREAKING: `registerOpns`, `deregisterOpns`, `sellOpns`, `cancelOpnsListing` and `buyOpns` require `opnsOverlay`, the root URL of the OpNS name instance (e.g. `https://1sat.name`). The wallet broadcasts, then the same transaction is submitted there; the result's `overlay` carries what the instance answered. A `note` or an `error` in it does not mean the transaction was not sent.
+- BREAKING: `buyOpns` reads the listing's BEEF, name and origin from the name instance and builds nothing unless the listing is the name's current output there. `inputBEEF`, `name` and `origin` are gone.
+- BREAKING: OpNS name keys derive under `[1,'opns name']`. Names held under an earlier protocol still spend. A name published by an earlier version must be published again for `@1sat/wallet-server` 0.2.0 to resolve it.
+- BREAKING: `sweepOrdinals` sweeps an OpNS name only when `opnsOverlay` is given and the instance holds the name at that outpoint; otherwise the name stays and is reported in `left`. When every input is left there is no `txid`.
+- `sellOpns` without `payAddress` pays the seller's own BRC-29 payout, taken into the wallet with `collectOpnsSales`.
+- `internalizeOpns`: `protocolID` and `keyID` are optional; the default is `[1,'opns name']` with key ID = the minted name.
+- A wallet failure in `sweepOrdinals` is answered as `error`, not as a result without a `txid`.
+- An action funded by a `fundingProvider` answers `tx` beside `txid`.
+- Picks up `@1sat/types@0.2.0`, `@1sat/client@0.2.1` and `@1sat/wallet@0.1.4`.
+
+### Removed
+- BREAKING: `OPNS_REGISTER_KEY_PREFIX`, `opnsRegisterKeyId`, and `deliveries` on `OpnsOperationResponse`.
+
+### Added
+- `deliverOpns`: delivers a built handle send again, the same signed transaction to the same recipient, from its Atomic BEEF or rebuilt from the wallet by `txid`.
+- `collectOpnsSales`: takes the payouts of sold OpNS listings into the wallet.
+- `syncTransactionInbox` takes `opnsOverlay` and receives OpNS names: each is checked with the name instance and submitted there before it is filed. Without it, name deliveries stay in the box (`overlay-required`). Receipts list `names`, and `alreadyHeld` for a copy of a delivery already taken in.
+- `registerOpns` takes `outputs`: further outputs, appended after the publish output.
+- `sweepOrdinals` answers `spentOutpoints`, `left` and `overlay`.
+- `buyOrdinal` takes `protocolID`, the key-derivation protocol of the purchased output (default unchanged).
+- `opnsPayoutDerivation` and `opnsPayoutAddress`; `OPNS_NAME_PROTOCOL` and `OPNS_PAYOUT_SUFFIX` are re-exported.
+
 ## 0.2.2
 
 ### Added

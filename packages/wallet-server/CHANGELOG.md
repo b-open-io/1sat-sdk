@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+### Changed
+- BREAKING: paymail resolution accepts only a name published under `[1,'opns name']` with key ID = the outpoint the name was spent from. A name published by `@1sat/actions` 0.2.2 or earlier no longer resolves until its owner publishes it again with 0.3.0.
+- Picks up `@1sat/types@0.2.0`, `@1sat/client@0.2.1` and `@1sat/wallet@0.1.4`.
+
 ## 0.1.4
 
 ### Added

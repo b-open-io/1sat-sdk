@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4
+
+### Changed
+- Picks up `@1sat/wallet@0.1.4`.
+
 ## 0.0.99
 
 ### Changed

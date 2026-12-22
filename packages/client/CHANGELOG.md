@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+### Added
+- `NameOverlayClient`, on the root URL of an OpNS name instance (e.g. `https://1sat.name`): `nameAt(outpoint)` answers the name and origin an outpoint held, `nameNow(name)` a name's current output with its BEEF, and `spenders(outpoints)` the transaction that spent each of a list of outpoints, in one query.
+
+### Changed
+- Picks up `@1sat/types@0.2.0`.
+
 ## 0.0.64
 
 ### Fixed

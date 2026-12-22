@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+### Removed
+- BREAKING: `OPNS_REGISTER_KEY_PREFIX` and `opnsRegisterKeyId`. A name is published under `OPNS_NAME_PROTOCOL` with key ID = the outpoint it is spent from (`txid.vout`).
+
+### Added
+- `OPNS_NAME_PROTOCOL` (`[1,'opns name']`): the key-derivation protocol of every OpNS name output.
+- `OPNS_PAYOUT_SUFFIX`: the text behind the BRC-29 derivation suffix of an OpNS listing's payout.
+
 ## 0.0.53
 
 ### Added

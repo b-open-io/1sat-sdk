@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0
+
+### Changed
+- BREAKING: OpNS names are swept only when `opnsOverlay` is given and the name instance holds them. Without it they stay and are shown as not swept.
+- Picks up `@1sat/actions@0.3.0`.
+
+### Added
+- `opnsOverlay` on `SweepApp`, `executeSweep` and `sweepAllClasses`: the root URL of the OpNS name instance (e.g. `https://1sat.name`).
+- `SweepResult.left`: the names not swept, and why.
+
 ## 0.1.7
 
 ### Changed

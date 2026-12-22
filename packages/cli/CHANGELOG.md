@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0
+
+### Changed
+- BREAKING: `1sat opns register`, `deregister`, `sell`, `cancel-listing` and `buy` require `--opns-overlay <instance root url>` (e.g. `https://1sat.name`). The broadcast transaction is submitted there and the answer is printed.
+- BREAKING: `1sat opns send --to` takes a handle (`@handle@domain`) only. The name is delivered to the handle and the recipient publishes it. `--memo` adds a memo. A failed delivery prints the transaction and the `opns deliver` command, and exits non-zero.
+- BREAKING: `1sat opns buy` no longer takes `--beef`, `--name` or `--origin`; they come from the name instance.
+- BREAKING: `1sat sweep import` sweeps OpNS names only with `--opns-overlay`, and only those the instance holds. The others stay and are printed with the reason.
+- `1sat opns internalize` without `--key-id` uses `[1,'opns name']` with key ID = the name; for a mint paid to an old address, give `--key-id` (the earlier default was `1sat 0`).
+- Picks up `@1sat/actions@0.3.0` and `@1sat/wallet-server@0.2.0`.
+
+### Added
+- `1sat opns deliver`: delivers a built handle send again, by `--txid` or by `--beef` with `--to`.
+- `1sat opns collect --opns-overlay <instance root url>`: takes the payouts of sold listings into the wallet.
+- `1sat messagebox sync --opns-overlay <instance root url>`: receives OpNS names. Without it they stay in the box.
+
 ## 0.1.8
 
 ### Added

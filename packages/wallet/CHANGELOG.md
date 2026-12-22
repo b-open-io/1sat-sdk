@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.4
+
+### Added
+- `oneSatSourceInput(inputSatoshis, outputSatoshis, vout)`: the input a 1-sat output's satoshi comes from (BRC-159). `OriginIndexer` uses it; its results are unchanged.
+
+### Changed
+- Picks up `@1sat/types@0.2.0` and `@1sat/client@0.2.1`.
+
 ## 0.0.121
 
 ### Changed

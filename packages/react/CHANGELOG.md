@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4
+
+### Changed
+- Picks up `@1sat/connect@0.1.4`.
+
 ## 0.0.89
 
 ### Fixed

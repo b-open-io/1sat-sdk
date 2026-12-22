@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.8
+
+### Changed
+- Picks up `@1sat/actions@0.3.0`.
+
 ## 0.1.7
 
 ### Changed
