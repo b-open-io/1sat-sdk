@@ -40,9 +40,7 @@ import {
 	PublicKey,
 	PushDrop,
 	Transaction,
-	UnlockingScript,
 	Utils,
-	type WalletAction,
 	type WalletCounterparty,
 	type WalletOutput,
 	type WalletProtocol,
@@ -103,14 +101,17 @@ export interface OpnsOperationResponse {
 	 * transaction is sent, and the same `tx` can be submitted again.
 	 */
 	overlay?: NameOverlayAnswer
-	/** `envelope`: a handle send, delivered to the recipient's messagebox */
+	/** `envelope`: a handle send, its notice in the recipient's messagebox */
 	delivered?: 'envelope'
 	/**
-	 * A handle send whose delivery failed: the canonical handle it resolved
-	 * and the tags its body carried, to hand to `deliverOpns` as they are.
+	 * A handle send whose notice failed: the tags its body carried, to hand to
+	 * `deliverOpns` with `tx` and the handle.
 	 */
-	handle?: string
 	tags?: string[]
+	/**
+	 * Without a `txid`: the action failed. With a `txid` (a handle send): the
+	 * transaction is sent, and the recipient was not told (`delivery-failed`).
+	 */
 	error?: string
 }
 
@@ -183,14 +184,13 @@ export interface SellOpnsRequest extends OpnsSpendInput {
 	payAddress?: string
 }
 
-export interface SendOpnsRequest extends OpnsIdInput {
+export interface SendOpnsRequest extends OpnsSpendInput {
 	/**
-	 * BRC-169 handle (`@handle@domain`): the transfer is built noSend
-	 * (`p nosend expiry never`) and delivered to the handle's
-	 * `transaction-delivery` box; the recipient publishes it.
+	 * BRC-169 handle (`@handle@domain`): the name is locked to the handle's
+	 * identity, and the handle's `transaction-delivery` box is told.
 	 */
 	destination: { handle: string }
-	/** BRC-232 memo */
+	/** Memo of the notice */
 	memo?: string
 }
 
@@ -882,16 +882,11 @@ export const sellOpns: Action<SellOpnsRequest, OpnsOperationResponse> = {
 	},
 }
 
-/** BRC-177 label of a handle send: the receiver publishes, never reclaimed. */
-const OPNS_HANDLE_SEND_LABEL = 'p nosend expiry never'
-
 /**
- * Label prefix a handle send keeps on its action: `opns send <handle>`, the
- * canonical handle as resolved (`@handle[+tag]@domain`, already trimmed and
- * lowercase, so it is a BRC-100 label as it is). `deliverOpns` reads it to
- * deliver the same transaction again.
+ * The one label of a handle send's action, the same for every send: listing
+ * the actions under it is the wallet's history of names sent.
  */
-export const OPNS_SEND_LABEL_PREFIX = 'opns send '
+export const OPNS_SEND_LABEL = 'opns send'
 
 /** The canonical handle of a resolution: `@handle[+tag]@domain`. */
 function canonicalHandle(resolution: HandleResolution): string {
@@ -899,9 +894,9 @@ function canonicalHandle(resolution: HandleResolution): string {
 }
 
 /**
- * The BRC-232 body of a name transfer to a handle: one `basket insertion`
- * of output 0 into `opns`, `customInstructions` empty, `tags` as an
- * annotation, `lifecycles: []`.
+ * The notice of a name transfer to a handle, in the BRC-232 message format:
+ * one `basket insertion` of output 0 into `opns`, `customInstructions` empty,
+ * `tags` as an annotation, `lifecycles: []`.
  */
 function opnsDeliveryMime(
 	txid: number[],
@@ -925,7 +920,7 @@ function opnsDeliveryMime(
 					},
 				},
 			],
-			// No code fetches the wallet's BRC-177 statements yet.
+			// The transfer is already broadcast: no output is held back.
 			lifecycles: [],
 			...(memo !== undefined && { memo }),
 		}),
@@ -933,10 +928,10 @@ function opnsDeliveryMime(
 }
 
 /**
- * Deliver a built name transfer (Atomic BEEF `tx`) to the resolved handle's
- * `transaction-delivery` box. A failed delivery answers the error with
- * `txid` and `tx`: the transfer is a released `never` action, so it cannot be
- * aborted; the caller delivers the same transaction again (`deliverOpns`).
+ * Tell the resolved handle's `transaction-delivery` box of a name transfer
+ * (Atomic BEEF `tx`). A failed notice answers the error with `txid` and `tx`:
+ * the transfer itself is sent; the caller sends the notice again
+ * (`deliverOpns`).
  */
 async function deliverNameTransfer(
 	ctx: OneSatContext,
@@ -973,7 +968,7 @@ async function deliverNameTransfer(
 
 /**
  * The tags that carry over with a name, sent as the annotation of its
- * delivery entry: the carried ordinal tags, `opns`, and `name:`. Never `id:`.
+ * notice's entry: the carried ordinal tags, `opns`, and `name:`. Never `id:`.
  * The receiver files what its name overlay answers, not these.
  */
 function opnsCarriedTags(output: WalletOutput, name?: string): string[] {
@@ -985,22 +980,20 @@ function opnsCarriedTags(output: WalletOutput, name?: string): string[] {
 /**
  * Send an OpNS name to a BRC-169 handle. The output is locked to the
  * recipient's key under `[1,'opns name']`, key ID = the outpoint the name is
- * spent from, counterparty = the recipient. The transfer is built `noSend`
- * with the BRC-177 label `p nosend expiry never` and delivered as a BRC-232
- * body to the recipient's `transaction-delivery` box (one `basket insertion`
- * into `opns`, `customInstructions` empty, the carried tags as an annotation,
- * `lifecycles: []`). The recipient publishes it and submits it to the name
- * overlay; the sender does neither. The action keeps the label
- * `opns send <handle>`. On a failed delivery the answer carries the error
- * with `txid`, `tx`, the canonical `handle` and the `tags` the body carried;
- * the transfer cannot be aborted (`never`), it is delivered again with
- * `deliverOpns` (pass those members as they are).
+ * spent from, counterparty = the recipient. An ordinary action, labelled
+ * {@link OPNS_SEND_LABEL}: the wallet broadcasts it, it is submitted to the
+ * name overlay (`overlay` is what it said), then the handle's
+ * `transaction-delivery` box is told, whatever the overlay said. The notice
+ * uses the BRC-232 message format; that the sender publishes is a departure
+ * from BRC-232. When the notice fails the answer carries
+ * `error: 'delivery-failed: …'` beside `txid`, `tx`, `overlay` and `tags`:
+ * the name is sent, and `deliverOpns` sends the notice again.
  */
 export const sendOpns: Action<SendOpnsRequest, OpnsOperationResponse> = {
 	meta: {
 		name: 'sendOpns',
 		description:
-			'Send an OpNS name to a BRC-169 handle (noSend, delivered to its transaction-delivery box; the recipient publishes)',
+			'Send an OpNS name to a BRC-169 handle (broadcast, submitted to the name overlay, then the recipient is told in its transaction-delivery box)',
 		category: 'opns',
 		inputSchema: {
 			type: 'object',
@@ -1012,10 +1005,11 @@ export const sendOpns: Action<SendOpnsRequest, OpnsOperationResponse> = {
 				},
 				memo: {
 					type: 'string',
-					description: 'BRC-232 memo',
+					description: 'Memo of the notice',
 				},
+				opnsOverlay: OPNS_OVERLAY_SCHEMA,
 			},
-			required: ['id', 'destination'],
+			required: ['id', 'destination', 'opnsOverlay'],
 		},
 	},
 	async execute(ctx, input) {
@@ -1049,17 +1043,14 @@ export const sendOpns: Action<SendOpnsRequest, OpnsOperationResponse> = {
 				ctx.chain,
 			)
 			const carried = opnsCarriedTags(output, name)
-			// The delivery body, checked (memo bound) before the transfer
-			// exists, so a bad memo leaves no noSend action behind.
+			// The notice's body, checked (memo bound) before the transfer
+			// exists, so a bad memo sends nothing.
 			opnsDeliveryMime(new Array(32).fill(0), [], carried, input.memo)
 
 			const args: CreateActionArgs = {
-				description: (name
-					? `Send OpNS ${name} to ${handle}`
-					: `Send OpNS name to ${handle}`
-				).slice(0, 50),
+				description: `Send OpNS ${name ?? 'name'} to ${handle}`,
 				inputBEEF: beef,
-				labels: [`${OPNS_SEND_LABEL_PREFIX}${handle}`, OPNS_HANDLE_SEND_LABEL],
+				labels: [OPNS_SEND_LABEL],
 				inputs: [nameInput],
 				outputs: [
 					{
@@ -1069,10 +1060,10 @@ export const sendOpns: Action<SendOpnsRequest, OpnsOperationResponse> = {
 						tags: [],
 					},
 				],
-				options: { randomizeOutputs: false, noSend: true },
+				options: { randomizeOutputs: false },
 			}
 			await prepareP1SatArgs(ctx, args)
-			const result = await executeTrackedAction(
+			const sent = await executeTrackedAction(
 				ctx.wallet,
 				args,
 				input.fundingProvider,
@@ -1080,17 +1071,21 @@ export const sendOpns: Action<SendOpnsRequest, OpnsOperationResponse> = {
 				undefined,
 				{ spends: inputId ? [{ basket: OPNS_BASKET, id: inputId }] : [] },
 			)
+			const result = await submitNameAction(sent, input.opnsOverlay)
 			if (result.error) return result
-			if (!result.txid || !result.tx) return { error: 'no-transaction' }
-			const delivery = await deliverNameTransfer(
+			const { txid, tx, overlay } = result
+			if (!txid || !tx) {
+				return { ...(txid && { txid }), error: 'no-transaction' }
+			}
+			const notice = await deliverNameTransfer(
 				ctx,
 				resolution,
-				result.txid,
-				result.tx,
+				txid,
+				tx,
 				carried,
 				input.memo,
 			)
-			return delivery.error ? { ...delivery, handle, tags: carried } : delivery
+			return { ...notice, overlay, ...(notice.error && { tags: carried }) }
 		} catch (error) {
 			console.error('[sendOpns]', error)
 			return {
@@ -1269,122 +1264,54 @@ export const buyOpns: Action<BuyOpnsRequest, OpnsOperationResponse> = {
 // ============================================================================
 
 export interface DeliverOpnsInput {
-	/** Atomic BEEF of the built transfer, as a failed `sendOpns` answered it */
+	/** Atomic BEEF of the transfer, as `sendOpns` answered it */
 	tx?: number[]
-	/** Txid of a handle send this wallet built: rebuilt from the wallet */
+	/** Txid of the transfer: read from `ctx.services` with its parents */
 	txid?: string
-	/**
-	 * The recipient's handle. Required with `tx`; with `txid`, read from the
-	 * action's `opns send <handle>` label when not given.
-	 */
-	handle?: string
-	/** BRC-232 memo */
+	/** The recipient's handle, the one the name was sent to */
+	handle: string
+	/** Memo of the notice */
 	memo?: string
 	/** The annotation tags to send (none when not given) */
 	tags?: string[]
 }
 
-/** Every order of `items`, the given order first. */
-function* permutations<T>(items: T[]): Generator<T[]> {
-	if (items.length <= 1) {
-		yield items
-		return
-	}
-	for (let i = 0; i < items.length; i++) {
-		const rest = [...items.slice(0, i), ...items.slice(i + 1)]
-		for (const tail of permutations(rest)) yield [items[i], ...tail]
-	}
-}
-
 /**
- * A handle send rebuilt from the wallet: the action listed under
- * `p nosend expiry never`, its inputs (in an order whose txid is `txid`),
- * outputs, version and lockTime; the parents from services. Answers the
- * Atomic BEEF and the handle its `opns send` label keeps.
+ * The Atomic BEEF of a sent transfer, from services: the transaction with
+ * the parent of each input, whose values say which input the name comes
+ * from. The transaction goes in without its own proof: with it, the Atomic
+ * BEEF would leave the parents out.
  */
-async function rebuildHandleSend(
-	ctx: OneSatContext,
+async function transferBeef(
+	services: NonNullable<OneSatContext['services']>,
 	txid: string,
-): Promise<{ tx: number[]; handle?: string } | { error: string }> {
-	let action: WalletAction | undefined
-	for (let offset = 0; ; ) {
-		const page = await ctx.wallet.listActions({
-			labels: [OPNS_HANDLE_SEND_LABEL],
-			includeLabels: true,
-			includeInputs: true,
-			includeInputUnlockingScripts: true,
-			includeOutputs: true,
-			includeOutputLockingScripts: true,
-			limit: 1000,
-			offset,
-		})
-		action = page.actions.find((a) => a.txid === txid)
-		offset += page.actions.length
-		if (action || page.actions.length === 0 || offset >= page.totalActions) {
-			break
-		}
-	}
-	if (!action) return { error: 'action-not-found' }
-	if (!ctx.services) return { error: 'services-required' }
-
+): Promise<number[]> {
+	const subject = (await services.getBeefForTxid(txid)).findTxid(txid)?.tx
+	if (!subject) throw new Error(`no transaction ${txid}`)
 	const beef = new Beef()
-	const inputs = action.inputs ?? []
 	for (const parent of new Set(
-		inputs.map((i) => parseOutpoint(i.sourceOutpoint).txid),
+		subject.inputs.map((i) => i.sourceTXID ?? i.sourceTransaction?.id('hex')),
 	)) {
-		beef.mergeBeef(await ctx.services.getBeefForTxid(parent))
+		if (parent) beef.mergeBeef(await services.getBeefForTxid(parent))
 	}
-	const outputs = [...(action.outputs ?? [])]
-		.sort((a, b) => a.outputIndex - b.outputIndex)
-		.map((o) => ({
-			lockingScript: LockingScript.fromHex(o.lockingScript ?? ''),
-			satoshis: o.satoshis,
-		}))
-	let rebuilt: Transaction | undefined
-	for (const order of permutations(inputs)) {
-		const tx = new Transaction(
-			action.version,
-			order.map((i) => {
-				const { txid: sourceTXID, vout } = parseOutpoint(i.sourceOutpoint)
-				return {
-					sourceTXID,
-					sourceOutputIndex: vout,
-					unlockingScript: UnlockingScript.fromHex(i.unlockingScript ?? ''),
-					sequence: i.sequenceNumber,
-				}
-			}),
-			outputs,
-			action.lockTime,
-		)
-		if (tx.id('hex') === txid) {
-			rebuilt = tx
-			break
-		}
-	}
-	if (!rebuilt) return { error: 'cannot-rebuild' }
-	beef.mergeRawTx(rebuilt.toBinary())
-	const label = action.labels?.find((l) => l.startsWith(OPNS_SEND_LABEL_PREFIX))
-	return {
-		tx: beef.toBinaryAtomic(txid),
-		...(label && { handle: label.slice(OPNS_SEND_LABEL_PREFIX.length) }),
-	}
+	beef.mergeRawTx(subject.toBinary())
+	return beef.toBinaryAtomic(txid)
 }
 
 /**
- * Deliver a built OpNS handle send again: the SAME signed transaction to the
- * SAME recipient, never a second transaction. Given the Atomic BEEF a failed
- * `sendOpns` answered (`tx`), or the `txid` of a handle send this wallet
- * built (rebuilt from the wallet; the handle read from its
- * `opns send <handle>` label). The handle is resolved again and the name
- * output must pay the key derived under `[1,'opns name']`, key ID = the
- * spent outpoint, for THAT identity; then the same BRC-232 body is sent to
- * its `transaction-delivery` box. The caller decides when to try again.
+ * Send the notice of an OpNS handle send again: the SAME transaction to the
+ * recipient's `transaction-delivery` box, never a second transaction, and
+ * nothing is broadcast or submitted. Given the Atomic BEEF `sendOpns`
+ * answered (`tx`), or its `txid` (read from `ctx.services`), and the handle
+ * the name was sent to. The handle is resolved, and the name output must pay
+ * the key derived under `[1,'opns name']`, key ID = the spent outpoint, for
+ * THAT identity (else `recipient-key-mismatch`). The caller decides when.
  */
 export const deliverOpns: Action<DeliverOpnsInput, OpnsOperationResponse> = {
 	meta: {
 		name: 'deliverOpns',
 		description:
-			'Deliver a built OpNS handle send again: the same signed transaction to the same recipient (from its Atomic BEEF or rebuilt from the wallet by txid)',
+			'Send the notice of an OpNS handle send again: the same transaction to the same recipient (from its Atomic BEEF, or by txid from services)',
 		category: 'opns',
 		inputSchema: {
 			type: 'object',
@@ -1392,24 +1319,24 @@ export const deliverOpns: Action<DeliverOpnsInput, OpnsOperationResponse> = {
 				tx: {
 					type: 'array',
 					items: { type: 'integer' },
-					description: 'Atomic BEEF of the built transfer',
+					description: 'Atomic BEEF of the transfer',
 				},
 				txid: {
 					type: 'string',
-					description: 'Txid of a handle send this wallet built',
+					description: 'Txid of the transfer (read from services)',
 				},
 				handle: {
 					type: 'string',
-					description:
-						"The recipient's handle (required with tx; with txid, read from the action when not given)",
+					description: "The recipient's handle, the one the name was sent to",
 				},
-				memo: { type: 'string', description: 'BRC-232 memo' },
+				memo: { type: 'string', description: 'Memo of the notice' },
 				tags: {
 					type: 'array',
 					items: { type: 'string' },
 					description: 'Annotation tags to send (none when not given)',
 				},
 			},
+			required: ['handle'],
 		},
 	},
 	async execute(ctx, input) {
@@ -1418,14 +1345,10 @@ export const deliverOpns: Action<DeliverOpnsInput, OpnsOperationResponse> = {
 				return { error: 'must-provide-exactly-one-of-tx-or-txid' }
 			}
 			let tx = input.tx
-			let handle = input.handle
 			if (!tx) {
-				const rebuilt = await rebuildHandleSend(ctx, input.txid as string)
-				if ('error' in rebuilt) return rebuilt
-				tx = rebuilt.tx
-				handle ??= rebuilt.handle
+				if (!ctx.services) return { error: 'services-required' }
+				tx = await transferBeef(ctx.services, input.txid as string)
 			}
-			if (!handle) return { error: 'handle-required' }
 
 			const beef = Beef.fromBinary(tx)
 			const subject = beef.atomicTxid
@@ -1433,11 +1356,10 @@ export const deliverOpns: Action<DeliverOpnsInput, OpnsOperationResponse> = {
 				: beef.txs[beef.txs.length - 1]?.tx
 			if (!subject) return { error: 'no-transaction' }
 			const txid = beef.atomicTxid ?? subject.id('hex')
-			if (input.txid && input.txid !== txid) return { error: 'cannot-rebuild' }
 			const output = subject.outputs[0]
 			if (!output) return { error: 'no-name-output' }
 
-			const resolution = await resolveHandle(handle)
+			const resolution = await resolveHandle(input.handle)
 			const spent = nameSourceOutpoint(beef, subject, 0)
 			const { publicKey } = await ctx.wallet.getPublicKey({
 				protocolID: OPNS_NAME_PROTOCOL,

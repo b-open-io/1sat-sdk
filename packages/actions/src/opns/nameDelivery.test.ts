@@ -14,7 +14,6 @@ import {
 	Transaction,
 	UnlockingScript,
 	Utils,
-	type WalletAction,
 	type WalletInterface,
 	type WalletOutput,
 } from '@bsv/sdk'
@@ -29,6 +28,7 @@ import { syncTransactionInbox } from '../metanet/receive.js'
 import { messageRelay } from '../metanet/relay.js'
 import { createContext } from '../types.js'
 import { deliverOpns, sendOpns } from './index.js'
+import { submitNameAction } from './submit.js'
 
 const SENDER = PrivateKey.fromHex('41'.repeat(32))
 const SENDER_ID = SENDER.toPublicKey().toString()
@@ -87,77 +87,54 @@ const FUNDING = proven([{ satoshis: 1000 }])
 /** What the sender's wallet built: the transaction and its createAction args. */
 let built: { tx: Transaction; args: CreateActionArgs } | undefined
 
-/**
- * The sender's action as a toolbox `listActions` gives it: inputs in an
- * order that is not the transaction's (reversed), no transaction bytes.
- */
-function listedAction(): WalletAction {
-	if (!built) throw new Error('nothing built')
-	const { tx, args } = built
-	return {
-		txid: tx.id('hex'),
-		satoshis: 0,
-		status: 'nosend',
-		isOutgoing: true,
-		description: args.description,
-		labels: args.labels ?? [],
-		version: tx.version,
-		lockTime: tx.lockTime,
-		inputs: tx.inputs
-			.map((input) => ({
-				sourceOutpoint: `${input.sourceTXID ?? input.sourceTransaction?.id('hex')}.${input.sourceOutputIndex}`,
-				sourceSatoshis:
-					input.sourceTransaction?.outputs[input.sourceOutputIndex].satoshis ??
-					0,
-				unlockingScript: input.unlockingScript?.toHex(),
-				inputDescription: '',
-				sequenceNumber: input.sequence ?? 0xffffffff,
-			}))
-			.reverse(),
-		outputs: tx.outputs.map((o, outputIndex) => ({
-			satoshis: o.satoshis ?? 0,
-			lockingScript: o.lockingScript.toHex(),
-			spendable: false,
-			tags: [],
-			outputIndex,
-			outputDescription: '',
-			basket: '',
-		})),
-	}
+/** The sent transaction with its proof (its BEEF then holds no parents). */
+function minedCopy(tx: Transaction): Transaction {
+	const copy = Transaction.fromHex(tx.toHex())
+	copy.merklePath = new MerklePath(2, [
+		[{ offset: 0, hash: copy.id('hex'), txid: true }],
+	])
+	return copy
 }
 
-/** Services fake: the BEEF of the two parents. */
+function beefOf(tx: Transaction): Beef {
+	const beef = new Beef()
+	beef.mergeTransaction(tx)
+	return beef
+}
+
+/** What services know of the sent transaction, and the txids they were asked. */
+let serviceKnows: 'nothing' | 'unmined' | 'mined' = 'nothing'
+const serviceAsked: string[] = []
+
+/** Services fake: the BEEF of the two parents, and of the sent transaction. */
 const services = {
 	getBeefForTxid: async (txid: string) => {
+		serviceAsked.push(txid)
 		const parent = [NAME_PARENT, FUNDING].find((t) => t.id('hex') === txid)
-		if (!parent) throw new Error(`unknown parent ${txid}`)
-		const beef = new Beef()
-		beef.mergeTransaction(parent)
-		return beef
+		if (parent) return beefOf(parent)
+		if (serviceKnows !== 'nothing' && built?.tx.id('hex') === txid) {
+			return beefOf(serviceKnows === 'mined' ? minedCopy(built.tx) : built.tx)
+		}
+		throw new Error(`unknown transaction ${txid}`)
 	},
 }
 
 /**
  * Sender wallet: the transfer spends the name coin first, then a funding
- * coin; the requested outputs, then change. `nameSats` overrides the name
- * output's value.
+ * coin; the requested outputs, then change. It lists no actions. `nameSats`
+ * overrides the name output's value.
  */
-function senderContext(nameSats?: number) {
+function senderContext(nameSats?: number, row = nameRow) {
 	const proto = new ProtoWallet(SENDER)
 	const wallet = Object.assign(Object.create(proto), {
-		listActions: async (args: { labels: string[] }) => {
-			const actions =
-				built && args.labels.every((l) => built?.args.labels?.includes(l))
-					? [listedAction()]
-					: []
-			return { actions, totalActions: actions.length }
-		},
 		listOutputs: async () => ({
-			outputs: [nameRow],
+			outputs: [row],
 			BEEF: [1],
 			totalOutputs: 1,
 		}),
 		createAction: async (args: CreateActionArgs) => {
+			log.push('wallet')
+			if (walletRefuses) throw new Error(walletRefuses)
 			const funding = FUNDING
 			const tx = new Transaction()
 			tx.addInput({
@@ -234,7 +211,15 @@ const removed: string[] = []
 let relayDown = false
 const log: string[] = []
 let routeAnswer: { name: string; origin: string } | null = null
+/** What tm_opns says of a transaction it has not admitted yet. */
 let admit: number[] = [0]
+/** txid → the admitted outputs: a repeat submission is answered these. */
+const steaks = new Map<string, number[]>()
+let submitDown = false
+/** What `ls_opns` `spender` answers for the name coin. */
+let proofLookup: 'nothing' | 'unproven' | 'proven' | 'another' | 'down' =
+	'unproven'
+let walletRefuses: string | undefined
 const realRelay = { ...messageRelay }
 const realFetch = globalThis.fetch
 
@@ -248,6 +233,12 @@ beforeEach(() => {
 	log.length = 0
 	routeAnswer = { name: 'alice', origin: OVERLAY_ORIGIN }
 	admit = [0]
+	steaks.clear()
+	submitDown = false
+	proofLookup = 'unproven'
+	walletRefuses = undefined
+	serviceKnows = 'nothing'
+	serviceAsked.length = 0
 	Object.assign(messageRelay, {
 		sendCborMessage: async (
 			_wallet: unknown,
@@ -256,6 +247,7 @@ beforeEach(() => {
 			messageBox: string,
 			body: Uint8Array,
 		) => {
+			log.push('notice')
 			if (relayDown) throw new Error('messagebox down')
 			relayed.push({
 				recipient,
@@ -301,39 +293,22 @@ beforeEach(() => {
 				JSON.stringify({ metanet: { handles: { version: '1.0' } } }),
 			)
 		}
-		if (
-			u ===
-			'https://names.example/.well-known/metanet-handles/resolve?handle=bob'
-		) {
-			return new Response(
-				JSON.stringify({
-					metanetHandles: '1.0',
-					handle: 'bob',
-					domain: 'names.example',
-					identityKey: RECIPIENT_ID,
-					certificate: { subject: RECIPIENT_ID },
-					messagebox: BOX,
-					ttl: 3600,
-					revoked: false,
-				}),
-			)
-		}
-		if (
-			u ===
-			'https://names.example/.well-known/metanet-handles/resolve?handle=eve'
-		) {
-			return new Response(
-				JSON.stringify({
-					metanetHandles: '1.0',
-					handle: 'eve',
-					domain: 'names.example',
-					identityKey: MALLORY.toPublicKey().toString(),
-					certificate: { subject: MALLORY.toPublicKey().toString() },
-					messagebox: BOX,
-					ttl: 3600,
-					revoked: false,
-				}),
-			)
+		const handle = u.match(
+			/^https:\/\/names\.example\/\.well-known\/metanet-handles\/resolve\?handle=(.+)$/,
+		)?.[1]
+		if (handle) {
+			const identityKey =
+				handle === 'eve' ? MALLORY.toPublicKey().toString() : RECIPIENT_ID
+			return Response.json({
+				metanetHandles: '1.0',
+				handle,
+				domain: 'names.example',
+				identityKey,
+				certificate: { subject: identityKey },
+				messagebox: BOX,
+				ttl: 3600,
+				revoked: false,
+			})
 		}
 		if (u.startsWith(`${ROOT}/opns/output/`)) {
 			log.push(`route ${u.slice(`${ROOT}/opns/output/`.length)}`)
@@ -345,10 +320,38 @@ beforeEach(() => {
 					)
 		}
 		if (u === `${ROOT}/overlay/submit`) {
+			if (submitDown) throw new Error('overlay down')
 			const topics = new Headers(init?.headers).get('X-Topics') ?? ''
-			log.push(`submit ${topics}`)
+			const beef = Beef.fromBinary(
+				Array.from(
+					new Uint8Array(await new Response(init?.body).arrayBuffer()),
+				),
+			)
+			const txid = beef.txs[beef.txs.length - 1].txid
+			const held = steaks.get(txid)
+			log.push(`submit ${topics}${held ? ' (held)' : ''}`)
+			if (!held && admit.length > 0) steaks.set(txid, admit)
 			return Response.json({
-				[topics]: { outputsToAdmit: admit, coinsToRetain: [] },
+				[topics]: { outputsToAdmit: held ?? admit, coinsToRetain: [] },
+			})
+		}
+		if (u === `${ROOT}/overlay/lookup`) {
+			const { service, query } = JSON.parse(String(init?.body))
+			expect(service).toBe('ls_opns')
+			expect(query).toEqual({ type: 'spender', outpoints: [NAME_OUTPOINT] })
+			log.push('spender')
+			if (proofLookup === 'down') return new Response('down', { status: 500 })
+			if (proofLookup === 'nothing') {
+				return Response.json({ type: 'output-list', outputs: [] })
+			}
+			const tx = built?.tx as Transaction
+			const spender =
+				proofLookup === 'unproven'
+					? tx
+					: minedCopy(proofLookup === 'proven' ? tx : anotherSpender())
+			return Response.json({
+				type: 'output-list',
+				outputs: [{ beef: beefOf(spender).toBinary(), outputIndex: 0 }],
 			})
 		}
 		throw new Error(`unexpected fetch ${u}`)
@@ -360,12 +363,27 @@ afterEach(() => {
 	globalThis.fetch = realFetch
 })
 
+/** A transaction other than the sent one that spends the name coin. */
+function anotherSpender(): Transaction {
+	const tx = new Transaction()
+	tx.addInput({
+		sourceTransaction: NAME_PARENT,
+		sourceOutputIndex: 1,
+		unlockingScript: new UnlockingScript([]),
+	})
+	tx.addOutput({ lockingScript: new LockingScript([]), satoshis: 1 })
+	return tx
+}
+
+const SEND = {
+	id: 'name-id',
+	destination: { handle: HANDLE },
+	opnsOverlay: ROOT,
+}
+
 /** Send `alice` to the handle; returns the send's answer. */
 async function send(nameSats?: number) {
-	const res = await sendOpns.execute(senderContext(nameSats), {
-		id: 'name-id',
-		destination: { handle: HANDLE },
-	})
+	const res = await sendOpns.execute(senderContext(nameSats), SEND)
 	expect(res.error).toBeUndefined()
 	expect(relayed).toHaveLength(1)
 	log.length = 0
@@ -381,6 +399,85 @@ async function sync(opnsOverlay: string | null = ROOT) {
 	return { res, internalized }
 }
 
+describe('the order and outcomes of a send', () => {
+	test('the wallet broadcasts, the overlay is submitted to, then the notice', async () => {
+		const res = await sendOpns.execute(senderContext(), SEND)
+		expect(log).toEqual(['wallet', 'submit tm_opns', 'notice'])
+		expect(res).toEqual({
+			txid: built?.tx.id('hex'),
+			tx: built?.tx.toAtomicBEEF(),
+			overlay: {
+				admitted: [0],
+				steak: { tm_opns: { outputsToAdmit: [0], coinsToRetain: [] } },
+			},
+			delivered: 'envelope',
+		})
+	})
+
+	test('the overlay is unreachable: the notice is still sent', async () => {
+		submitDown = true
+		const res = await sendOpns.execute(senderContext(), SEND)
+		expect(res.error).toBeUndefined()
+		expect(res.overlay).toEqual({ admitted: [], error: 'overlay down' })
+		expect(res.delivered).toBe('envelope')
+		expect(relayed).toHaveLength(1)
+	})
+
+	test('the overlay takes nothing: the notice is still sent', async () => {
+		admit = []
+		const res = await sendOpns.execute(senderContext(), SEND)
+		expect(res.error).toBeUndefined()
+		expect(res.overlay?.note).toBe(
+			"the overlay does not hold this name's current state",
+		)
+		expect(res.delivered).toBe('envelope')
+		expect(relayed).toHaveLength(1)
+	})
+
+	test('the notice fails: the error beside the txid, the tx, the overlay answer and the tags', async () => {
+		relayDown = true
+		const res = await sendOpns.execute(senderContext(), SEND)
+		expect(res).toEqual({
+			txid: built?.tx.id('hex'),
+			tx: built?.tx.toAtomicBEEF(),
+			overlay: {
+				admitted: [0],
+				steak: { tm_opns: { outputsToAdmit: [0], coinsToRetain: [] } },
+			},
+			error: 'delivery-failed: messagebox down',
+			tags: [
+				'opns',
+				`origin:${TAGGED_ORIGIN}`,
+				'type:application/op-ns',
+				'name:alice',
+			],
+		})
+	})
+
+	test('the wallet refuses or cannot broadcast: only the error, no submit, no notice', async () => {
+		walletRefuses = 'WERR_REVIEW_ACTIONS'
+		const res = await sendOpns.execute(senderContext(), SEND)
+		expect(res).toEqual({ error: 'WERR_REVIEW_ACTIONS' })
+		expect(log).toEqual(['wallet'])
+		expect(relayed).toEqual([])
+	})
+
+	test('a long name and handle: the description is not cut, the one label is fixed', async () => {
+		const name = 'n'.repeat(64)
+		const handle = `@${'h'.repeat(40)}@names.example`
+		const res = await sendOpns.execute(
+			senderContext(undefined, {
+				...nameRow,
+				tags: ['opns', `name:${name}`, 'id:name-id'],
+			}),
+			{ ...SEND, destination: { handle } },
+		)
+		expect(res.error).toBeUndefined()
+		expect(built?.args.description).toBe(`Send OpNS ${name} to ${handle}`)
+		expect(built?.args.labels).toEqual(['opns send'])
+	})
+})
+
 describe('an OpNS name sent to a handle and received', () => {
 	test('filed with the overlay name and origin, the receiver id:, the sender as counterparty', async () => {
 		const sent = await send()
@@ -390,9 +487,11 @@ describe('an OpNS name sent to a handle and received', () => {
 		expect(res.received[0].names).toEqual(['alice'])
 		expect(res.received[0].txid).toBe(sent.txid ?? '')
 		expect(acknowledged).toEqual(['m1'])
+		// The sender submitted it already: the held STEAK, then one lookup.
 		expect(log).toEqual([
 			`route ${NAME_OUTPOINT}`,
-			'submit tm_opns',
+			'submit tm_opns (held)',
+			'spender',
 			'internalize',
 		])
 
@@ -503,8 +602,8 @@ describe('an OpNS name sent to a handle and received', () => {
 	})
 
 	test('not admitted by tm_opns: kept', async () => {
-		const sent = await send()
 		admit = []
+		const sent = await send()
 		const { res, internalized } = await sync()
 		expect(res.skipped).toEqual([
 			{ messageId: 'm1', reason: `tm_opns did not admit ${sent.txid}.0` },
@@ -525,19 +624,83 @@ describe('an OpNS name sent to a handle and received', () => {
 	})
 })
 
-describe('a built handle send delivered again (deliverOpns)', () => {
-	/** A handle send whose delivery failed: built, not delivered. */
+describe('the overlay when the name arrives', () => {
+	test("the received output has been spent since: the sender's submit is still answered, taken", async () => {
+		const sent = await send()
+		// Judged anew it would admit nothing; the held STEAK stands.
+		admit = []
+		const { res, internalized } = await sync()
+		expect(res.skipped).toEqual([])
+		expect(res.received[0].txid).toBe(sent.txid ?? '')
+		expect(log).toContain('submit tm_opns (held)')
+		expect(internalized).toHaveLength(1)
+	})
+
+	test("the notice arrives before the sender's submit succeeded: the receiver's submit admits it", async () => {
+		submitDown = true
+		const sent = await send()
+		expect(sent.overlay?.error).toBe('overlay down')
+		submitDown = false
+		const { res, internalized } = await sync()
+		expect(res.skipped).toEqual([])
+		expect(log).toEqual([
+			`route ${NAME_OUTPOINT}`,
+			'submit tm_opns',
+			'spender',
+			'internalize',
+		])
+		expect(internalized).toHaveLength(1)
+		// The sender's submit, later: the held answer.
+		const later = await submitNameAction({ tx: sent.tx }, ROOT)
+		expect(later.overlay?.admitted).toEqual([0])
+		expect(log.at(-1)).toBe('submit tm_opns (held)')
+	})
+
+	test('the lookup proves the transaction: the proven BEEF is internalized', async () => {
+		const sent = await send()
+		proofLookup = 'proven'
+		const { res, internalized } = await sync()
+		expect(res.skipped).toEqual([])
+		expect(acknowledged).toEqual(['m1'])
+		const taken = Beef.fromBinary(internalized[0].tx)
+		expect(taken.atomicTxid).toBe(sent.txid)
+		expect(taken.findBump(sent.txid ?? '')).toBeDefined()
+		expect(taken.txs).toHaveLength(1)
+		expect(internalized[0].outputs[0].insertionRemittance?.tags).toContain(
+			'name:alice',
+		)
+		expect(log.filter((l) => l === 'spender')).toHaveLength(1)
+	})
+
+	for (const [what, answer] of [
+		['no proof yet', 'unproven'],
+		['no spender', 'nothing'],
+		['another transaction', 'another'],
+		['a failure (500)', 'down'],
+	] as const) {
+		test(`the lookup answers ${what}: the delivered BEEF is internalized`, async () => {
+			const sent = await send()
+			proofLookup = answer
+			const { res, internalized } = await sync()
+			expect(res.skipped).toEqual([])
+			expect(acknowledged).toEqual(['m1'])
+			expect(internalized[0].tx).toEqual(
+				Beef.fromBinary(sent.tx ?? []).toBinaryAtomic(sent.txid ?? ''),
+			)
+			expect(log.filter((l) => l === 'spender')).toHaveLength(1)
+		})
+	}
+})
+
+describe('the notice sent again (deliverOpns)', () => {
+	/** A handle send whose notice failed: sent, the recipient not told. */
 	async function failedSend() {
 		relayDown = true
-		const res = await sendOpns.execute(senderContext(), {
-			id: 'name-id',
-			destination: { handle: HANDLE },
-		})
+		const res = await sendOpns.execute(senderContext(), SEND)
 		relayDown = false
 		expect(res.error).toStartWith('delivery-failed: ')
 		expect(res.txid).toBeDefined()
 		expect(res.tx).toBeDefined()
-		expect(res.handle).toBe(HANDLE)
 		expect(res.tags).toEqual([
 			'opns',
 			`origin:${TAGGED_ORIGIN}`,
@@ -545,14 +708,9 @@ describe('a built handle send delivered again (deliverOpns)', () => {
 			'name:alice',
 		])
 		expect(relayed).toEqual([])
+		log.length = 0
 		return res
 	}
-
-	test('the send keeps the handle on its action', async () => {
-		await failedSend()
-		expect(built?.args.labels).toContain('opns send @bob@names.example')
-		expect(built?.args.labels).toContain('p nosend expiry never')
-	})
 
 	test('from the returned tx: the same transaction is delivered and received', async () => {
 		const sent = await failedSend()
@@ -576,7 +734,7 @@ describe('a built handle send delivered again (deliverOpns)', () => {
 		const sent = await failedSend()
 		const res = await deliverOpns.execute(senderContext(), {
 			tx: sent.tx,
-			handle: sent.handle,
+			handle: HANDLE,
 			tags: sent.tags,
 		})
 		expect(res.delivered).toBe('envelope')
@@ -593,28 +751,62 @@ describe('a built handle send delivered again (deliverOpns)', () => {
 		).toEqual(sent.tags as string[])
 	})
 
-	test('from the txid alone: rebuilt from the wallet (inputs out of order), the handle read from the label', async () => {
-		const sent = await failedSend()
-		const res = await deliverOpns.execute(senderContext(), {
-			txid: sent.txid,
+	for (const mined of [true, false]) {
+		test(`from the txid, ${mined ? 'mined (services answer it without its parents)' : 'not mined yet'}: read from services, received`, async () => {
+			const sent = await failedSend()
+			serviceKnows = mined ? 'mined' : 'unmined'
+			const res = await deliverOpns.execute(senderContext(), {
+				txid: sent.txid,
+				handle: HANDLE,
+			})
+			expect(res.error).toBeUndefined()
+			expect(res.delivered).toBe('envelope')
+			expect(res.txid).toBe(sent.txid)
+			expect(serviceAsked).toEqual([
+				sent.txid ?? '',
+				NAME_PARENT.id('hex'),
+				FUNDING.id('hex'),
+			])
+			// Only the notice: nothing is built or submitted.
+			expect(log).toEqual(['notice'])
+			const beef = Beef.fromBinary(res.tx ?? [])
+			expect(beef.atomicTxid).toBe(sent.txid)
+			expect(beef.txs).toHaveLength(3)
+			const { res: got } = await sync()
+			expect(got.skipped).toEqual([])
+			expect(got.received[0].txid).toBe(sent.txid ?? '')
 		})
-		expect(res.error).toBeUndefined()
-		expect(res.delivered).toBe('envelope')
-		expect(res.txid).toBe(sent.txid)
-		expect(Transaction.fromAtomicBEEF(res.tx ?? []).id('hex')).toBe(
-			sent.txid ?? '',
-		)
-		const { res: got } = await sync()
-		expect(got.skipped).toEqual([])
-		expect(got.received[0].txid).toBe(sent.txid ?? '')
+	}
+
+	test("a txid services do not know: the service's error, nothing sent", async () => {
+		await failedSend()
+		const txid = 'ab'.repeat(32)
+		const res = await deliverOpns.execute(senderContext(), {
+			txid,
+			handle: HANDLE,
+		})
+		expect(res).toEqual({ error: `unknown transaction ${txid}` })
+		expect(relayed).toEqual([])
 	})
 
-	test('a txid this wallet did not build as a handle send: not found, nothing sent', async () => {
-		await failedSend()
-		const res = await deliverOpns.execute(senderContext(), {
-			txid: 'ab'.repeat(32),
+	test('by txid without services: refused', async () => {
+		const sent = await failedSend()
+		const { wallet } = senderContext()
+		const res = await deliverOpns.execute(createContext(wallet), {
+			txid: sent.txid,
+			handle: HANDLE,
 		})
-		expect(res).toEqual({ error: 'action-not-found' })
+		expect(res).toEqual({ error: 'services-required' })
+	})
+
+	test('by txid, a handle the name was not sent to: refused, nothing sent', async () => {
+		const sent = await failedSend()
+		serviceKnows = 'mined'
+		const res = await deliverOpns.execute(senderContext(), {
+			txid: sent.txid,
+			handle: 'eve@names.example',
+		})
+		expect(res).toEqual({ txid: sent.txid, error: 'recipient-key-mismatch' })
 		expect(relayed).toEqual([])
 	})
 
@@ -651,7 +843,9 @@ describe('a built handle send delivered again (deliverOpns)', () => {
 				handle: HANDLE,
 			}),
 		).toEqual({ error: 'must-provide-exactly-one-of-tx-or-txid' })
-		expect(await deliverOpns.execute(senderContext(), {})).toEqual({
+		expect(
+			await deliverOpns.execute(senderContext(), { handle: HANDLE }),
+		).toEqual({
 			error: 'must-provide-exactly-one-of-tx-or-txid',
 		})
 	})
@@ -678,13 +872,14 @@ describe('a second copy of a delivered name', () => {
 		})
 		expect(log).toEqual([
 			`route ${NAME_OUTPOINT}`,
-			'submit tm_opns',
+			'submit tm_opns (held)',
+			'spender',
 			'internalize',
 			`route ${NAME_OUTPOINT}`,
 		])
 	})
 
-	test('in a later sync: acknowledged, not submitted or filed again', async () => {
+	test('in a later sync: acknowledged, not looked up, submitted or filed again', async () => {
 		const sent = await send()
 		await sync()
 		await deliverOpns.execute(senderContext(), {

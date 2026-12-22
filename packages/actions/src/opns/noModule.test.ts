@@ -81,8 +81,8 @@ afterEach(() => {
 
 /**
  * A wallet without the 1Sat permission module: like a permissions manager, it
- * refuses a `p <scheme>` label it has no module for (only `nosend` is
- * registered). It answers an unsigned transaction, and signs nothing itself.
+ * refuses a `p <scheme>` label it has no module for (none is registered). It
+ * answers an unsigned transaction, and signs nothing itself.
  */
 async function plainWallet(protocolID: WalletProtocol, listed: boolean) {
 	const proto = new ProtoWallet(OWNER)
@@ -142,7 +142,7 @@ async function plainWallet(protocolID: WalletProtocol, listed: boolean) {
 		},
 		createAction: async (args: CreateActionArgs) => {
 			for (const label of args.labels ?? []) {
-				if (label.startsWith('p ') && !label.startsWith('p nosend ')) {
+				if (label.startsWith('p ')) {
 					throw new Error(`Unsupported P-label scheme: ${label}`)
 				}
 			}
@@ -203,7 +203,12 @@ const ACTIONS: Array<[name: string, listed: boolean, run: Run]> = [
 	[
 		'sendOpns',
 		false,
-		(ctx) => sendOpns.execute(ctx, { id, destination: { handle: HANDLE } }),
+		(ctx) =>
+			sendOpns.execute(ctx, {
+				id,
+				opnsOverlay,
+				destination: { handle: HANDLE },
+			}),
 	],
 	[
 		'cancelOpnsListing',
@@ -215,7 +220,7 @@ const ACTIONS: Array<[name: string, listed: boolean, run: Run]> = [
 describe('name actions on a wallet without the 1Sat permission module', () => {
 	for (const [name, listed, run] of ACTIONS) {
 		for (const protocolID of [OPNS_NAME_PROTOCOL, LEGACY_ONESAT_PROTOCOL]) {
-			test(`${name}: no p opns label; the input signed under [${protocolID}]`, async () => {
+			test(`${name}: no p label; the input signed under [${protocolID}]`, async () => {
 				const { ctx, created, signatures } = await plainWallet(
 					protocolID,
 					listed,
@@ -226,12 +231,7 @@ describe('name actions on a wallet without the 1Sat permission module', () => {
 
 				expect(created).toHaveLength(1)
 				const labels = created[0].labels ?? []
-				expect(labels.filter((l) => l.startsWith('p opns'))).toEqual([])
-				expect(labels).toEqual(
-					name === 'sendOpns'
-						? [`opns send ${HANDLE}`, 'p nosend expiry never']
-						: [],
-				)
+				expect(labels).toEqual(name === 'sendOpns' ? ['opns send'] : [])
 
 				// The name input: a sighash signed under the row's own key data.
 				const input = signatures.filter((s) => s.hashToDirectlySign)
@@ -256,4 +256,41 @@ describe('name actions on a wallet without the 1Sat permission module', () => {
 			})
 		}
 	}
+})
+
+describe('a send the network rejects', () => {
+	test('broadcast-failed: only the error, nothing submitted, no notice', async () => {
+		const { ctx, created } = await plainWallet(OPNS_NAME_PROTOCOL, false)
+		const signAction = ctx.wallet.signAction
+		ctx.wallet.signAction = async (args) => {
+			const signed = await signAction(args)
+			return {
+				...signed,
+				sendWithResults: [{ txid: signed.txid as string, status: 'failed' }],
+			}
+		}
+		const asked: string[] = []
+		const fakeFetch = globalThis.fetch
+		globalThis.fetch = (async (url: RequestInfo | URL) => {
+			asked.push(String(url))
+			return fakeFetch(url)
+		}) as typeof fetch
+		let notices = 0
+		Object.assign(messageRelay, {
+			sendCborMessage: async () => {
+				notices++
+				return { status: 'success' }
+			},
+		})
+		const res = await sendOpns.execute(ctx, {
+			id,
+			opnsOverlay,
+			destination: { handle: HANDLE },
+		})
+		expect(res.error).toBe('broadcast-failed')
+		expect(res.txid).toBeUndefined()
+		expect(created).toHaveLength(1)
+		expect(asked.some((u) => u.startsWith(opnsOverlay))).toBe(false)
+		expect(notices).toBe(0)
+	})
 })

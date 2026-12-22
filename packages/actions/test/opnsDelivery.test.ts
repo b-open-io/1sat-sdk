@@ -32,6 +32,7 @@ const RECIPIENT = PrivateKey.fromHex('32'.repeat(32))
 const RECIPIENT_ID = RECIPIENT.toPublicKey().toString()
 const HANDLE = '@bob@names.example'
 const RESOLVED_BOX = 'https://messagebox.names.example'
+const ROOT = 'https://opns.example'
 const ORIGIN = `${'0f'.repeat(32)}_2`
 
 const source: WalletOutput = {
@@ -142,6 +143,11 @@ beforeEach(() => {
 				}),
 			)
 		}
+		if (u === `${ROOT}/overlay/submit`) {
+			return Response.json({
+				tm_opns: { outputsToAdmit: [0], coinsToRetain: [] },
+			})
+		}
 		throw new Error(`unexpected fetch ${u}`)
 	}) as typeof fetch
 })
@@ -163,12 +169,13 @@ async function recipientAddress(): Promise<string> {
 }
 
 describe('sendOpns', () => {
-	test('handle: noSend with p nosend expiry never, one envelope with the BRC-232 body', async () => {
+	test('handle: an ordinary action with one label, then one envelope with the notice', async () => {
 		const { ctx, created } = makeContext()
 		const res = await sendOpns.execute(ctx, {
 			id: 'name-id',
 			destination: { handle: HANDLE },
 			memo: 'yours now',
+			opnsOverlay: ROOT,
 		})
 		expect(res.error).toBeUndefined()
 		expect(res.delivered).toBe('envelope')
@@ -178,12 +185,9 @@ describe('sendOpns', () => {
 
 		expect(created).toHaveLength(1)
 		const args = created[0]
-		expect(args.options?.noSend).toBe(true)
+		expect(args.options?.noSend).toBeUndefined()
 		expect(args.options?.randomizeOutputs).toBe(false)
-		expect(args.labels).toContain('p nosend expiry never')
-		expect(
-			args.labels?.filter((l) => l.startsWith('p nosend expiry ')),
-		).toEqual(['p nosend expiry never'])
+		expect(args.labels).toEqual(['opns send'])
 		expect(args.description).toBe('Send OpNS alice to @bob@names.example')
 		expect(args.outputs).toHaveLength(1)
 		expect(args.outputs?.[0].basket).toBeUndefined()
@@ -228,7 +232,7 @@ describe('sendOpns', () => {
 		])
 	})
 
-	test('handle: a failed delivery returns the noSend transfer with the error', async () => {
+	test('handle: a failed notice returns the sent transfer with the error', async () => {
 		Object.assign(messageRelay, {
 			sendCborMessage: async () => {
 				throw new Error('messagebox 503')
@@ -238,8 +242,10 @@ describe('sendOpns', () => {
 		const res = await sendOpns.execute(ctx, {
 			id: 'name-id',
 			destination: { handle: HANDLE },
+			opnsOverlay: ROOT,
 		})
 		expect(res.error).toBe('delivery-failed: messagebox 503')
+		expect(res.overlay?.admitted).toEqual([0])
 		expect(res.txid).toBeDefined()
 		expect(res.tx).toBeDefined()
 	})
