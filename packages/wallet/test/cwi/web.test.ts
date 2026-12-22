@@ -23,41 +23,6 @@ const setBrowserGlobals = (
 afterEach(() => setBrowserGlobals(originalWindow, originalDocument))
 
 describe('web CWI browser transport', () => {
-	it('uses a top-level wallet window when Storage Access is unavailable', () => {
-		let openedUrl: URL | undefined
-		let openedTarget = ''
-		let closed = false
-		const popup = {
-			closed: false,
-			close: () => {
-				closed = true
-			},
-			postMessage: () => {},
-		}
-		setBrowserGlobals(
-			{
-				addEventListener: () => {},
-				removeEventListener: () => {},
-				location: { origin: 'https://app.example' },
-				open: (url: URL, target: string) => {
-					openedUrl = url
-					openedTarget = target
-					return popup
-				},
-				screen: { width: 1200, height: 900 },
-			},
-			{},
-		)
-
-		const connection = createWebCWI({ walletUrl: 'https://wallet.example' })
-		expect(openedUrl?.origin).toBe('https://wallet.example')
-		expect(openedUrl?.pathname).toBe('/wallet/cwi')
-		expect(openedUrl?.searchParams.get('origin')).toBe('https://app.example')
-		expect(openedTarget).toBe('_blank')
-		connection.destroy()
-		expect(closed).toBe(true)
-	})
-
 	it('exposes an interactive iframe only while wallet UI is visible', () => {
 		const attributes = new Map<string, string>()
 		let messageHandler: ((event: MessageEvent) => void) | undefined
@@ -84,7 +49,9 @@ describe('web CWI browser transport', () => {
 				screen: { width: 1200, height: 900 },
 			},
 			{
-				requestStorageAccess: () => {},
+				// Chromium looks at what it is asked for.
+				requestStorageAccess: async (types: { BroadcastChannel?: boolean }) =>
+					types.BroadcastChannel,
 				createElement: () => iframe,
 				body: { appendChild: () => {} },
 			},

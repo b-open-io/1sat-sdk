@@ -89,6 +89,7 @@ export {
 	createEventCWI,
 	createSigmaCWI,
 	createWebCWI,
+	WebCWIError,
 	isCWIEventName,
 	type CWIRequest,
 	type CWIRequestMessage,
@@ -99,7 +100,9 @@ export {
 	type SigmaCWIConfig,
 	type SigmaCWIResult,
 	type WebCWIConfig,
+	type WebCWIErrorCode,
 	type WebCWIResult,
+	type WebCWIState,
 } from './cwi/index.js'
 
 // Note: Storage utilities (StorageIdb, WalletStorageManager, Chain) should be
