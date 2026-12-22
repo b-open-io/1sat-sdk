@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+
+### Changed
+- BREAKING: `registerOpns`, `deregisterOpns`, `sellOpns`, `sendOpns` and `cancelOpnsListing` write no `p opns input id <id>` label and use no permission module; they ignore `usePermissionModule` and `permissionScheme`. A wallet without the 1Sat permission module no longer refuses them.
+- Picks up `@1sat/types@0.3.0`, `@1sat/client@0.2.2` and `@1sat/wallet@0.1.5`.
+
+### Removed
+- BREAKING: `'opns'` as a `permissionScheme`.
+
 ## 0.3.0
 
 ### Changed

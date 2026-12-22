@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+### Changed
+- Picks up `@1sat/permission-module@0.2.0` and `@1sat/types@0.3.0`.
+
+### Removed
+- BREAKING: the OpNS name preview (`previewKind: 'opns'`) and its `opp-preview-opns*` styles.
+
 ## 0.1.8
 
 ### Changed

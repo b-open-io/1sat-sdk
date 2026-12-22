@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+### Changed
+- BREAKING: `createAssetPermissionModules` builds modules for `1sat`, `bsv21` and `lock` only. A wallet with these modules refuses the `p opns` label that the name actions of `@1sat/actions` 0.3.0 and earlier write; 0.4.0 writes none.
+- Picks up `@1sat/actions@0.4.0` and `@1sat/types@0.3.0`.
+
+### Removed
+- BREAKING: the OpNS name prompt: `'opns'` in `EnrichedIntentKind` and `PreviewKind`, `'register'` and `'unregister'` in `OrdinalOperation`, `opnsName`, `opnsAvatarOrigin` and `opnsDomain` on `EnrichedOutput`, `TxLeg` and `OrdinalEdge.create`, `opnsHero` on `PromptPanel`, and `VerificationServices.opns`.
+
 ## 0.1.8
 
 ### Changed

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+### Removed
+- BREAKING: the `opns` permission scheme: `PERMISSION_SCHEMES.OPNS`, `'opns'` in `PermissionSchemeId` and its entry in `PERMISSION_SCHEME_IDS`. `schemeForBasket('opns')` answers `undefined`, `buildInputAssetLabel('opns', id)` throws, and a `p opns ...` label no longer parses. `OPNS_BASKET` stays.
+
 ## 0.2.0
 
 ### Removed

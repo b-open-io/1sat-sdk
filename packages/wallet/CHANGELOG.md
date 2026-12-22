@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5
+
+### Changed
+- Picks up `@1sat/types@0.3.0` and `@1sat/client@0.2.2`.
+
 ## 0.1.4
 
 ### Added
