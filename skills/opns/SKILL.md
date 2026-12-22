@@ -19,7 +19,7 @@ Never pass a bare name string to `registerOpns` as if it creates the name.
 
 - Names are ordinal inscriptions (1-sat) with content type `application/op-ns`
 - Name keys: BRC-42 protocol `[1, 'opns name']` (`OPNS_NAME_PROTOCOL`), key ID = the name for a mint receipt, else the outpoint the name was spent from
-- The SDK's name actions submit to no name overlay: each answers its signed transaction (`tx`, Atomic BEEF) and the caller submits it to `tm_opns` at its name instance (`<root>/overlay/submit`). The CLI does this with `--opns-overlay <root>`
+- The wallet broadcasts a name's spend as an ordinary action; right after, the same action submits that transaction to `tm_opns` at the name instance the caller names (`opnsOverlay`, its root URL; `<root>/overlay/submit`) and answers what it said as `overlay` (below)
 - Published names are locked in the plain signed PushDrop whose fields are key/value pairs: `identity` (pubkey) + `profile` (DAG-CBOR `{ domain, name?, avatar? }`), optionally followed by an inscription. Field codecs are in `@1sat/utils` (`encodeProfile`/`decodeProfile`, `isIdentityKey`, `fieldPairs`); `registerOpns` owns the layout — spec: `docs/protocols/opns-paymail-bind.md`
 - Overlay tracks the mine tree; ORDFS resolves ordinal-level state
 - Genesis: `58b7558ea379f24266c7e2f5fe321992ad9a724fd7a87423ba412677179ccb25`
@@ -27,20 +27,38 @@ Never pass a bare name string to `registerOpns` as if it creates the name.
 ## Actions (id-first)
 
 Wallet-owned spends take **`id`** only. Action loads row + BEEF from the OPNS basket.
-External buys take **`outpoint`** + optional **`inputBEEF`** (else services fetch).
+External buys take **`outpoint`**; the listing is read from the name overlay.
+Every spend the wallet broadcasts takes **`opnsOverlay`** (required).
 
 | Action | Description |
 |--------|-------------|
 | `listOpns` | List owned names (metadata/tags default; optional BEEF) |
 | `internalizeOpns` | File foreign mint AtomicBEEF → OPNS basket + full tags |
-| `registerOpns` | Publish identity + profile fields (`{ id, profile: { domain, name?, avatar? }, inscription?, outputs?, noSend? }`) |
-| `deregisterOpns` | Clear identity bind (`{ id }`) |
-| `sellOpns` | List for sale; pays the BRC-29 payout unless `payAddress` (`{ id, price, payAddress? }`) |
-| `sendOpns` | Send to exactly one of a handle, an identity key, an address or self (`{ id, handle? \| counterparty? \| address?, memo? }`) |
-| `cancelOpnsListing` | Cancel listing back into OPNS basket (`{ id }`) |
-| `buyOpns` | Buy external listing → file OPNS basket (`{ outpoint, inputBEEF?, name?, origin? }`) |
+| `registerOpns` | Publish identity + profile fields (`{ id, profile: { domain, name?, avatar? }, inscription?, outputs?, opnsOverlay }`) |
+| `deregisterOpns` | Clear identity bind (`{ id, opnsOverlay }`) |
+| `sellOpns` | List for sale; pays the BRC-29 payout unless `payAddress` (`{ id, price, payAddress?, opnsOverlay }`) |
+| `sendOpns` | Send to a BRC-169 handle (`{ id, destination: { handle }, memo? }`) |
+| `cancelOpnsListing` | Cancel listing back into OPNS basket (`{ id, opnsOverlay }`) |
+| `buyOpns` | Buy external listing → file OPNS basket (`{ outpoint, opnsOverlay, marketplaceAddress?, marketplaceRate? }`) |
 | `collectOpnsSales` | Take in sold listings' payouts: one spender query to the name instance (`{ opnsOverlay }`) |
 | `deliverOpns` | Deliver a built handle send again: the same transaction (`{ tx, handle }` or `{ txid }`, `memo?`, `tags?`) |
+
+### What the overlay said
+
+`registerOpns`, `deregisterOpns`, `sellOpns`, `cancelOpnsListing` and `buyOpns` answer
+`{ txid, tx, overlay }`:
+
+| What happened | `overlay` |
+|---|---|
+| Taken | `{ admitted: [0], steak }` |
+| It does not hold the state the transaction spends | `{ admitted: [], steak, note: "the overlay does not hold this name's current state" }` |
+| The host has no `tm_opns` | `{ admitted: [], steak, note: 'this overlay does not host tm_opns' }` |
+| Unreachable, or refused | `{ admitted: [], error }` |
+
+In all four the transaction is on the chain (the top-level `error` is not set): do not
+do the action again. The same `tx` can be submitted again at any time, by anyone:
+`` new OverlayClient(`${root}/overlay`).submitBrc22(tx, ['tm_opns']) `` (`@1sat/client`).
+When the wallet's own send fails the answer is `{ error }` and nothing is submitted.
 
 Receiving a name sent to a handle: `syncTransactionInbox({ opnsOverlay })` (section below).
 
@@ -72,6 +90,7 @@ if (!id) throw new Error('missing id: tag')
 
 const result = await registerOpns.execute(ctx, {
   id,
+  opnsOverlay: 'https://1sat.name', // name instance the transaction is submitted to
   profile: {
     domain: '1sat.name',   // required: BRC-169 domain, stored as given
     name: 'Alice',         // optional presentation name
@@ -96,6 +115,7 @@ import { DIR_CONTENT_TYPE, DIR_VERSION, dirEncode, registerOpns } from '@1sat/ac
 
 await registerOpns.execute(ctx, {
   id,
+  opnsOverlay: 'https://1sat.name',
   profile: { domain: '1sat.name' },
   inscription: {
     contentType: DIR_CONTENT_TYPE, // 'ordfs/dir'
@@ -121,20 +141,18 @@ import { sellOpns, sendOpns, cancelOpnsListing } from '@1sat/actions'
 // Pays the seller's BRC-29 payout: prefix = the listed outpoint (36 bytes,
 // base64), suffix = 'payout' (base64), counterparty self. payAddress
 // overrides it (such a sale is not collected by collectOpnsSales).
-await sellOpns.execute(ctx, { id, price: 100_000 })
+await sellOpns.execute(ctx, { id, price: 100_000, opnsOverlay })
 
-// Exactly one destination:
-await sendOpns.execute(ctx, { id, handle: 'bob@1sat.name', memo: 'yours' })
-await sendOpns.execute(ctx, { id, counterparty: '02abc...' }) // or 'self'
-await sendOpns.execute(ctx, { id, address: '1Recipient...' })
+await sendOpns.execute(ctx, { id, destination: { handle: 'bob@1sat.name' }, memo: 'yours' })
 
-await cancelOpnsListing.execute(ctx, { id })
+await cancelOpnsListing.execute(ctx, { id, opnsOverlay })
 ```
 
-A **handle** send is not broadcast: the action is built `noSend` with the
+A send is not broadcast: the action is built `noSend` with the
 label `p nosend expiry never` and the transaction is delivered as a BRC-232
 body to the handle's `transaction-delivery` box (`delivered: 'envelope'`).
-The recipient publishes it. The action keeps the label
+The recipient publishes it and submits it to the name overlay, so `sendOpns`
+takes no `opnsOverlay`. The action keeps the label
 `opns send <handle>`. A `never` action cannot be aborted: when the delivery
 fails (`{ txid, tx, error: 'delivery-failed: …', handle, tags }`: the
 canonical handle and the tags the body carried) deliver the SAME
@@ -152,8 +170,7 @@ It resolves the handle again and refuses (`recipient-key-mismatch`) unless the
 name output pays the key derived for that identity. Tags are the caller's
 (none when not given). The output pays
 `[1,'opns name']` / key ID = the spent outpoint / counterparty = the
-recipient. An **identity key** or `self` uses the same tuple and is
-broadcast; an **address** is a plain P2PKH, broadcast. Adapter (draft):
+recipient. Adapter (draft):
 `docs/protocols/opns-transaction-delivery.md`.
 
 ### Receive a name sent to a handle
@@ -195,16 +212,17 @@ import { buyOpns } from '@1sat/actions'
 
 await buyOpns.execute(ctx, {
   outpoint: 'txid_0',
-  // inputBEEF optional if services can fetch
-  name: 'alice',
-  origin: 'mintTxid_2',
+  opnsOverlay: 'https://1sat.name',
 })
 ```
+
+The listing must be the name's current output at the overlay; its BEEF, name and
+origin come from there. Otherwise the answer is an `error` and nothing is built.
 
 ## Deregister
 
 ```typescript
-await deregisterOpns.execute(ctx, { id })
+await deregisterOpns.execute(ctx, { id, opnsOverlay })
 ```
 
 ## Lookup (resolve a name to its identity + profile)

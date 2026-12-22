@@ -224,9 +224,15 @@ OpNS (Ordinals Name System) binds your BAP identity to an on-chain name inscript
 
 ```bash
 1sat opns lookup                               # List OpNS names in your wallet
-1sat opns register --id <id> --domain <host>   # Bind your identity to a name
-1sat opns deregister --outpoint <txid.vout>    # Remove the identity binding
+1sat opns register --id <id> --domain <host> --opns-overlay <root>   # Bind your identity to a name
+1sat opns deregister --id <id> --opns-overlay <root>                 # Remove the identity binding
+1sat opns sell --id <id> --price <sats> --opns-overlay <root>        # List a name for sale
+1sat opns cancel-listing --id <id> --opns-overlay <root>             # Cancel the listing
+1sat opns buy --outpoint <txid.vout> --opns-overlay <root>           # Buy a listed name
+1sat opns send --id <id> --to <handle>                               # Send a name to a handle
 ```
+
+`<root>` is the root URL of the OpNS name instance (e.g. `https://1sat.name`). The wallet broadcasts, then the same transaction is submitted there; the command prints what the instance answered.
 
 ---
 
@@ -237,8 +243,8 @@ Import assets from an external private key (legacy P2PKH / Yours backup WIF) int
 ```bash
 1sat sweep scan --wif <key>
 1sat sweep import --wif <key> --dry-run
-1sat sweep import --wif <key>
-1sat sweep import --wif <key> --only opns,bsv20
+1sat sweep import --wif <key> --opns-overlay <root>
+1sat sweep import --wif <key> --only opns,bsv20 --opns-overlay <root>
 1sat sweep import --wif <key> --skip bsv21
 ```
 
@@ -252,7 +258,7 @@ Import assets from an external private key (legacy P2PKH / Yours backup WIF) int
 | `bsv20` | `bsv20` basket (ticker identity) |
 | `bsv21` | `bsv21` basket (deploy-outpoint identity) |
 
-Listed OrdLocks cancel into the destination in the same transaction. Time-locks and RUN outputs stay as leftover. `--only` and `--skip` take `bsv,ordinals,opns,bsv20,bsv21`. Confirm when prompted, or pass `--yes`.
+Listed OrdLocks cancel into the destination in the same transaction. Time-locks and RUN outputs stay as leftover. `--only` and `--skip` take `bsv,ordinals,opns,bsv20,bsv21`. OpNS names are swept only when the name instance at `--opns-overlay` holds them at the swept outpoint; the others (all of them without the flag) stay and are printed with the reason. Confirm when prompted, or pass `--yes`.
 
 ---
 

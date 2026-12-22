@@ -13,7 +13,7 @@ Import BSV, ordinals, and BSV21 tokens from external wallets into a BRC-100 wall
 | Action | Description |
 |--------|-------------|
 | `sweepBsv` | Sweep BSV satoshis from external inputs (via private keys) |
-| `sweepOrdinals` | Sweep ordinal / OpNS inscriptions from external inputs |
+| `sweepOrdinals` | Sweep ordinal / OpNS inscriptions from external inputs (names checked with the name overlay) |
 | `sweepBsv20` | Sweep BSV-20 tickers as a transfer inscription |
 | `sweepBsv21` | Sweep BSV21 fungible tokens from external inputs |
 | `sweepDeposit` | Claim the wallet's own deposit-basket UTXOs into a funding output |
@@ -81,10 +81,21 @@ const result = await sweepOrdinals.execute(ctx, {
     },
   ],
   keys: [key],                        // PrivateKey[] parallel to inputs
+  opnsOverlay: 'https://1sat.name',   // needed only for OpNS names among the inputs
 })
 ```
 
-`SweepOrdinalsRequest` is `{ inputs: SweepInput[]; keys: PrivateKey[] }`. `SweepInput` carries only `outpoint`/`satoshis`/`lockingScript` — content type, origin, and name are resolved from ORDFS internally (bulk metadata lookup), not passed on inputs.
+`SweepOrdinalsRequest` is `{ inputs: SweepInput[]; keys: PrivateKey[]; opnsOverlay?: string }`. `SweepInput` carries only `outpoint`/`satoshis`/`lockingScript` — content type, origin, and name are resolved from ORDFS internally (bulk metadata lookup), not passed on inputs. An OpNS name's name and origin come from the name overlay.
+
+Returns `SweepOrdinalsResponse`: `{ txid?, beef?, error?, spentOutpoints?, left?, overlay? }`.
+
+### OpNS names in a sweep
+
+- A name (content type `application/op-ns`) is swept only when the input is its current output at `opnsOverlay`. Any other name stays where it is and is listed in `left` (`{ outpoint, reason }`); the rest of the batch is swept.
+- Without `opnsOverlay` every name is left (`no name overlay was given`). A batch without names asks no overlay.
+- When every input is left the answer is `{ left }`: no `txid`, no `error`.
+- When the overlay cannot be read the answer is an `error` and nothing is built.
+- A sweep that carries names is submitted to `tm_opns` after the wallet's broadcast; `overlay` says what it answered (see the `opns` skill). Mark only `spentOutpoints` as swept.
 
 ### What Happens During Ordinal Sweep
 
@@ -222,7 +233,11 @@ const key = PrivateKey.fromWif('L1OldWallet...')
 if (bsvInputs.length)
   await sweepBsv.execute(ctx, { inputs: bsvInputs, keys: bsvInputs.map(() => key) })
 if (ordInputs.length)
-  await sweepOrdinals.execute(ctx, { inputs: ordInputs, keys: ordInputs.map(() => key) })
+  await sweepOrdinals.execute(ctx, {
+    inputs: ordInputs,
+    keys: ordInputs.map(() => key),
+    opnsOverlay: 'https://1sat.name', // names it does not hold are left
+  })
 
 // Group tokens by tokenId
 const byToken = Map.groupBy(tokInputs, i => i.tokenId)

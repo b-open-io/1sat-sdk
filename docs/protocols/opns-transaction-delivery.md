@@ -10,7 +10,7 @@ evidence, exact remittance, publication and receipt semantics"
 (BRC-232, the basket map). This document is that adapter for OpNS names
 delivered into the basket `opns`.
 
-Sender: `sendOpns` with `handle` in `@1sat/actions`. Receiver:
+Sender: `sendOpns` with `destination: { handle }` in `@1sat/actions`. Receiver:
 `syncTransactionInbox` with `opnsOverlay` in `@1sat/actions`.
 
 ## 1. Script/control validation

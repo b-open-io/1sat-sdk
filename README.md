@@ -279,7 +279,7 @@ const { wallet, services } = await createNodeWallet({
 1sat sweep scan --wif <key>
 1sat sweep import --wif <key> --dry-run
 1sat sweep import --wif <key>
-1sat sweep import --wif <key> --only opns,bsv20
+1sat sweep import --wif <key> --only opns,bsv20 --opns-overlay <root>
 
 # Identity
 1sat identity create
