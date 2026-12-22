@@ -365,7 +365,6 @@ async function send(nameSats?: number) {
 	const res = await sendOpns.execute(senderContext(nameSats), {
 		id: 'name-id',
 		destination: { handle: HANDLE },
-		usePermissionModule: true,
 	})
 	expect(res.error).toBeUndefined()
 	expect(relayed).toHaveLength(1)
@@ -533,7 +532,6 @@ describe('a built handle send delivered again (deliverOpns)', () => {
 		const res = await sendOpns.execute(senderContext(), {
 			id: 'name-id',
 			destination: { handle: HANDLE },
-			usePermissionModule: true,
 		})
 		relayDown = false
 		expect(res.error).toStartWith('delivery-failed: ')

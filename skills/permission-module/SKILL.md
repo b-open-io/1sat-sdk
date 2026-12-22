@@ -27,13 +27,13 @@ new WalletPermissionsManager(baseWallet, adminOriginator, {
 })
 ```
 
-`createAssetPermissionModules` builds one module per scheme: `1sat`, `opns`, `bsv21`, `lock`. Not BAP / BSocial / hosting / sigma.
+`createAssetPermissionModules` builds one module per scheme: `1sat`, `bsv21`, `lock`. OpNS names have no scheme and no module: their actions are ordinary wallet actions on the plain `opns` basket. Not BAP / BSocial / hosting / sigma.
 
 ## Mapping
 
 | Layer | What | Examples |
 |-------|------|----------|
-| Storage | plain baskets | `1sat`, `opns`, `bsv21`, `lock` |
+| Storage | plain baskets | `1sat`, `bsv21`, `lock` |
 | Spend / dispatch | labels on createAction | `p <scheme> action`, `p <scheme> input id <key>` |
 | View | `listOutputs.basket` grant keys | `p 1sat all\|collection\|app\|creator\|id` |
 

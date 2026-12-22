@@ -388,19 +388,17 @@ function applyVerification(
 ): ViewModel {
 	const panels = base.panels.map((p, i) => {
 		if (i !== 0) return p
-		const keepOpns = p.previewKind === 'opns'
 		const kindFromVerify = res.contentType
 			? previewKindFromContentType(res.contentType)
 			: undefined
-		const nextKind = keepOpns
-			? 'opns'
-			: kindFromVerify && kindFromVerify !== 'none'
+		const nextKind =
+			kindFromVerify && kindFromVerify !== 'none'
 				? kindFromVerify
 				: p.previewKind
 		const mediaUrl = res.contentUrl ?? p.contentUrl ?? p.imageUrl
 		// Overlay may return a case-preserving token symbol as `name`.
 		let subtitle = p.subtitle
-		if (res.name && !keepOpns) {
+		if (res.name) {
 			if (!subtitle) {
 				subtitle = res.name
 			} else {
@@ -416,19 +414,11 @@ function applyVerification(
 			...p,
 			previewKind: nextKind,
 			...(subtitle ? { subtitle } : {}),
-			...(keepOpns
-				? {
-						...(res.contentUrl && !p.imageUrl
-							? { imageUrl: res.contentUrl }
-							: p.imageUrl
-								? { imageUrl: p.imageUrl }
-								: {}),
-					}
-				: nextKind === 'image'
-					? { imageUrl: mediaUrl, contentUrl: mediaUrl }
-					: mediaUrl
-						? { contentUrl: mediaUrl, imageUrl: undefined }
-						: {}),
+			...(nextKind === 'image'
+				? { imageUrl: mediaUrl, contentUrl: mediaUrl }
+				: mediaUrl
+					? { contentUrl: mediaUrl, imageUrl: undefined }
+					: {}),
 		}
 	})
 
@@ -494,32 +484,6 @@ function PanelPreview({ panel }: { panel: PromptPanel }) {
 				aria-hidden
 			>
 				<ValueGlyph kind={icon} />
-			</div>
-		)
-	}
-
-	if (kind === 'opns') {
-		const showAvatar = Boolean(panel.imageUrl) && !imgBroken
-		return (
-			<div
-				className={`${baseClass} opp-preview-opns`}
-				aria-hidden={!panel.opnsHero}
-			>
-				{showAvatar ? (
-					<img
-						className="opp-preview-opns-avatar"
-						src={panel.imageUrl}
-						alt=""
-						onError={() => setImgBroken(true)}
-					/>
-				) : (
-					<div className="opp-preview-opns-avatar opp-featured-placeholder">
-						◈
-					</div>
-				)}
-				<span className="opp-preview-opns-name" title={panel.opnsHero}>
-					{panel.opnsHero ?? 'OpNS'}
-				</span>
 			</div>
 		)
 	}

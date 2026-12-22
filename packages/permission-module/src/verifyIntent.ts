@@ -108,27 +108,6 @@ async function verifyOrdinal(
 	return { state: 'verified', ...resolved }
 }
 
-/** Verify that an OpNS name still resolves to the origin being acquired. */
-async function verifyOpns(
-	services: VerificationServices,
-	name: string,
-	origin: string,
-): Promise<VerificationResult> {
-	const opns = services.opns
-	if (typeof opns?.getOrigin !== 'function') return { state: 'unverified' }
-
-	const res = await withTimeout(opns.getOrigin(name))
-	if (!res?.outpoint) return { state: 'unverified' }
-
-	if (res.outpoint !== origin) {
-		return {
-			state: 'mismatch',
-			note: `“${name}” currently resolves to a different output`,
-		}
-	}
-	return { state: 'verified' }
-}
-
 /**
  * Verify a BSV21 token is active and that spent inputs are valid unspent
  * outs on the token overlay topic.
@@ -275,13 +254,6 @@ export async function verifyIntent(
 		const origin = find('origin')
 		debug.name = name
 		debug.origin = origin
-		if (
-			(name && origin && outputs.some((o) => o.basket?.includes('opns'))) ||
-			kindOrIntent === 'opns.purchase'
-		) {
-			if (!name || !origin) return { state: 'unverified' }
-			return await verifyOpns(services, name, origin)
-		}
 
 		if (!origin) {
 			debug.reason = 'no-origin-tag'

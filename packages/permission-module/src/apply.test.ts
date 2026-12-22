@@ -1,14 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import {
 	IDENTITY_FIELD,
-	OPNS_BASKET,
+	ONESAT_BASKET,
 	OPNS_NAME_PROTOCOL,
 	OPNS_REGISTER_COUNTERPARTY,
 	OPNS_REGISTER_SIG_PLACEHOLDER_LEN,
 	P1SAT_PROTOCOL,
 	PROFILE_FIELD,
 	buildActionDispatchLabel,
-	buildInputAssetLabel,
 } from '@1sat/types'
 import { encodeProfile } from '@1sat/utils'
 import type {
@@ -80,21 +79,18 @@ async function unsealedLock(
 	return script.toHex()
 }
 
-async function registerArgs(
+async function sealArgs(
 	wallet: WalletInterface,
 	outpoint = `${'aa'.repeat(32)}.0`,
 ): Promise<CreateActionArgs> {
 	const lockingScript = await unsealedLock(wallet, outpoint)
 	return {
-		description: 'Publish OpNS',
-		labels: [
-			buildActionDispatchLabel('opns'),
-			buildInputAssetLabel(OPNS_BASKET, 'test-id'),
-		],
+		description: 'Sealed output',
+		labels: [buildActionDispatchLabel('1sat')],
 		inputs: [
 			{
 				outpoint,
-				inputDescription: 'OpNS name',
+				inputDescription: 'source',
 				unlockingScriptLength: 108,
 			},
 		],
@@ -103,8 +99,8 @@ async function registerArgs(
 				lockingScript,
 				satoshis: 1,
 				outputDescription: 'bind',
-				basket: OPNS_BASKET,
-				tags: ['name:alice', 'opns:published'],
+				basket: ONESAT_BASKET,
+				tags: ['name:alice'],
 			},
 		],
 	}
@@ -113,7 +109,7 @@ async function registerArgs(
 describe('applyCreateAction / script seal', () => {
 	test('seals zeroed PushDrop signature in place', async () => {
 		const wallet = mockBaseWallet()
-		const args = await registerArgs(wallet)
+		const args = await sealArgs(wallet)
 		const outputsRef = args.outputs!
 		const out = outputsRef[0]
 		const before = out.lockingScript
@@ -133,7 +129,7 @@ describe('applyCreateAction / script seal', () => {
 
 	test('no-op when script is already sealed', async () => {
 		const wallet = mockBaseWallet()
-		const args = await registerArgs(wallet)
+		const args = await sealArgs(wallet)
 		await applyCreateAction(wallet, args)
 		const sealed = args.outputs![0].lockingScript
 		await applyCreateAction(wallet, args)
@@ -144,7 +140,7 @@ describe('applyCreateAction / script seal', () => {
 describe('handleCreateActionRequest admin vs dApp', () => {
 	test('admin applies without prompt', async () => {
 		const wallet = mockBaseWallet()
-		const args = await registerArgs(wallet)
+		const args = await sealArgs(wallet)
 		const before = args.outputs![0].lockingScript
 		let prompted = false
 		const promptHandler: PromptHandler = async () => {
@@ -155,8 +151,8 @@ describe('handleCreateActionRequest admin vs dApp', () => {
 			wallet,
 			promptHandler,
 			cache: new CommitmentCache(60),
-			schemeId: 'opns' as const,
-			ownedBaskets: new Set([OPNS_BASKET]),
+			schemeId: '1sat' as const,
+			ownedBaskets: new Set([ONESAT_BASKET]),
 			adminOriginator: 'admin.yours.org',
 		}
 
@@ -167,7 +163,7 @@ describe('handleCreateActionRequest admin vs dApp', () => {
 
 	test('dApp prompts then applies on approve', async () => {
 		const wallet = mockBaseWallet()
-		const args = await registerArgs(wallet)
+		const args = await sealArgs(wallet)
 		const before = args.outputs![0].lockingScript
 		let promptKind = ''
 		let legCount = 0
@@ -185,11 +181,7 @@ describe('handleCreateActionRequest admin vs dApp', () => {
 			legCount = panels?.length ?? 0
 			sealLeg = Boolean(
 				panels?.some((p) =>
-					p.meta?.some(
-						(m) =>
-							m.key === 'Sign' &&
-							(m.value?.includes('PushDrop') || m.value?.includes('Sigma')),
-					),
+					p.meta?.some((m) => m.key === 'Sign' && m.value === 'Script data'),
 				),
 			)
 			return true
@@ -198,8 +190,8 @@ describe('handleCreateActionRequest admin vs dApp', () => {
 			wallet,
 			promptHandler,
 			cache: new CommitmentCache(60),
-			schemeId: 'opns' as const,
-			ownedBaskets: new Set([OPNS_BASKET]),
+			schemeId: '1sat' as const,
+			ownedBaskets: new Set([ONESAT_BASKET]),
 			adminOriginator: 'admin.yours.org',
 		}
 
@@ -216,14 +208,14 @@ describe('handleCreateActionRequest admin vs dApp', () => {
 
 	test('dApp reject does not apply', async () => {
 		const wallet = mockBaseWallet()
-		const args = await registerArgs(wallet)
+		const args = await sealArgs(wallet)
 		const before = args.outputs![0].lockingScript
 		const deps = {
 			wallet,
 			promptHandler: async () => false,
 			cache: new CommitmentCache(60),
-			schemeId: 'opns' as const,
-			ownedBaskets: new Set([OPNS_BASKET]),
+			schemeId: '1sat' as const,
+			ownedBaskets: new Set([ONESAT_BASKET]),
 			adminOriginator: 'admin.yours.org',
 		}
 

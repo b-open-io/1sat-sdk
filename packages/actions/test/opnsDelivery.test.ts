@@ -169,7 +169,6 @@ describe('sendOpns', () => {
 			id: 'name-id',
 			destination: { handle: HANDLE },
 			memo: 'yours now',
-			usePermissionModule: true,
 		})
 		expect(res.error).toBeUndefined()
 		expect(res.delivered).toBe('envelope')
@@ -239,7 +238,6 @@ describe('sendOpns', () => {
 		const res = await sendOpns.execute(ctx, {
 			id: 'name-id',
 			destination: { handle: HANDLE },
-			usePermissionModule: true,
 		})
 		expect(res.error).toBe('delivery-failed: messagebox 503')
 		expect(res.txid).toBeDefined()

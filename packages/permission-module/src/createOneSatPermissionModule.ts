@@ -160,7 +160,7 @@ export function createOneSatPermissionModule(
 }
 
 /**
- * Build one module instance per known asset scheme (`1sat`, `opns`, `bsv21`, `lock`).
+ * Build one module instance per known asset scheme (`1sat`, `bsv21`, `lock`).
  * Hosts spread the result into `permissionModules`.
  */
 export function createAssetPermissionModules(

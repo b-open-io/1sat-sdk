@@ -126,15 +126,14 @@ describe('executeTrackedAction answers the Atomic BEEF', () => {
 	test('the broadcast name actions answer tx parsing to its txid, and what the overlay said', async () => {
 		const { wallet } = fakeWallet()
 		const ctx = createContext(wallet)
-		const common = { id: 'name-1', usePermissionModule: true }
 		const opnsOverlay = 'https://names.example'
 		globalThis.fetch = (async () =>
 			Response.json({
 				tm_opns: { outputsToAdmit: [0], coinsToRetain: [], coinsRemoved: [0] },
 			})) as unknown as typeof fetch
 		const spends = [
-			await deregisterOpns.execute(ctx, { ...common, opnsOverlay }),
-			await sellOpns.execute(ctx, { ...common, opnsOverlay, price: 10 }),
+			await deregisterOpns.execute(ctx, { id: 'name-1', opnsOverlay }),
+			await sellOpns.execute(ctx, { id: 'name-1', opnsOverlay, price: 10 }),
 		]
 		for (const res of spends) {
 			expectAtomic(res)

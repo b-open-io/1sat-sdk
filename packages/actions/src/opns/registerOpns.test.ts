@@ -129,7 +129,6 @@ async function draftFor(
 		id: 'name-1',
 		opnsOverlay: OVERLAY,
 		profile: { domain: '1sat.name' },
-		usePermissionModule: true,
 		...extra,
 	})
 	expect(res.error).toBeUndefined()
@@ -138,6 +137,17 @@ async function draftFor(
 	const out = args.outputs?.find((o) => o.basket === OPNS_BASKET)
 	if (!out) throw new Error('no opns output')
 	return { args, out, proto, res }
+}
+
+/** The draft the action emits: its script with the signature field zeroed. */
+function unseal(script: string): string {
+	const chunks = [...LockingScript.fromHex(script).chunks]
+	// Lock (2 chunks), then the four fields, then the signature push.
+	chunks[6] = {
+		op: OPNS_REGISTER_SIG_PLACEHOLDER_LEN,
+		data: new Array(OPNS_REGISTER_SIG_PLACEHOLDER_LEN).fill(0),
+	}
+	return new LockingScript(chunks).toHex()
 }
 
 async function verifySealed(proto: ProtoWallet, script: LockingScript) {
@@ -157,7 +167,7 @@ async function verifySealed(proto: ProtoWallet, script: LockingScript) {
 }
 
 describe('registerOpns record', () => {
-	test('builds identity + profile pairs with a zeroed signature field', async () => {
+	test('builds identity + profile pairs, signed before createAction', async () => {
 		const { out, proto } = await draftFor(9001, {
 			profile: { domain: '1sat.name', name: 'Alice', avatar: AVATAR },
 		})
@@ -165,9 +175,11 @@ describe('registerOpns record', () => {
 		expect(fields).toHaveLength(5)
 		expect(Utils.toUTF8(fields[0])).toBe(IDENTITY_FIELD)
 		expect(Utils.toUTF8(fields[2])).toBe(PROFILE_FIELD)
-		const sig = fields[4]
-		expect(sig).toHaveLength(OPNS_REGISTER_SIG_PLACEHOLDER_LEN)
-		expect(sig.every((b) => b === 0)).toBe(true)
+		const { valid } = await verifySealed(
+			proto,
+			LockingScript.fromHex(out.lockingScript),
+		)
+		expect(valid).toBe(true)
 
 		const { publicKey } = await proto.getPublicKey({ identityKey: true })
 		expect(Utils.toHex(fields[1])).toBe(publicKey)
@@ -187,14 +199,14 @@ describe('registerOpns record', () => {
 		const res = await registerOpns.execute(createContext(wallet), {
 			id: 'name-1',
 			profile: { domain: '' },
-			usePermissionModule: true,
 		})
 		expect(res.error).toMatch(/domain/)
 	})
 
 	test('apply swaps in the real signature (no inscription)', async () => {
 		const { args, out, proto } = await draftFor(9003)
-		const draft = out.lockingScript
+		const draft = unseal(out.lockingScript)
+		out.lockingScript = draft
 		await applyOpnsRegister(proto as unknown as WalletInterface, args)
 		expect(out.lockingScript).not.toBe(draft)
 		expect(out.lockingScript.length).toBeLessThanOrEqual(draft.length)
@@ -220,6 +232,7 @@ describe('registerOpns record', () => {
 		const { args, out, proto } = await draftFor(9004, {
 			inscription: { contentType: DIR_CONTENT_TYPE, content },
 		})
+		out.lockingScript = unseal(out.lockingScript)
 		const draftChunks = LockingScript.fromHex(out.lockingScript).chunks
 
 		const before = Inscription.decode(LockingScript.fromHex(out.lockingScript))
@@ -257,7 +270,8 @@ describe('registerOpns record', () => {
 	})
 
 	test('apply refuses a draft locked to a different key', async () => {
-		const { args } = await draftFor(9006)
+		const { args, out } = await draftFor(9006)
+		out.lockingScript = unseal(out.lockingScript)
 		const other = new ProtoWallet(new PrivateKey(9007))
 		await expect(
 			applyOpnsRegister(other as unknown as WalletInterface, args),

@@ -190,37 +190,6 @@ export const promptStyles = `
   font-size: 18px;
 }
 
-.opp-preview-opns {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 6px;
-  box-sizing: border-box;
-  overflow: hidden;
-}
-
-.opp-preview-opns-avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 999px;
-  object-fit: cover;
-  background: rgba(0, 0, 0, 0.08);
-  flex-shrink: 0;
-}
-
-.opp-preview-opns-name {
-  font-size: 11px;
-  font-weight: 600;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: center;
-  color: var(--opp-fg, inherit);
-}
-
 .opp-preview-text {
   margin: 0;
   padding: 6px;

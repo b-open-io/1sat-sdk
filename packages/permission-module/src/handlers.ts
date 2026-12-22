@@ -248,11 +248,6 @@ function buildContentUrlMap(
 		addPointer(output.tags, 'origin:')
 		addPointer(output.tags, 'content:')
 		addIcon(output.tags)
-		// Avatar on an OpNS bind comes from the script, not a tag.
-		const avatar = output.opnsAvatarOrigin
-		if (avatar && !out[avatar]) {
-			out[avatar] = enriched.contentUrlForOrigin(avatar.replace('_', '.'))
-		}
 	}
 	return out
 }

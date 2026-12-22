@@ -50,7 +50,8 @@ export interface ActionOptions {
 	useModule?: boolean
 	/**
 	 * BRC-99 scheme id when usePermissionModule is true.
-	 * Default `1sat` (collectables). Use `opns` / `bsv21` / `lock` per action domain.
+	 * Default `1sat` (collectables). Use `bsv21` / `lock` per action domain.
+	 * The OpNS name actions use no module and ignore these options.
 	 */
 	permissionScheme?: import('@1sat/types').PermissionSchemeId
 }

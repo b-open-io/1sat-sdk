@@ -13,7 +13,6 @@ export type PreviewKind =
 	| 'json'
 	| 'html'
 	| 'svg'
-	| 'opns'
 	| 'none'
 
 export type PanelVariant = 'ordinal' | 'token' | 'value'
@@ -35,7 +34,7 @@ export interface PromptDetailRow {
 /** Media for one preview slot (current output, or spent tip on reinscribe). */
 export interface PromptPreview {
 	previewKind?: PreviewKind
-	/** Image / avatar URL when preview is image or opns avatar. */
+	/** Image URL when preview is image. */
 	imageUrl?: string
 	/** Fetch URL for text/json/html/svg previews. */
 	contentUrl?: string
@@ -54,8 +53,6 @@ export interface PromptPanel extends PromptPreview {
 	/** Full sat amount for value panels — never truncated in the UI. */
 	amountSats?: number
 	valueIcon?: ValueIcon
-	/** OpNS profile name shown as hero text when previewKind is opns. */
-	opnsHero?: string
 	/** Burn / destructive ops — subtle danger chrome. */
 	tone?: PanelTone
 }

@@ -79,7 +79,6 @@ async function listing(payAddress?: string) {
 		id: 'name-1',
 		opnsOverlay: 'https://names.example',
 		price: 5000,
-		usePermissionModule: true,
 		...(payAddress && { payAddress }),
 	})
 	expect(res.error).toBeUndefined()

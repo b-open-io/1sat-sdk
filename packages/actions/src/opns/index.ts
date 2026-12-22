@@ -14,7 +14,6 @@ import {
 import { Inscription, OpNS, OrdLockV2 } from '@1sat/templates'
 import {
 	BRC29_PROTOCOL_ID,
-	buildInputAssetLabel,
 	formatOrdinalOutpoint,
 	IDENTITY_FIELD,
 	OPNS_BASKET,
@@ -618,9 +617,6 @@ export const registerOpns: Action<RegisterOpnsRequest, OpnsOperationResponse> =
 				const name = nameFromOutput(output)
 				const tags = opnsFileTags(output, [OPNS_PUBLISHED_TAG])
 				const inputId = readAssetIdTag(output.tags)
-				const labels = [
-					...(inputId ? [buildInputAssetLabel(OPNS_BASKET, inputId)] : []),
-				]
 
 				const args: CreateActionArgs = {
 					description: (name
@@ -628,7 +624,6 @@ export const registerOpns: Action<RegisterOpnsRequest, OpnsOperationResponse> =
 						: 'Publish OpNS name'
 					).slice(0, 50),
 					inputBEEF: beef,
-					labels,
 					inputs: [
 						{
 							outpoint: output.outpoint,
@@ -668,11 +663,6 @@ export const registerOpns: Action<RegisterOpnsRequest, OpnsOperationResponse> =
 					undefined,
 					{
 						spends: inputId ? [{ basket: OPNS_BASKET, id: inputId }] : [],
-						usePermissionModule:
-							input.usePermissionModule ??
-							input.useOneSatModule ??
-							input.useModule,
-						permissionScheme: 'opns',
 					},
 				)
 				return await submitNameAction(result, input.opnsOverlay)
@@ -729,9 +719,6 @@ export const deregisterOpns: Action<
 					: 'Unpublish OpNS name'
 				).slice(0, 50),
 				inputBEEF: beef,
-				labels: [
-					...(inputId ? [buildInputAssetLabel(OPNS_BASKET, inputId)] : []),
-				],
 				inputs: [
 					{
 						outpoint,
@@ -769,11 +756,6 @@ export const deregisterOpns: Action<
 				undefined,
 				{
 					spends: inputId ? [{ basket: OPNS_BASKET, id: inputId }] : [],
-					usePermissionModule:
-						input.usePermissionModule ??
-						input.useOneSatModule ??
-						input.useModule,
-					permissionScheme: 'opns',
 				},
 			)
 			return await submitNameAction(result, input.opnsOverlay)
@@ -851,9 +833,6 @@ export const sellOpns: Action<SellOpnsRequest, OpnsOperationResponse> = {
 			const args: CreateActionArgs = {
 				description: `List OpNS for ${input.price} sats`.slice(0, 50),
 				inputBEEF: beef,
-				labels: [
-					...(inputId ? [buildInputAssetLabel(OPNS_BASKET, inputId)] : []),
-				],
 				inputs: [
 					{
 						outpoint,
@@ -891,11 +870,6 @@ export const sellOpns: Action<SellOpnsRequest, OpnsOperationResponse> = {
 				undefined,
 				{
 					spends: inputId ? [{ basket: OPNS_BASKET, id: inputId }] : [],
-					usePermissionModule:
-						input.usePermissionModule ??
-						input.useOneSatModule ??
-						input.useModule,
-					permissionScheme: 'opns',
 				},
 			)
 			return await submitNameAction(result, input.opnsOverlay)
@@ -1063,15 +1037,6 @@ export const sendOpns: Action<SendOpnsRequest, OpnsOperationResponse> = {
 					output.customInstructions,
 				),
 			}
-			const inputLabels = inputId
-				? [buildInputAssetLabel(OPNS_BASKET, inputId)]
-				: []
-			const trackedOptions = {
-				spends: inputId ? [{ basket: OPNS_BASKET, id: inputId }] : [],
-				usePermissionModule:
-					input.usePermissionModule ?? input.useOneSatModule ?? input.useModule,
-				permissionScheme: 'opns' as const,
-			}
 			const resolution = await resolveHandle(input.destination.handle)
 			const handle = canonicalHandle(resolution)
 			const { publicKey } = await ctx.wallet.getPublicKey({
@@ -1094,11 +1059,7 @@ export const sendOpns: Action<SendOpnsRequest, OpnsOperationResponse> = {
 					: `Send OpNS name to ${handle}`
 				).slice(0, 50),
 				inputBEEF: beef,
-				labels: [
-					...inputLabels,
-					`${OPNS_SEND_LABEL_PREFIX}${handle}`,
-					OPNS_HANDLE_SEND_LABEL,
-				],
+				labels: [`${OPNS_SEND_LABEL_PREFIX}${handle}`, OPNS_HANDLE_SEND_LABEL],
 				inputs: [nameInput],
 				outputs: [
 					{
@@ -1117,7 +1078,7 @@ export const sendOpns: Action<SendOpnsRequest, OpnsOperationResponse> = {
 				input.fundingProvider,
 				beef,
 				undefined,
-				trackedOptions,
+				{ spends: inputId ? [{ basket: OPNS_BASKET, id: inputId }] : [] },
 			)
 			if (result.error) return result
 			if (!result.txid || !result.tx) return { error: 'no-transaction' }
@@ -1183,9 +1144,6 @@ export const cancelOpnsListing: Action<
 					: 'Cancel OpNS listing'
 				).slice(0, 50),
 				inputBEEF,
-				labels: [
-					...(inputId ? [buildInputAssetLabel(OPNS_BASKET, inputId)] : []),
-				],
 				inputs: [
 					{
 						outpoint,
@@ -1224,11 +1182,6 @@ export const cancelOpnsListing: Action<
 				undefined,
 				{
 					spends: inputId ? [{ basket: OPNS_BASKET, id: inputId }] : [],
-					usePermissionModule:
-						input.usePermissionModule ??
-						input.useOneSatModule ??
-						input.useModule,
-					permissionScheme: 'opns',
 				},
 			)
 			return await submitNameAction(result, input.opnsOverlay)

@@ -1,4 +1,4 @@
-import { BSV21_BASKET, LOCK_BASKET, OPNS_BASKET } from '@1sat/types'
+import { BSV21_BASKET, LOCK_BASKET } from '@1sat/types'
 import { BSV21 } from '@1sat/templates'
 import { Script } from '@bsv/sdk'
 import type {
@@ -532,7 +532,6 @@ function panelFromOrdinalEdge(
 	contentUrls: Record<string, string>,
 ): PromptPanel {
 	const assetName = edge.spend?.name ?? edge.create?.name
-	const opnsName = edge.create?.opnsName
 	const origin = edge.create?.origin ?? edge.spend?.origin
 	const contentType =
 		edge.create?.contentType ??
@@ -610,18 +609,6 @@ function panelFromOrdinalEdge(
 				})
 			}
 			break
-		case 'register':
-			actionTitle = 'Publish'
-			if (edge.create?.sealPending || edge.create?.sealKind === 'pushdrop') {
-				meta.push({ key: 'Sign', value: 'PushDrop identity bind' })
-			}
-			if (edge.create?.opnsDomain) {
-				meta.push({ key: 'Domain', value: edge.create.opnsDomain })
-			}
-			break
-		case 'unregister':
-			actionTitle = 'Unpublish'
-			break
 		case 'burn':
 			actionTitle = 'Burn'
 			break
@@ -631,31 +618,7 @@ function panelFromOrdinalEdge(
 		meta.unshift(copyable('Origin', origin))
 	}
 
-	const isOpns =
-		edge.operation === 'register' ||
-		edge.operation === 'unregister' ||
-		Boolean(opnsName) ||
-		edge.spend?.basket === OPNS_BASKET ||
-		Boolean(edge.spend?.basket?.includes('opns'))
-
-	const avatarOrigin = edge.create?.opnsAvatarOrigin?.trim()
-	const avatarUrl =
-		avatarOrigin && contentUrls[avatarOrigin]
-			? contentUrls[avatarOrigin]
-			: undefined
 	const originUrl = origin ? contentUrls[origin] : undefined
-
-	if (isOpns) {
-		return {
-			variant: 'ordinal',
-			previewKind: 'opns',
-			...(avatarUrl ? { imageUrl: avatarUrl } : {}),
-			title: actionTitle,
-			...(assetName ? { subtitle: assetName } : {}),
-			...(opnsName ? { opnsHero: opnsName } : {}),
-			meta,
-		}
-	}
 
 	const contentTypeResolved =
 		edge.create?.contentType ?? contentType

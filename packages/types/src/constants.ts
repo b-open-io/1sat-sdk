@@ -257,7 +257,6 @@ export const PROFILE_FIELDS = {
  */
 export const PERMISSION_SCHEMES = {
 	ONESAT: '1sat',
-	OPNS: 'opns',
 	BSV21: 'bsv21',
 	LOCK: 'lock',
 } as const
@@ -268,7 +267,6 @@ export type PermissionSchemeId =
 /** Scheme ids that ship with the shared permission-module toolkit. */
 export const PERMISSION_SCHEME_IDS: readonly PermissionSchemeId[] = [
 	PERMISSION_SCHEMES.ONESAT,
-	PERMISSION_SCHEMES.OPNS,
 	PERMISSION_SCHEMES.BSV21,
 	PERMISSION_SCHEMES.LOCK,
 ]
@@ -284,7 +282,7 @@ export function basketForScheme(scheme: PermissionSchemeId): string {
 	return scheme
 }
 
-/** Scheme that owns a storage basket, if any. */
+/** Scheme that owns a storage basket, if any (`opns` has none). */
 export function schemeForBasket(
 	basket: string,
 ): PermissionSchemeId | undefined {

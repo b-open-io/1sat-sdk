@@ -27,14 +27,10 @@ import {
 	ORDFS_HOST,
 	OPNS_BASKET,
 	ORDINALS_BASKET,
-	PROFILE_FIELD,
 	SIGMA_BASKET,
 	formatOrdinalOutpoint,
-	formatOutpoint,
-	outpointFromWire,
 	parseInputAssetLabels,
 } from '@1sat/types'
-import { pushDropDecode } from '@1sat/actions'
 import {
 	BSV21,
 	Inscription,
@@ -42,7 +38,6 @@ import {
 	OrdLock,
 	Sigma,
 } from '@1sat/templates'
-import { decodeProfile, fieldPairs } from '@1sat/utils'
 import { parseAddress } from '@1sat/wallet'
 import type {
 	CreateActionArgs,
@@ -59,41 +54,6 @@ const METADATA_ENCRYPTION_PROTOCOL: [2, string] = [
 	'admin metadata encryption',
 ]
 
-/**
- * Profile on an OpNS publish: the `profile` field of a key/value PushDrop
- * (signature last). Decoded from the script because that is what the
- * signature covers — tags are only what the caller asserted. A script with
- * no well-formed `profile` field (including the pre-#83 positional bind)
- * yields nothing.
- */
-function decodeOpnsProfile(script: Script): {
-	opnsName?: string
-	opnsAvatarOrigin?: string
-	opnsDomain?: string
-} {
-	try {
-		const { fields } = pushDropDecode(script.toHex())
-		const pair = fieldPairs(fields.slice(0, -1)).find(
-			([key]) => key === PROFILE_FIELD,
-		)
-		if (!pair) return {}
-		const profile = decodeProfile(pair[1])
-		const avatarOutpoint = profile.avatar
-			? outpointFromWire(profile.avatar)
-			: null
-		const avatar = avatarOutpoint
-			? formatOutpoint(avatarOutpoint.txid, avatarOutpoint.vout)
-			: null
-		return {
-			opnsDomain: profile.domain,
-			...(profile.name ? { opnsName: profile.name } : {}),
-			...(avatar ? { opnsAvatarOrigin: avatar } : {}),
-		}
-	} catch {
-		return {}
-	}
-}
-
 export type EnrichedIntentKind =
 	| 'ordinal-transfer'
 	| 'token-transfer'
@@ -104,7 +64,6 @@ export type EnrichedIntentKind =
 	| 'cancel-listing'
 	| 'purchase'
 	| 'social-post'
-	| 'opns'
 	| 'unknown'
 
 /** A successful (basket, id) lookup against the wallet's storage. */
@@ -149,9 +108,6 @@ export interface TxLeg {
 	listingPriceSats?: number
 	listingSeller?: string
 	lockUntilHeight?: number
-	opnsName?: string
-	opnsAvatarOrigin?: string
-	opnsDomain?: string
 	origin?: string
 	name?: string
 	/** True when this leg is part of an {@link OrdinalEdge} (UI may de-dupe). */
@@ -164,7 +120,7 @@ export interface TxLeg {
 }
 
 /**
- * Ordinal (or OpNS-like 1-sat collectable) tip→tip story.
+ * Ordinal (1-sat collectable) tip→tip story.
  * Derived from input/output shape — same vocabulary as BRC-303 operation table.
  */
 export type OrdinalOperation =
@@ -175,10 +131,6 @@ export type OrdinalOperation =
 	| 'list'
 	| 'cancel-listing'
 	| 'purchase'
-	/** OpNS self-spend into signed PushDrop bind. */
-	| 'register'
-	/** OpNS unpublish / drop bind (when detectable). */
-	| 'unregister'
 
 export interface OrdinalEdge {
 	operation: OrdinalOperation
@@ -207,9 +159,6 @@ export interface OrdinalEdge {
 		recipient?: string
 		listingPriceSats?: number
 		listingSeller?: string
-		opnsName?: string
-		opnsAvatarOrigin?: string
-		opnsDomain?: string
 		name?: string
 		origin?: string
 		/** Best-effort content type from tags (`type:image/png`). */
@@ -250,17 +199,6 @@ export interface EnrichedOutput {
 	 * enforces, the tag is only what the caller asserted.
 	 */
 	lockUntilHeight?: number
-	/**
-	 * Display name published on an OpNS bind, decoded from the PushDrop.
-	 *
-	 * Read this rather than a tag — the signed script is what the approval
-	 * actually commits to.
-	 */
-	opnsName?: string
-	/** Avatar origin outpoint (`txid_vout`) decoded from an OpNS bind. */
-	opnsAvatarOrigin?: string
-	/** BRC-169 domain decoded from an OpNS record's `profile`. */
-	opnsDomain?: string
 	/** Case-preserving display name from customInstructions when present. */
 	customInstructions?: string
 	/** BSV21 token id from script (or tags). */
@@ -300,7 +238,7 @@ export interface EnrichedIntent {
 	 */
 	legs: TxLeg[]
 	/**
-	 * Ordinal/OpNS tip→tip operations (send, list, buy, …).
+	 * Ordinal tip→tip operations (send, list, buy, …).
 	 * Rich UI helpers key off `operation`, not whole-tx kind alone.
 	 */
 	ordinalEdges: OrdinalEdge[]
@@ -320,7 +258,6 @@ const ASSET_BASKETS = [
 	ORDINALS_BASKET,
 	BSV21_BASKET,
 	LOCK_BASKET,
-	OPNS_BASKET,
 	BSOCIAL_BASKET,
 	SIGMA_BASKET,
 	BAP_BASKET,
@@ -557,10 +494,6 @@ function decodeOutput(
 	Object.assign(enriched, classified)
 	Object.assign(enriched, inscriptionPreviewFromScript(script))
 
-	if (out.basket === OPNS_BASKET || classified.template === 'pushdrop') {
-		Object.assign(enriched, decodeOpnsProfile(script))
-	}
-
 	// Tag fallbacks when script didn't carry sym/id (self-kept rows).
 	if (!enriched.tokenId) {
 		const tid = tagValue(enriched.tags, 'bsv21')
@@ -753,9 +686,7 @@ function hasZeroedSigmaSig(script: Script): boolean {
 function displayNameFrom(
 	tags: string[] | undefined,
 	customInstructions?: string,
-	scriptName?: string,
 ): string | undefined {
-	if (scriptName) return scriptName
 	if (customInstructions) {
 		try {
 			const n = JSON.parse(customInstructions).name
@@ -879,65 +810,6 @@ function buildOrdinalEdges(
 			continue
 		}
 
-		// OpNS register / unregister.
-		const isOpnsSpend =
-			inp.basket === OPNS_BASKET ||
-			!!inp.basket?.includes('opns') ||
-			inp.tags.some((t) => t.startsWith('opns:') || t === 'opns')
-		if (isOpnsSpend) {
-			const registerOut = takeOut(
-				(o) =>
-					o.template === 'pushdrop' &&
-					(o.sealPending ||
-						o.tags.includes('opns:published') ||
-						o.basket === OPNS_BASKET ||
-						!!o.basket?.includes('opns')),
-			)
-			if (registerOut) {
-				// Domain is the owned OpNS name; profile is presentation only.
-				const domain = name
-				edges.push(
-					edge(
-						'register',
-						spend,
-						registerOut,
-						domain ? `Publish “${domain}”` : 'Publish OpNS name',
-						registerOut.sealPending
-							? 'Sign PushDrop identity bind'
-							: 'OpNS identity bind',
-					),
-				)
-				continue
-			}
-
-			// Unpublish: was bound → plain P2PKH keep in OPNS basket (drops bind).
-			// Self-P2PKH still decodes a recipient address — basket + dropped
-			// published tag is what distinguishes this from an external send.
-			const wasPublished = inp.tags.includes('opns:published')
-			if (wasPublished) {
-				const unregOut = takeOut(
-					(o) =>
-						o.satoshis === 1 &&
-						o.template === 'p2pkh' &&
-						(o.basket === OPNS_BASKET || !!o.basket?.includes('opns')) &&
-						!o.tags.includes('opns:published'),
-				)
-				if (unregOut) {
-					edges.push(
-						edge(
-							'unregister',
-							spend,
-							// Don't surface self-P2PKH address as a "To".
-							{ ...unregOut, recipient: undefined },
-							name ? `Unpublish “${name}”` : 'Unpublish OpNS name',
-							'Remove identity bind',
-						),
-					)
-					continue
-				}
-			}
-		}
-
 		const next = takeOut(
 			(o) =>
 				(isCollectableBasket(o.basket) || o.satoshis === 1) &&
@@ -1008,11 +880,7 @@ function buildOrdinalEdges(
 		}
 		if (out.template === 'ordlock') continue
 
-		const name = displayNameFrom(
-			out.tags,
-			out.customInstructions,
-			out.opnsName,
-		)
+		const name = displayNameFrom(out.tags, out.customInstructions)
 		const origin = tagValue(out.tags, 'origin')
 		const hasSellerPay = outputs.some(
 			(o) => !o.basket && o.recipient && o.satoshis > 1,
@@ -1060,11 +928,8 @@ function edge(
 	summary: string,
 ): OrdinalEdge {
 	const name =
-		displayNameFrom(
-			create?.tags,
-			create?.customInstructions,
-			create?.opnsName,
-		) ?? spend?.name
+		displayNameFrom(create?.tags, create?.customInstructions) ??
+		spend?.name
 	const origin = tagValue(create?.tags, 'origin') ?? spend?.origin
 	const contentType = contentTypeFromTags(create?.tags ?? spend?.tags)
 	return {
@@ -1085,9 +950,6 @@ function edge(
 						recipient: create.recipient,
 						listingPriceSats: create.listingPriceSats,
 						listingSeller: create.listingSeller,
-						opnsName: create.opnsName,
-						opnsAvatarOrigin: create.opnsAvatarOrigin,
-						opnsDomain: create.opnsDomain,
 						...(name ? { name } : {}),
 						...(origin ? { origin } : {}),
 						...(contentType || create.inscriptionType
@@ -1166,11 +1028,7 @@ function buildLegs(
 		})
 	}
 	for (const out of outputs) {
-		const name = displayNameFrom(
-			out.tags,
-			out.customInstructions,
-			out.opnsName,
-		)
+		const name = displayNameFrom(out.tags, out.customInstructions)
 		const origin = tagValue(out.tags, 'origin')
 		const inOrdinalEdge = edgeOutIdx.has(out.index)
 		legs.push({
@@ -1189,9 +1047,6 @@ function buildLegs(
 			listingPriceSats: out.listingPriceSats,
 			listingSeller: out.listingSeller,
 			lockUntilHeight: out.lockUntilHeight,
-			opnsName: out.opnsName,
-			opnsAvatarOrigin: out.opnsAvatarOrigin,
-			opnsDomain: out.opnsDomain,
 			...(name ? { name } : {}),
 			...(origin ? { origin } : {}),
 			...(out.tokenId ? { tokenId: out.tokenId } : {}),
@@ -1257,7 +1112,7 @@ function detectKind(
 	outputs: EnrichedOutput[],
 ): EnrichedIntentKind {
 	// Cancel listing: spending an ordlock-tagged input back to a P2PKH owner.
-	// Listings live in the basket of the listed asset (ordinals, opns, …),
+	// Listings live in the basket of the listed asset (ordinals, tokens, …),
 	// so the ordlock/price tags are the marker, not the basket.
 	if (inputs.some((i) => hasListingTags(i.tags))) {
 		return 'cancel-listing'
@@ -1277,13 +1132,9 @@ function detectKind(
 		return 'ordinal-transfer'
 	if (inputs.some((i) => i.basket === BSV21_BASKET)) return 'token-transfer'
 	if (inputs.some((i) => i.basket === LOCK_BASKET)) return 'unlock'
-	if (inputs.some((i) => i.basket === OPNS_BASKET)) return 'opns'
 
 	if (outputs.some((o) => o.basket === LOCK_BASKET)) return 'lock'
 	if (outputs.some((o) => o.basket === BSOCIAL_BASKET)) return 'social-post'
-	// OpNS self-transfers (register/deregister) when the input label didn't
-	// resolve — the output still lands in the opns basket.
-	if (outputs.some((o) => o.basket === OPNS_BASKET)) return 'opns'
 
 	// Purchase: an asset is landing in our basket AND there's a non-trivial
 	// payment going to an unbasketed recipient (the seller). No labeled
@@ -1353,16 +1204,6 @@ function buildSummary(
 		}
 		case 'social-post':
 			return `Create social post`
-		case 'opns': {
-			const out = outputs.find((o) => o.basket === OPNS_BASKET)
-			const name =
-				tagValue(inputs[0]?.tags, 'name') ?? tagValue(out?.tags, 'name')
-			const published = out?.tags.includes('opns:published')
-			if (published) {
-				return name ? `Publish name “${name}”` : 'Publish OpNS name'
-			}
-			return name ? `OpNS operation on “${name}”` : 'OpNS operation'
-		}
 		case 'purchase': {
 			const name =
 				tagValue(outputs[0]?.tags, 'name') ?? tagValue(inputs[0]?.tags, 'name')

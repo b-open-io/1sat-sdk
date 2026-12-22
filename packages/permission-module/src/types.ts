@@ -92,9 +92,6 @@ export interface VerificationServices {
 		 */
 		getContentUrl?(outpoint: string): string
 	}
-	opns?: {
-		getOrigin?(name: string): Promise<{ name: string; outpoint: string } | null>
-	}
 	bsv21?: {
 		getTokenDetails?(tokenId: string, options?: { fresh?: boolean }): Promise<{
 			token?: {
@@ -125,7 +122,7 @@ export interface CreateOneSatPermissionModuleArgs {
 	/** UI callback for prompting the user. */
 	promptHandler: PromptHandler
 	/**
-	 * BRC-99 scheme id this module instance handles (e.g. `1sat`, `opns`, `bsv21`).
+	 * BRC-99 scheme id this module instance handles (e.g. `1sat`, `bsv21`, `lock`).
 	 * Default `1sat`.
 	 */
 	schemeId?: PermissionSchemeId

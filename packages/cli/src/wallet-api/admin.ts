@@ -31,7 +31,8 @@ export const CLI_ADMIN_ORIGINATOR = '1sat-cli.internal'
  * label with.
  *
  * `buildInputAssetLabel` puts `p <scheme> input id <id>` on any action that
- * spends a basket asset, unconditionally — there is no opt-out on the action.
+ * spends an ordinal, a BSV-21 token or a lock, unconditionally — there is no
+ * opt-out on the action. OpNS name actions carry no such label.
  * The manager routes a `p ` label to `config.permissionModules[scheme]` and
  * throws `Unsupported P-module scheme` when none is registered, so the CLI's
  * own commands would fail on a label they have always emitted.

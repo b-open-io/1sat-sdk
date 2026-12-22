@@ -9,19 +9,20 @@ import {
 	hasSchemeDispatchLabel,
 	parseInputAssetLabels,
 	parseOneInputLabel,
+	schemeForBasket,
 } from './constants.js'
 
 describe('scheme dispatch labels', () => {
 	test('buildActionDispatchLabel', () => {
 		expect(buildActionDispatchLabel('1sat')).toBe('p 1sat action')
-		expect(buildActionDispatchLabel('opns')).toBe('p opns action')
+		expect(buildActionDispatchLabel('bsv21')).toBe('p bsv21 action')
 		expect(P1SAT_LABEL).toBe('p 1sat action')
 	})
 
 	test('hasSchemeDispatchLabel / hasAssetDispatchLabel', () => {
 		expect(hasSchemeDispatchLabel([P1SAT_LABEL], '1sat')).toBe(true)
-		expect(hasSchemeDispatchLabel(['p opns input id abc'], 'opns')).toBe(true)
-		expect(hasSchemeDispatchLabel(['p opns input id abc'], '1sat')).toBe(false)
+		expect(hasSchemeDispatchLabel(['p bsv21 input id abc'], 'bsv21')).toBe(true)
+		expect(hasSchemeDispatchLabel(['p bsv21 input id abc'], '1sat')).toBe(false)
 		expect(hasAssetDispatchLabel(['p bsv21 action'])).toBe(true)
 		expect(hasAssetDispatchLabel(['p 1sat'])).toBe(false)
 		expect(hasAssetDispatchLabel(undefined)).toBe(false)
@@ -29,9 +30,9 @@ describe('scheme dispatch labels', () => {
 
 	test('ensureSchemeActionLabel', () => {
 		expect(ensureSchemeActionLabel(undefined, '1sat')).toEqual([P1SAT_LABEL])
-		expect(ensureSchemeActionLabel(['other'], 'opns')).toEqual([
+		expect(ensureSchemeActionLabel(['other'], 'bsv21')).toEqual([
 			'other',
-			'p opns action',
+			'p bsv21 action',
 		])
 		expect(ensureSchemeActionLabel([P1SAT_LABEL], '1sat')).toEqual([
 			P1SAT_LABEL,
@@ -48,12 +49,20 @@ describe('input labels', () => {
 		])
 	})
 
-	test('opns / bsv21', () => {
-		expect(buildInputAssetLabel('opns', 'abc')).toBe('p opns input id abc')
+	test('lock / bsv21', () => {
+		expect(buildInputAssetLabel('lock', 'abc')).toBe('p lock input id abc')
 		expect(buildInputAssetLabel('bsv21', 'tok')).toBe('p bsv21 input id tok')
-		expect(parseInputAssetLabels(['p opns input id abc'])).toEqual([
-			{ scheme: 'opns', basket: 'opns', id: 'abc' },
+		expect(parseInputAssetLabels(['p lock input id abc'])).toEqual([
+			{ scheme: 'lock', basket: 'lock', id: 'abc' },
 		])
+	})
+
+	test('opns has no scheme', () => {
+		expect(schemeForBasket('opns')).toBeUndefined()
+		expect(() => buildInputAssetLabel('opns', 'abc')).toThrow(
+			/No permission scheme/,
+		)
+		expect(parseOneInputLabel('p opns input id abc')).toBeUndefined()
 	})
 
 	test('rejects legacy basket-middle and bare-key forms', () => {

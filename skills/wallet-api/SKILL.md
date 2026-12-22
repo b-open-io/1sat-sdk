@@ -179,7 +179,7 @@ Working as designed. Run the command in the message, then retry the same call �
 The request's origin normalized to `1sat-cli.internal`. Pick a different app name.
 
 **`Unsupported P-module scheme`**
-Fixed on `master`: the CLI's admin manager now registers pass-through permission modules for every scheme in `PERMISSION_SCHEME_IDS`. Actions that spend a basket asset always carry a `p <scheme> input id <id>` label, and the manager throws this when the scheme has no module registered. If it appears, the build predates that fix — update the CLI.
+Fixed on `master`: the CLI's admin manager now registers pass-through permission modules for every scheme in `PERMISSION_SCHEME_IDS`. Actions that spend an ordinal, a BSV-21 token or a lock carry a `p <scheme> input id <id>` label (OpNS name actions carry none), and the manager throws this when the scheme has no module registered. If it appears, the build predates that fix — update the CLI.
 
 **`Unsupported permission store version N in <path>`**
 The grant file is from a different format version. Move it aside and re-grant.
