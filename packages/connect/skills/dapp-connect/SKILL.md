@@ -246,6 +246,7 @@ Resolution order per provider: custom `connect` → `url` (hosted CWI bridge via
 
 - **Connect from the tap itself.** Call `connect()` directly in the click handler, before any `await`: browsers open a window only then. Without a tap, as with `autoReconnect`, it picks up a wallet window that is already open or fails with `WebCWIError` code `blocked`; show a connect button.
 - **Tell people when to switch.** The wallet shows its prompts in its own tab, and no page can bring an open tab to the front on iPhone. When `onStateChange` reports `needsApproval`, say "Approve this in the 1Sat Wallet tab".
+- **Each tab of a site has its own wallet window.** A tab that finds another tab's window opens its own, or fails with code `in-use` when that needs another tap.
 - **Never repeat a cut-off send.** The window can be closed, reloaded or locked during a call. The call then rejects with a `WebCWIError`; if `outcomeUnknown` is true it may have gone through. Give each action a unique label and look it up with `listActions` before trying again.
 - **Keep each transaction under 4 MB.** That is the largest that was measured to work on an iPhone.
 

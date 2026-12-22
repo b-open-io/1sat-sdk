@@ -5,6 +5,7 @@ import type { CWIResponseMessage } from './types.js'
 export interface CWIStateMessage {
 	type: 'CWI'
 	cwiState: {
+		/** 'in-use' when the window serves another tab of this site. */
 		status?: string
 		hasPermission?: boolean
 		fallbackRecommended?: boolean
@@ -27,7 +28,10 @@ export type WebCWIErrorCode =
 	/** The browser only opens the wallet from a tap. */
 	| 'blocked'
 	| 'closed'
+	/** The wallet window reloaded, or this page was left and came back. */
 	| 'reloaded'
+	/** The window serves another tab of this site. The next tap opens another. */
+	| 'in-use'
 	/** The wallet was locked, or lost its own connection, during the call. */
 	| 'interrupted'
 	| 'timeout'

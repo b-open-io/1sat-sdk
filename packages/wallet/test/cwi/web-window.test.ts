@@ -48,7 +48,12 @@ class FakeBrowser {
 	readonly opens: string[] = []
 	active = true
 	blocked = false
-	private handlers = new Set<(event: MessageEvent) => void>()
+	private handlers = new Map<string, Set<(event: MessageEvent) => void>>()
+	private listeners = (type: string) => {
+		const existing = this.handlers.get(type) ?? new Set()
+		this.handlers.set(type, existing)
+		return existing
+	}
 	page: Record<string, unknown> = {}
 
 	loadPage(document: object = { requestStorageAccess: async () => {} }) {
@@ -56,13 +61,13 @@ class FakeBrowser {
 		const previous = this.page
 		this.page = {
 			addEventListener: (
-				_type: string,
+				type: string,
 				handler: (event: MessageEvent) => void,
-			) => this.handlers.add(handler),
+			) => this.listeners(type).add(handler),
 			removeEventListener: (
-				_type: string,
+				type: string,
 				handler: (event: MessageEvent) => void,
-			) => this.handlers.delete(handler),
+			) => this.listeners(type).delete(handler),
 			location: { origin: APP },
 			screen: { width: 1200, height: 900 },
 			open: (url: string, name: string) => {
@@ -98,7 +103,17 @@ class FakeBrowser {
 			origin: from.origin ?? WALLET,
 			source: from.source ?? this.wallet,
 		} as unknown as MessageEvent
-		for (const handler of [...this.handlers]) handler(event)
+		for (const handler of [...this.listeners('message')]) handler(event)
+	}
+	/** The person came back to this page, which the browser had kept whole. */
+	comeBack() {
+		const event = { persisted: true } as unknown as MessageEvent
+		for (const handler of [...this.listeners('pageshow')]) handler(event)
+	}
+	hellos(): unknown[] {
+		return this.wallet.received.flatMap(({ message }) =>
+			message.cwiHello ? [message.cwiHello] : [],
+		)
 	}
 	state(
 		status: string,
@@ -511,6 +526,124 @@ describe('finding the window again', () => {
 		createWebCWI({ walletUrl: WALLET })
 		expect(browser.wallet.closed).toBe(false)
 		expect(browser.windows.size).toBe(1)
+	})
+})
+
+describe('coming back from the back-forward cache', () => {
+	it('ends open calls and says hello as a new page before any call', async () => {
+		const { wallet } = createWebCWI({ walletUrl: WALLET })
+		browser.state('unlocked')
+		const signing = failure(wallet.signAction({ reference: 'r', spends: {} }))
+		await settle()
+		const before = browser.hellos()
+		browser.wallet.received.length = 0
+
+		browser.comeBack()
+		expect(await signing).toMatchObject({
+			code: 'reloaded',
+			outcomeUnknown: true,
+		})
+		const height = wallet.getHeight({})
+		await settle()
+		// The wallet closes the old page's prompts when it hears a new page id.
+		expect(browser.hellos()).toHaveLength(1)
+		expect(before).not.toContain(browser.hellos()[0])
+		expect(browser.wallet.calls()).toEqual([])
+
+		browser.state('unlocked')
+		await settle()
+		expect(browser.wallet.calls().map(({ call }) => call)).toEqual([
+			'getHeight',
+		])
+		browser.answer(browser.wallet.calls()[0], { height: 1 })
+		expect(await height).toEqual({ height: 1 })
+	})
+
+	it('says one hello for the page, however many connections it has', () => {
+		createWebCWI({ walletUrl: WALLET })
+		createWebCWI({ walletUrl: WALLET })
+		browser.state('unlocked')
+		browser.wallet.received.length = 0
+		browser.comeBack()
+		browser.state('unlocked')
+		expect(new Set(browser.hellos()).size).toBe(1)
+	})
+
+	it('does not act on what it knew before: that locked window may be sending', () => {
+		createWebCWI({ walletUrl: WALLET })
+		browser.state('locked')
+		const opened = browser.wallet
+		browser.comeBack()
+		createWebCWI({ walletUrl: WALLET })
+		expect(opened.closed).toBe(false)
+	})
+})
+
+describe('a window that has not reported yet', () => {
+	it('counts as working when this page only found it', () => {
+		const found = new FakeWalletWindow()
+		found.href = `${WALLET}/wallet/cwi/window`
+		browser.windows.set(`1sat-wallet ${WALLET}`, found)
+		createWebCWI({ walletUrl: WALLET }).destroy()
+		createWebCWI({ walletUrl: WALLET }).destroy({ closeWindow: true })
+		expect(found.closed).toBe(false)
+	})
+
+	it('closes when this page just opened it', () => {
+		const { destroy } = createWebCWI({ walletUrl: WALLET })
+		const opened = browser.wallet
+		destroy()
+		expect(opened.closed).toBe(true)
+	})
+})
+
+describe('a window that serves another tab of the site', () => {
+	it('is left alone, and this tab opens its own at once while the tap counts', () => {
+		const taken = new FakeWalletWindow()
+		taken.href = `${WALLET}/wallet/cwi/window`
+		browser.windows.set(`1sat-wallet ${WALLET}`, taken)
+		createWebCWI({ walletUrl: WALLET })
+		browser.emit(
+			{ type: 'CWI', cwiState: { status: 'in-use' } },
+			{ source: taken },
+		)
+		expect(taken.closed).toBe(false)
+		expect(taken.loads).toEqual([])
+		expect(browser.windows.size).toBe(2)
+	})
+
+	it('says so at once when a new window needs another tap', async () => {
+		const taken = new FakeWalletWindow()
+		taken.href = `${WALLET}/wallet/cwi/window`
+		browser.windows.set(`1sat-wallet ${WALLET}`, taken)
+		const { wallet } = createWebCWI({ walletUrl: WALLET })
+		const failed = failure(wallet.getHeight({}))
+		browser.tap(false)
+		browser.emit(
+			{ type: 'CWI', cwiState: { status: 'in-use' } },
+			{ source: taken },
+		)
+		expect(await failed).toMatchObject({ code: 'in-use' })
+		browser.tap(true)
+		void wallet.getHeight({}).catch(() => {})
+		expect(browser.windows.size).toBe(2)
+	})
+
+	it('ends the calls of a tab whose window another tab took over', async () => {
+		const { wallet } = createWebCWI({ walletUrl: WALLET })
+		browser.state('unlocked')
+		browser.tap(false)
+		const signing = failure(wallet.signAction({ reference: 'r', spends: {} }))
+		await settle()
+		browser.wallet.received.length = 0
+		// The window went silent, so this page asks after it.
+		jest.advanceTimersByTime(11_000)
+		expect(browser.hellos().length).toBeGreaterThan(0)
+		browser.emit({ type: 'CWI', cwiState: { status: 'in-use' } })
+		expect(await signing).toMatchObject({
+			code: 'in-use',
+			outcomeUnknown: true,
+		})
 	})
 })
 

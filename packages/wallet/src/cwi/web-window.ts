@@ -30,6 +30,8 @@ const LOAD_TIMEOUT_MS = 60_000
 /** How long an open window has to answer before it is taken to be elsewhere. */
 const HELLO_TIMEOUT_MS = 8_000
 const CLOSED_POLL_MS = 1_000
+/** The window reports every 2 s. After this long this page asks after it. */
+const SILENCE_MS = 10_000
 
 /** Calls that can put a transaction on the network. */
 const SENDS: ReadonlySet<string> = new Set([
@@ -71,20 +73,39 @@ const noAnswer = (): WebCWIError =>
 	new WebCWIError('unreachable', "The wallet window didn't answer.")
 
 /** This page, so that the wallet can tell a reload from a second connection. */
-const pageId = createId()
+let pageId = createId()
 
 /** A wallet window as this page knows it, shared by its connections. */
 interface KnownWindow {
 	window: Window
 	status?: string
+	/** Until it has reported it may be working, unless this page just made it. */
 	busy: boolean
-	/** It didn't answer. It may be working, so it is left alone. */
+	/** It didn't answer, or serves another tab. It is left alone. */
 	silent: boolean
 	users: Set<object>
 }
 
 /** By the window's name. */
 const known = new Map<string, KnownWindow>()
+
+let lastReturn: Event | null = null
+
+/**
+ * This page is back from the back-forward cache. Another page may have had the
+ * tab meanwhile, so nothing known about the windows holds. A new page id makes
+ * the wallet close the prompts of calls that are now given up. Every connection
+ * hears of the same event; the first one does this.
+ */
+const startPageOver = (event: Event): void => {
+	if (lastReturn === event) return
+	lastReturn = event
+	pageId = createId()
+	for (const seen of known.values()) {
+		seen.status = undefined
+		seen.busy = true
+	}
+}
 
 /**
  * The name to open for a wallet. It stays the same so that the open window is
@@ -120,6 +141,7 @@ export function createWindowTransport(
 	let connecting = false
 	let connectTimer: ReturnType<typeof setTimeout> | undefined
 	let closedTimer: ReturnType<typeof setInterval> | undefined
+	let lastHeard = 0
 
 	const settleWaiters = (error?: Error): void => {
 		clearTimeout(connectTimer)
@@ -176,12 +198,19 @@ export function createWindowTransport(
 		entry =
 			seen?.window === opened
 				? seen
-				: { window: opened, busy: false, silent: false, users: new Set() }
+				: { window: opened, busy: true, silent: false, users: new Set() }
 		entry.users.add(user)
 		known.set(name, entry)
+		lastHeard = Date.now()
 		clearInterval(closedTimer)
 		closedTimer = setInterval(() => {
-			if (walletWindow?.closed) loseWindow('closed', WINDOW_CLOSED)
+			if (walletWindow?.closed) {
+				loseWindow('closed', WINDOW_CLOSED)
+			} else if (connected && Date.now() - lastHeard > SILENCE_MS) {
+				// Busy, or taken over by another tab: then it says so.
+				lastHeard = Date.now()
+				sayHello(opened)
+			}
 		}, CLOSED_POLL_MS)
 	}
 
@@ -239,6 +268,7 @@ export function createWindowTransport(
 			// Another origin: the wallet, or wherever that window has gone since.
 		}
 		if (isNew) {
+			if (entry) entry.busy = false
 			loadWallet(opened)
 			return
 		}
@@ -298,7 +328,31 @@ export function createWindowTransport(
 		return pickWindowName(walletOrigin)
 	}
 
+	/** The window turned this tab away: it serves another one of this site. */
+	const leaveToOtherTab = (): void => {
+		const wasConnecting = !connected
+		if (entry) entry.silent = true
+		if (wasConnecting && canOpenWindow()) {
+			releaseWindow()
+			try {
+				openWindow()
+				return
+			} catch {
+				// Blocked: the next tap opens one.
+			}
+		}
+		loseWindow(
+			'in-use',
+			'The wallet window is in use by another tab of this site. Tap connect to open one for this tab.',
+		)
+	}
+
 	const handleState = ({ cwiState }: CWIStateMessage): void => {
+		lastHeard = Date.now()
+		if (cwiState.status === 'in-use') {
+			leaveToOtherTab()
+			return
+		}
 		if (cwiState.fallbackRecommended) {
 			settleWaiters(
 				new WebCWIError('unreachable', 'The wallet could not connect.'),
@@ -407,10 +461,23 @@ export function createWindowTransport(
 		})
 	}
 
+	const handleReturn = (event: PageTransitionEvent): void => {
+		if (destroyed || !event.persisted) return
+		startPageOver(event)
+		connected = false
+		instance = undefined
+		state = null
+		failPending('reloaded', 'This page was left before the wallet answered.')
+		if (!walletWindow) return
+		sayHello(walletWindow)
+		giveUpAfter(HELLO_TIMEOUT_MS, noAnswer(), leaveWindow)
+	}
+
 	const destroy = (options?: { closeWindow?: boolean }): void => {
 		if (destroyed) return
 		destroyed = true
 		window.removeEventListener('message', handleMessage)
+		window.removeEventListener('pageshow', handleReturn)
 		clearTimeout(connectTimer)
 		// Closing would cut off a call the wallet is running, for this connection
 		// or another, or take the window from someone typing their passphrase. It
@@ -430,6 +497,7 @@ export function createWindowTransport(
 	}
 
 	window.addEventListener('message', handleMessage)
+	window.addEventListener('pageshow', handleReturn)
 	// At once, while the tap that led here still counts. A failure is reported
 	// by the first call.
 	if (canOpenWindow()) {

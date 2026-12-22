@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Enter no longer approves from anywhere in the window, only by pressing the focused Approve button. It approved while Reject had the focus, and when it was held down from before the prompt appeared. Escape still rejects.
+
 ## 0.2.1
 
 ### Changed
