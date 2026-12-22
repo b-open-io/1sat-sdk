@@ -15,11 +15,13 @@ import {
 	getDisplayValue,
 	internalizeOpns,
 	listOpns,
+	type OpnsOperationResponse,
 	registerOpns,
 	sellOpns,
 	sendOpns,
 } from '@1sat/actions'
 import { ORDLOCK_V2_TAG, P1SAT_PROTOCOL } from '@1sat/types'
+import { Utils } from '@bsv/sdk'
 import { confirm, isCancel } from '@clack/prompts'
 import type { GlobalFlags } from '../args.js'
 import { extractFlag, extractFlags } from '../args.js'
@@ -98,11 +100,44 @@ function printHandleDelivery(
 	if (failed) process.exitCode = 1
 }
 
+/** `--opns-overlay`: the name instance the action submits to. */
+function requireOverlay(args: string[]): string {
+	const opnsOverlay = extractFlag(args, '--opns-overlay')
+	if (!opnsOverlay) fatal('Missing --opns-overlay <instance root url>')
+	return opnsOverlay
+}
+
+/**
+ * Print a name action's result: the txid and what the name overlay said.
+ * When the overlay took nothing or failed, also the transaction (Atomic BEEF
+ * hex), which can be submitted again.
+ */
+function finishNameAction(
+	result: OpnsOperationResponse,
+	opts: GlobalFlags,
+): void {
+	if (result.error) fatal(result.error)
+	if (opts.json) {
+		output(result, opts)
+		return
+	}
+	const { txid, tx, overlay } = result
+	const said = overlay?.note ?? overlay?.error
+	output(
+		{
+			txid,
+			...(overlay && { overlay: said ?? overlay.steak }),
+			...(said && tx && { tx: Utils.toHex(tx) }),
+		},
+		opts,
+	)
+}
+
 /**
  * Print a name action's result. With an instance root, first submit its
  * `tx` to `tm_opns` there; without one, say it was not submitted.
  */
-async function finishNameAction(
+async function submitAndFinish(
 	result: { txid?: string; tx?: number[]; error?: string },
 	opnsOverlay: string | undefined,
 	opts: GlobalFlags,
@@ -134,7 +169,7 @@ async function opnsRegister(args: string[], opts: GlobalFlags): Promise<void> {
 	if (!domain) fatal('Missing --domain <hostname> (e.g. 1sat.name)')
 	const name = extractFlag(args, '--name')
 	const avatar = extractFlag(args, '--avatar')
-	const opnsOverlay = extractFlag(args, '--opns-overlay')
+	const opnsOverlay = requireOverlay(args)
 	const profile = {
 		domain,
 		...(name ? { name } : {}),
@@ -152,8 +187,8 @@ async function opnsRegister(args: string[], opts: GlobalFlags): Promise<void> {
 	const { ctx, destroy } = await loadContext(privateKey, { chain: opts.chain })
 
 	try {
-		const result = await registerOpns.execute(ctx, { id, profile })
-		await finishNameAction(result, opnsOverlay, opts)
+		const result = await registerOpns.execute(ctx, { id, opnsOverlay, profile })
+		finishNameAction(result, opts)
 	} finally {
 		await destroy()
 	}
@@ -164,7 +199,7 @@ async function opnsDeregister(
 	opts: GlobalFlags,
 ): Promise<void> {
 	const id = requireId(args)
-	const opnsOverlay = extractFlag(args, '--opns-overlay')
+	const opnsOverlay = requireOverlay(args)
 
 	if (!opts.yes) {
 		const ok = await confirm({
@@ -177,8 +212,8 @@ async function opnsDeregister(
 	const { ctx, destroy } = await loadContext(privateKey, { chain: opts.chain })
 
 	try {
-		const result = await deregisterOpns.execute(ctx, { id })
-		await finishNameAction(result, opnsOverlay, opts)
+		const result = await deregisterOpns.execute(ctx, { id, opnsOverlay })
+		finishNameAction(result, opts)
 	} finally {
 		await destroy()
 	}
@@ -251,7 +286,7 @@ async function opnsCancelListingCmd(
 	opts: GlobalFlags,
 ): Promise<void> {
 	const id = requireId(args)
-	const opnsOverlay = extractFlag(args, '--opns-overlay')
+	const opnsOverlay = requireOverlay(args)
 
 	if (!opts.yes) {
 		const ok = await confirm({
@@ -264,8 +299,8 @@ async function opnsCancelListingCmd(
 	const { ctx, destroy } = await loadContext(privateKey, { chain: opts.chain })
 
 	try {
-		const result = await cancelOpnsListing.execute(ctx, { id })
-		await finishNameAction(result, opnsOverlay, opts)
+		const result = await cancelOpnsListing.execute(ctx, { id, opnsOverlay })
+		finishNameAction(result, opts)
 	} finally {
 		await destroy()
 	}
@@ -275,7 +310,7 @@ async function opnsSell(args: string[], opts: GlobalFlags): Promise<void> {
 	const id = requireId(args)
 	const priceStr = extractFlag(args, '--price')
 	const payAddress = extractFlag(args, '--pay-address')
-	const opnsOverlay = extractFlag(args, '--opns-overlay')
+	const opnsOverlay = requireOverlay(args)
 
 	if (!priceStr) fatal('Missing --price <satoshis>')
 	const price = Number(priceStr)
@@ -297,9 +332,10 @@ async function opnsSell(args: string[], opts: GlobalFlags): Promise<void> {
 		const result = await sellOpns.execute(ctx, {
 			id,
 			price,
+			opnsOverlay,
 			...(payAddress && { payAddress }),
 		})
-		await finishNameAction(result, opnsOverlay, opts)
+		finishNameAction(result, opts)
 	} finally {
 		await destroy()
 	}
@@ -335,7 +371,7 @@ async function opnsSend(args: string[], opts: GlobalFlags): Promise<void> {
 			printHandleDelivery(result, opts)
 			return
 		}
-		await finishNameAction(result, opnsOverlay, opts)
+		await submitAndFinish(result, opnsOverlay, opts)
 	} finally {
 		await destroy()
 	}
@@ -367,7 +403,7 @@ async function opnsBuy(args: string[], opts: GlobalFlags): Promise<void> {
 			...(name && { name }),
 			...(origin && { origin }),
 		})
-		await finishNameAction(result, opnsOverlay, opts)
+		await submitAndFinish(result, opnsOverlay, opts)
 	} finally {
 		await destroy()
 	}

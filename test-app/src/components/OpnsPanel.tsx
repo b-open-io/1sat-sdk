@@ -4,6 +4,7 @@ import {
 	registerOpns,
 	deregisterOpns,
 	type ListOpnsResult,
+	type OpnsOperationResponse,
 } from '@1sat/actions'
 import { readAssetIdTag } from '@1sat/types'
 import { useState } from 'react'
@@ -32,6 +33,7 @@ export function OpnsPanel() {
 	const [list, setList] = useState<ListOpnsResult | null>(null)
 	const [id, setId] = useState('')
 	const [domain, setDomain] = useState('1sat.name')
+	const [opnsOverlay, setOpnsOverlay] = useState('')
 	const [name, setName] = useState('')
 	const [avatar, setAvatar] = useState('')
 	const [buyOutpoint, setBuyOutpoint] = useState('')
@@ -57,8 +59,16 @@ export function OpnsPanel() {
 		}
 	}
 
+	/** What the name overlay said to the broadcast transaction. */
+	function logOverlay({ overlay }: OpnsOperationResponse) {
+		if (!overlay) return
+		const said = overlay.note ?? overlay.error
+		if (said) log('error', `name overlay: ${said}`)
+		else log('success', `name overlay admitted: ${overlay.admitted.join(', ')}`)
+	}
+
 	async function handleRegister() {
-		if (!ctx || !id) return
+		if (!ctx || !id || !opnsOverlay) return
 		setLoading(true)
 		setResult(null)
 		setError(null)
@@ -69,6 +79,7 @@ export function OpnsPanel() {
 		try {
 			const res = await registerOpns.execute(ctx, {
 				id,
+				opnsOverlay,
 				profile: {
 					domain,
 					...(name && { name }),
@@ -77,6 +88,7 @@ export function OpnsPanel() {
 				...flags,
 			})
 			if (res.error) throw new Error(res.error)
+			logOverlay(res)
 			setResult(res.txid ?? 'no txid')
 			log('success', `registerOpns txid: ${res.txid}`)
 		} catch (err: unknown) {
@@ -89,14 +101,19 @@ export function OpnsPanel() {
 	}
 
 	async function handleDeregister() {
-		if (!ctx || !id) return
+		if (!ctx || !id || !opnsOverlay) return
 		setLoading(true)
 		setResult(null)
 		setError(null)
 		log('info', `deregisterOpns: id=${id}`)
 		try {
-			const res = await deregisterOpns.execute(ctx, { id, ...flags })
+			const res = await deregisterOpns.execute(ctx, {
+				id,
+				opnsOverlay,
+				...flags,
+			})
 			if (res.error) throw new Error(res.error)
+			logOverlay(res)
 			setResult(res.txid ?? 'no txid')
 			log('success', `deregisterOpns txid: ${res.txid}`)
 		} catch (err: unknown) {
@@ -120,6 +137,7 @@ export function OpnsPanel() {
 				...flags,
 			})
 			if (res.error) throw new Error(res.error)
+			logOverlay(res)
 			setResult(res.txid ?? 'no txid')
 			log('success', `buyOpns txid: ${res.txid}`)
 		} catch (err: unknown) {
@@ -131,7 +149,7 @@ export function OpnsPanel() {
 		}
 	}
 
-	const actDisabled = !ctx || loading || !id
+	const actDisabled = !ctx || loading || !id || !opnsOverlay
 
 	return (
 		<div style={card}>
@@ -159,6 +177,16 @@ export function OpnsPanel() {
 				Publish should show one “Publish name” card (no bare Sign payload).
 			</p>
 
+			<label style={label} htmlFor="opns-overlay">
+				Name overlay (required)
+			</label>
+			<input
+				id="opns-overlay"
+				style={input}
+				placeholder="instance root URL, e.g. https://1sat.name"
+				value={opnsOverlay}
+				onChange={(e) => setOpnsOverlay(e.target.value)}
+			/>
 			<label style={label}>Asset id</label>
 			<input
 				style={input}

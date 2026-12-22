@@ -14,6 +14,7 @@ import { Globe, Loader2, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { ORDLOCK_V2_TAG } from '@1sat/types'
 import { STACK_URL } from '../../../shared/constants'
+import type { OpnsOperationResult } from '../../../shared/types'
 import { rpc } from '../../rpc'
 
 // ---------------------------------------------------------------------------
@@ -34,11 +35,6 @@ interface OpnsName {
 	registered: boolean
 	listed: boolean
 	onChain?: boolean
-}
-
-interface OperationResult {
-	txid?: string
-	error?: string
 }
 
 // ---------------------------------------------------------------------------
@@ -205,7 +201,7 @@ export function OpnsView({ onNavigate }: OpnsViewProps = {}) {
 	const [error, setError] = useState<Error | null>(null)
 	const [operating, setOperating] = useState(false)
 	const [confirm, setConfirm] = useState<ConfirmState>(INITIAL_CONFIRM)
-	const [opResult, setOpResult] = useState<OperationResult | null>(null)
+	const [opResult, setOpResult] = useState<OpnsOperationResult | null>(null)
 
 	const fetchNames = useCallback(async () => {
 		setLoading(true)
@@ -336,6 +332,13 @@ export function OpnsView({ onNavigate }: OpnsViewProps = {}) {
 						className={`text-[10px] text-muted-foreground truncate ${MONO}`}
 					>
 						{opResult.txid}
+					</span>
+				</div>
+			)}
+			{(opResult?.overlay?.note || opResult?.overlay?.error) && (
+				<div className="mb-4 border border-border px-4 py-2.5">
+					<span className="text-xs text-muted-foreground">
+						Name overlay: {opResult.overlay.note ?? opResult.overlay.error}
 					</span>
 				</div>
 			)}

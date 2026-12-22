@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { Inscription } from '@1sat/templates'
 import { outpointFromWire, parseOutpoint } from '@1sat/types'
 import {
@@ -31,7 +31,30 @@ import { pushDropDecode } from '../utils/pushdrop.js'
 import { registerOpns } from './index.js'
 
 const NAME_OUTPOINT = `${'cd'.repeat(32)}.0`
+const OVERLAY = 'https://names.example'
 const AVATAR = `${'ef'.repeat(32)}_1`
+
+/** What was posted to the name overlay, `<url> <topics>` with the bytes. */
+const submitted: Array<{ to: string; tx: number[] }> = []
+const STEAK = {
+	tm_opns: { outputsToAdmit: [0], coinsToRetain: [], coinsRemoved: [0] },
+}
+const realFetch = globalThis.fetch
+
+beforeEach(() => {
+	submitted.length = 0
+	globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+		submitted.push({
+			to: `${url} ${new Headers(init?.headers).get('X-Topics')}`,
+			tx: Array.from(new Uint8Array(await (init?.body as Blob).arrayBuffer())),
+		})
+		return Response.json(STEAK)
+	}) as typeof fetch
+})
+
+afterEach(() => {
+	globalThis.fetch = realFetch
+})
 
 /** The transaction `args` describes, from a proven parent, as Atomic BEEF. */
 function signedFor(args: CreateActionArgs): { txid: string; tx: number[] } {
@@ -102,6 +125,7 @@ async function draftFor(
 	const { wallet, proto, created } = fakeWallet(seed)
 	const res = await registerOpns.execute(createContext(wallet), {
 		id: 'name-1',
+		opnsOverlay: OVERLAY,
 		profile: { domain: '1sat.name' },
 		usePermissionModule: true,
 		...extra,
@@ -270,14 +294,13 @@ describe('registerOpns record', () => {
 	})
 })
 
-describe('registerOpns answers the signed transaction for its caller', () => {
+describe('registerOpns broadcasts, then submits the same transaction', () => {
 	const SITE = new P2PKH()
 		.lock(PrivateKey.fromRandom().toPublicKey().toAddress())
 		.toHex()
 
-	test('noSend with the site output: bind at 0, the site output at 1, tx returned', async () => {
+	test('the wallet broadcasts; bind at 0, the site output at 1; submitted once', async () => {
 		const { args, res } = await draftFor(9010, {
-			noSend: true,
 			outputs: [
 				{
 					lockingScript: SITE,
@@ -286,8 +309,8 @@ describe('registerOpns answers the signed transaction for its caller', () => {
 				},
 			],
 		})
-		expect(args.options?.noSend).toBe(true)
-		expect(args.options?.randomizeOutputs).toBe(false)
+		expect(args.options).toMatchObject({ randomizeOutputs: false })
+		expect(args.options?.noSend).toBeUndefined()
 		expect(args.outputs).toHaveLength(2)
 		expect(args.outputs?.[0].basket).toBe(OPNS_BASKET)
 		expect(args.outputs?.[1]).toEqual({
@@ -298,21 +321,18 @@ describe('registerOpns answers the signed transaction for its caller', () => {
 		const tx = Transaction.fromAtomicBEEF(res.tx ?? [])
 		expect(tx.id('hex')).toBe(res.txid ?? '')
 		expect(tx.outputs[1].lockingScript.toHex()).toBe(SITE)
+		expect(submitted).toEqual([
+			{ to: `${OVERLAY}/overlay/submit tm_opns`, tx: res.tx ?? [] },
+		])
+		expect(res.overlay).toEqual({ admitted: [0], steak: STEAK })
 	})
 
-	test('without noSend the wallet broadcasts as before', async () => {
-		const { args, res } = await draftFor(9011)
-		expect(args.options && 'noSend' in args.options).toBe(false)
-		expect(Transaction.fromAtomicBEEF(res.tx ?? []).id('hex')).toBe(
-			res.txid ?? '',
-		)
-	})
-
-	test('through a fundingProvider the answer carries the funded Atomic BEEF', async () => {
+	test('through a fundingProvider the funded transaction is answered and submitted', async () => {
 		const { wallet, internalized } = fakeWallet(9012)
 		let funded: { txid: string; tx: number[] } | undefined
 		const res = await registerOpns.execute(createContext(wallet), {
 			id: 'name-1',
+			opnsOverlay: OVERLAY,
 			profile: { domain: '1sat.name' },
 			fundingProvider: {
 				async fund(args) {
@@ -328,5 +348,6 @@ describe('registerOpns answers the signed transaction for its caller', () => {
 			funded?.txid ?? '',
 		)
 		expect(internalized).toHaveLength(1)
+		expect(submitted.map((s) => s.tx)).toEqual([funded?.tx ?? []])
 	})
 })

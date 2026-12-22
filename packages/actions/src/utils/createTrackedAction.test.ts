@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { afterEach, describe, expect, test } from 'bun:test'
 import { OPNS_BASKET, OPNS_NAME_PROTOCOL } from '@1sat/types'
 import {
 	type CreateActionArgs,
@@ -42,6 +42,11 @@ function signedFor(args: CreateActionArgs): { txid: string; tx: number[] } {
 	}
 	return { txid: tx.id('hex'), tx: tx.toAtomicBEEF() }
 }
+
+const realFetch = globalThis.fetch
+afterEach(() => {
+	globalThis.fetch = realFetch
+})
 
 const NAME_OUTPOINT = `${'cd'.repeat(32)}.1`
 
@@ -123,8 +128,19 @@ describe('executeTrackedAction answers the Atomic BEEF', () => {
 		const { wallet } = fakeWallet()
 		const ctx = createContext(wallet)
 		const common = { id: 'name-1', usePermissionModule: true }
-		expectAtomic(await deregisterOpns.execute(ctx, common))
-		expectAtomic(await sellOpns.execute(ctx, { ...common, price: 10 }))
+		const opnsOverlay = 'https://names.example'
+		globalThis.fetch = (async () =>
+			Response.json({
+				tm_opns: { outputsToAdmit: [0], coinsToRetain: [], coinsRemoved: [0] },
+			})) as unknown as typeof fetch
+		const spends = [
+			await deregisterOpns.execute(ctx, { ...common, opnsOverlay }),
+			await sellOpns.execute(ctx, { ...common, opnsOverlay, price: 10 }),
+		]
+		for (const res of spends) {
+			expectAtomic(res)
+			expect(res.overlay?.admitted).toEqual([0])
+		}
 		expectAtomic(
 			await sendOpns.execute(ctx, { ...common, counterparty: 'self' }),
 		)

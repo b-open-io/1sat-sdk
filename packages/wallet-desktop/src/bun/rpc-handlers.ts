@@ -40,7 +40,7 @@ import {
 import { generateMnemonic, isValidMnemonic } from '@1sat/utils'
 import { PrivateKey, PublicKey, Utils as SdkUtils } from '@bsv/sdk'
 import { Utils } from 'electrobun/main'
-import { DEFAULT_OPNS_DOMAIN } from '../shared/constants'
+import { DEFAULT_OPNS_DOMAIN, DEFAULT_OPNS_OVERLAY } from '../shared/constants'
 import type {
 	CreateSocialPostParams,
 	DraftProfile,
@@ -53,6 +53,7 @@ import type {
 	MintCollectionParams,
 	OpnsNameInfo,
 	OpnsOperationParams,
+	OpnsOperationResult,
 	OpnsRegisterParams,
 	OrdinalInfo,
 	SendBsv21Params,
@@ -925,9 +926,14 @@ export function createRpcHandlers(scopedAccountId?: string) {
 			if (!id) return { error: 'OpNS name has no wallet tracking id' }
 			const result = await registerOpns.execute(ctx, {
 				id,
+				opnsOverlay: DEFAULT_OPNS_OVERLAY,
 				profile: { domain: domain ?? DEFAULT_OPNS_DOMAIN },
 			})
-			return { txid: result.txid, error: result.error }
+			return {
+				txid: result.txid,
+				error: result.error,
+				overlay: result.overlay,
+			}
 		},
 
 		opnsDeregister: async ({ outpoint }: OpnsOperationParams) => {
@@ -947,8 +953,15 @@ export function createRpcHandlers(scopedAccountId?: string) {
 			}
 			const id = readAssetIdTag(ordinal.tags)
 			if (!id) return { error: 'OpNS name has no wallet tracking id' }
-			const result = await deregisterOpns.execute(ctx, { id })
-			return { txid: result.txid, error: result.error }
+			const result = await deregisterOpns.execute(ctx, {
+				id,
+				opnsOverlay: DEFAULT_OPNS_OVERLAY,
+			})
+			return {
+				txid: result.txid,
+				error: result.error,
+				overlay: result.overlay,
+			}
 		},
 
 		mintCollection: async (params: MintCollectionParams) => {
@@ -1020,12 +1033,14 @@ export function createRpcHandlers(scopedAccountId?: string) {
 					return { error: 'Listing not found in wallet' }
 				const id = readAssetIdTag(found.output.tags)
 				if (!id) return { error: 'Listing has no wallet tracking id' }
-				const action =
-					found.basket === OPNS_BASKET
-						? cancelOpnsListing
-						: cancelOrdinalListing
 				assertCurrent()
-				const result = await action.execute(ctx, { id })
+				const result: OpnsOperationResult =
+					found.basket === OPNS_BASKET
+						? await cancelOpnsListing.execute(ctx, {
+								id,
+								opnsOverlay: DEFAULT_OPNS_OVERLAY,
+							})
+						: await cancelOrdinalListing.execute(ctx, { id })
 				const txid = result.txid?.trim()
 				return {
 					txid,
@@ -1034,6 +1049,7 @@ export function createRpcHandlers(scopedAccountId?: string) {
 						(!txid
 							? 'Listing cancellation did not complete. Retry.'
 							: undefined),
+					overlay: result.overlay,
 				}
 			})
 		},

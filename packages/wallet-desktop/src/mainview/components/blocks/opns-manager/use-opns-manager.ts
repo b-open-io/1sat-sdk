@@ -8,7 +8,10 @@ import {
 import { useWallet } from '@1sat/react'
 import { readAssetIdTag } from '@1sat/types'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { DEFAULT_OPNS_DOMAIN } from '../../../../shared/constants'
+import {
+	DEFAULT_OPNS_DOMAIN,
+	DEFAULT_OPNS_OVERLAY,
+} from '../../../../shared/constants'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -191,6 +194,7 @@ export function useOpnsManager(
 
 				const result = await registerOpns.execute(ctx, {
 					id,
+					opnsOverlay: DEFAULT_OPNS_OVERLAY,
 					profile: { domain: DEFAULT_OPNS_DOMAIN },
 				})
 
@@ -254,7 +258,10 @@ export function useOpnsManager(
 					return { error: err.message }
 				}
 
-				const result = await deregisterOpns.execute(ctx, { id })
+				const result = await deregisterOpns.execute(ctx, {
+					id,
+					opnsOverlay: DEFAULT_OPNS_OVERLAY,
+				})
 
 				if (result.error) {
 					const err = new Error(result.error)

@@ -4,6 +4,7 @@ import { runInNewContext } from 'node:vm'
 import { OPNS_BASKET, ORDINALS_BASKET } from '@1sat/types'
 import type { WalletInterface } from '@bsv/sdk'
 import { parseSync, Visitor } from 'vite'
+import { DEFAULT_OPNS_OVERLAY } from '../shared/constants.js'
 import {
 	guardListingWallet,
 	serializeListingOperation,
@@ -155,9 +156,13 @@ describe('desktop delisting execution boundaries', () => {
 				ORDLOCK_V2_TAG: 'ordlock2',
 				readAssetIdTag: () => 'asset',
 				OPNS_BASKET,
+				DEFAULT_OPNS_OVERLAY,
 				cancelOpnsListing: {
 					execute: async (_ctx: unknown, input: unknown) => {
-						expect(input).toEqual({ id: 'asset' })
+						expect(input).toEqual({
+							id: 'asset',
+							opnsOverlay: DEFAULT_OPNS_OVERLAY,
+						})
 						calls.push('opns')
 						return { txid: 'receipt' }
 					},

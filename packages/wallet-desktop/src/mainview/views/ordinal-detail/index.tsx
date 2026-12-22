@@ -377,7 +377,10 @@ function MetadataPanel({
 			if (result.error || !result.txid?.trim()) {
 				setActionError(result.error || 'Transaction did not complete. Retry.')
 			} else {
-				setActionSuccess(`Listing cancelled. txid: ${result.txid}`)
+				const said = result.overlay?.note ?? result.overlay?.error
+				setActionSuccess(
+					`Listing cancelled. txid: ${result.txid}${said ? `. Name overlay: ${said}` : ''}`,
+				)
 				onListingChanged?.()
 			}
 		} catch (err) {

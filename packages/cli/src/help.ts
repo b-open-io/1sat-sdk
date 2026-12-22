@@ -614,8 +614,9 @@ export const COMMANDS: CommandSpec[] = [
 					{
 						flag: '--opns-overlay',
 						values: '<instance root url>',
+						required: true,
 						description:
-							'Submit the signed transaction to tm_opns at this name instance (without it, it is not submitted to a name overlay)',
+							'Name instance the broadcast transaction is submitted to (tm_opns)',
 					},
 				],
 			},
@@ -627,8 +628,9 @@ export const COMMANDS: CommandSpec[] = [
 					{
 						flag: '--opns-overlay',
 						values: '<instance root url>',
+						required: true,
 						description:
-							'Submit the signed transaction to tm_opns at this name instance (without it, it is not submitted to a name overlay)',
+							'Name instance the broadcast transaction is submitted to (tm_opns)',
 					},
 				],
 			},
@@ -647,8 +649,9 @@ export const COMMANDS: CommandSpec[] = [
 					{
 						flag: '--opns-overlay',
 						values: '<instance root url>',
+						required: true,
 						description:
-							'Submit the signed transaction to tm_opns at this name instance (without it, it is not submitted to a name overlay)',
+							'Name instance the broadcast transaction is submitted to (tm_opns)',
 					},
 				],
 			},
@@ -700,8 +703,9 @@ export const COMMANDS: CommandSpec[] = [
 					{
 						flag: '--opns-overlay',
 						values: '<instance root url>',
+						required: true,
 						description:
-							'Submit the signed transaction to tm_opns at this name instance (without it, it is not submitted to a name overlay)',
+							'Name instance the broadcast transaction is submitted to (tm_opns)',
 					},
 				],
 			},

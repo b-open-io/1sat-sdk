@@ -1,3 +1,4 @@
+import type { NameOverlayAnswer } from '@1sat/actions'
 import type {
 	CollectionTraits,
 	Destination,
@@ -231,6 +232,8 @@ export interface OpnsRegisterParams extends OpnsOperationParams {
 export interface OpnsOperationResult {
 	txid?: string
 	error?: string
+	/** What the name overlay said to the broadcast transaction */
+	overlay?: NameOverlayAnswer
 }
 
 // File read result from native file picker
@@ -501,7 +504,8 @@ type BunRequests = {
 	}
 	cancelListing: {
 		params: { outpoint: string }
-		response: { txid?: string; error?: string }
+		/** `overlay` only for an OpNS listing */
+		response: OpnsOperationResult
 	}
 	purchaseOrdinal: {
 		params: { outpoint: string }

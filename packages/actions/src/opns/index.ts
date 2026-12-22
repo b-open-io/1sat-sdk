@@ -59,7 +59,12 @@ import {
 	buyOrdinal,
 	deriveCancelAddressInternal,
 } from '../ordinals/index.js'
-import type { Action, ActionOptions, OneSatContext } from '../types.js'
+import type {
+	Action,
+	ActionOptions,
+	JsonSchemaProperty,
+	OneSatContext,
+} from '../types.js'
 import {
 	executeTrackedAction,
 	randomActionId,
@@ -70,11 +75,18 @@ import { ordinalSeedTags } from '../utils/ordinalSeedTags.js'
 import { ordLockCancelUnlockLength } from '../utils/ordlockCancelLength.js'
 import { unlockingScriptLengthForInstructions } from '../utils/signOrdinalInput.js'
 import { ensurePlaintextCi } from '../utils/walletMetadataCi.js'
-import type { NameOverlayAnswer } from './submit.js'
+import { type NameOverlayAnswer, submitNameAction } from './submit.js'
 
 export type { NameOverlayAnswer }
 
 const OPNS_CONTENT_TYPE = 'application/op-ns'
+
+/** Input schema of `opnsOverlay` on the actions that submit to it. */
+const OPNS_OVERLAY_SCHEMA: JsonSchemaProperty = {
+	type: 'string',
+	description:
+		'Root URL of the OpNS name instance the broadcast transaction is submitted to (e.g. https://1sat.name)',
+}
 
 // ============================================================================
 // Types
@@ -108,6 +120,16 @@ export interface OpnsIdInput extends ActionOptions {
 	id: string
 }
 
+/** An OpNS spend the wallet broadcasts, and the overlay it is submitted to. */
+export interface OpnsSpendInput extends OpnsIdInput {
+	/**
+	 * Root URL of the OpNS name instance (e.g. `https://1sat.name`) the
+	 * broadcast transaction is submitted to (`<root>/overlay/submit`, topic
+	 * `tm_opns`). Its answer is the result's `overlay`.
+	 */
+	opnsOverlay: string
+}
+
 /** Inscription carried on the name coin after the PushDrop fields. */
 export interface OpnsInscription {
 	contentType: string
@@ -134,7 +156,7 @@ export interface OpnsProfile {
 	avatar?: string
 }
 
-export interface RegisterOpnsRequest extends OpnsIdInput {
+export interface RegisterOpnsRequest extends OpnsSpendInput {
 	profile: OpnsProfile
 	/**
 	 * Optional inscription envelope appended after the PushDrop lock. ORDFS
@@ -147,18 +169,11 @@ export interface RegisterOpnsRequest extends OpnsIdInput {
 	 * publish output, which stays output 0. Unbasketed, as given.
 	 */
 	outputs?: CreateActionOutput[]
-	/**
-	 * Build and sign without broadcasting (`options.noSend`): the answer's
-	 * `tx` is handed to the site's host, which publishes it. The caller then
-	 * ends the action with `createAction({ options: { sendWith: [txid] } })`,
-	 * or `abortAction({ reference: txid })` on a refusal.
-	 */
-	noSend?: boolean
 }
 
-export type DeregisterOpnsRequest = OpnsIdInput
+export type DeregisterOpnsRequest = OpnsSpendInput
 
-export interface SellOpnsRequest extends OpnsIdInput {
+export interface SellOpnsRequest extends OpnsSpendInput {
 	price: number
 	/**
 	 * Payment receive address. Default: the seller's own BRC-29 payout for
@@ -184,7 +199,7 @@ export interface SendOpnsRequest extends OpnsIdInput {
 	memo?: string
 }
 
-export interface CancelOpnsListingRequest extends OpnsIdInput {}
+export interface CancelOpnsListingRequest extends OpnsSpendInput {}
 
 export interface ListOpnsInput {
 	tags?: string[]
@@ -478,6 +493,7 @@ export const internalizeOpns: Action<
  * import { DIR_CONTENT_TYPE, DIR_VERSION, dirEncode } from '@1sat/actions'
  * await registerOpns.execute(ctx, {
  *   id,
+ *   opnsOverlay: 'https://1sat.name',
  *   profile: { domain: '1sat.name' },
  *   inscription: {
  *     contentType: DIR_CONTENT_TYPE, // 'ordfs/dir'
@@ -493,6 +509,9 @@ export const internalizeOpns: Action<
  * })
  * ```
  *
+ * The wallet broadcasts; the action then submits the same transaction to
+ * `tm_opns` at `opnsOverlay` and answers what it said (`overlay`).
+ *
  * Two phases: the action emits the complete script with a zeroed signature
  * field (and the envelope already appended); `applyOpnsRegister` finds that
  * placeholder push and replaces it with the real signature. Nothing else in
@@ -503,7 +522,7 @@ export const registerOpns: Action<RegisterOpnsRequest, OpnsOperationResponse> =
 		meta: {
 			name: 'registerOpns',
 			description:
-				'Bind BRC-100 identity key to an OpNS name via signed PushDrop identity + profile fields, optionally with an inscription',
+				'Bind BRC-100 identity key to an OpNS name via signed PushDrop identity + profile fields, optionally with an inscription (broadcast, then submitted to the name overlay)',
 			category: 'opns',
 			inputSchema: {
 				type: 'object',
@@ -546,13 +565,9 @@ export const registerOpns: Action<RegisterOpnsRequest, OpnsOperationResponse> =
 							'Further outputs (e.g. the hosting site payment), after the publish output 0',
 						items: { type: 'object' },
 					},
-					noSend: {
-						type: 'boolean',
-						description:
-							'Sign without broadcasting; the caller hands tx to the site host, then sendWith or abortAction',
-					},
+					opnsOverlay: OPNS_OVERLAY_SCHEMA,
 				},
-				required: ['id', 'profile'],
+				required: ['id', 'profile', 'opnsOverlay'],
 			},
 		},
 		async execute(ctx, input) {
@@ -644,15 +659,12 @@ export const registerOpns: Action<RegisterOpnsRequest, OpnsOperationResponse> =
 						},
 						...(input.outputs ?? []),
 					],
-					options: {
-						randomizeOutputs: false,
-						...(input.noSend && { noSend: true }),
-					},
+					options: { randomizeOutputs: false },
 				}
 
 				await prepareP1SatArgs(ctx, args)
 
-				return await executeTrackedAction(
+				const result = await executeTrackedAction(
 					ctx.wallet,
 					args,
 					input.fundingProvider,
@@ -667,6 +679,7 @@ export const registerOpns: Action<RegisterOpnsRequest, OpnsOperationResponse> =
 						permissionScheme: 'opns',
 					},
 				)
+				return await submitNameAction(result, input.opnsOverlay)
 			} catch (error) {
 				console.error('[registerOpns]', error)
 				return {
@@ -683,14 +696,15 @@ export const deregisterOpns: Action<
 	meta: {
 		name: 'deregisterOpns',
 		description:
-			'Remove identity bind from an OpNS name (self-transfer to P2PKH)',
+			'Remove identity bind from an OpNS name (self-transfer to P2PKH; broadcast, then submitted to the name overlay)',
 		category: 'opns',
 		inputSchema: {
 			type: 'object',
 			properties: {
 				id: { type: 'string' },
+				opnsOverlay: OPNS_OVERLAY_SCHEMA,
 			},
-			required: ['id'],
+			required: ['id', 'opnsOverlay'],
 		},
 	},
 	async execute(ctx, input) {
@@ -751,7 +765,7 @@ export const deregisterOpns: Action<
 			}
 			await prepareP1SatArgs(ctx, args)
 
-			return await executeTrackedAction(
+			const result = await executeTrackedAction(
 				ctx.wallet,
 				args,
 				input.fundingProvider,
@@ -766,6 +780,7 @@ export const deregisterOpns: Action<
 					permissionScheme: 'opns',
 				},
 			)
+			return await submitNameAction(result, input.opnsOverlay)
 		} catch (error) {
 			console.error('[deregisterOpns]', error)
 			return {
@@ -782,7 +797,8 @@ export const deregisterOpns: Action<
 export const sellOpns: Action<SellOpnsRequest, OpnsOperationResponse> = {
 	meta: {
 		name: 'sellOpns',
-		description: 'List an OpNS name for sale',
+		description:
+			'List an OpNS name for sale (broadcast, then submitted to the name overlay)',
 		category: 'opns',
 		inputSchema: {
 			type: 'object',
@@ -794,8 +810,9 @@ export const sellOpns: Action<SellOpnsRequest, OpnsOperationResponse> = {
 					description:
 						"Payment address (default: the seller's BRC-29 payout for this listing, collected by collectOpnsSales)",
 				},
+				opnsOverlay: OPNS_OVERLAY_SCHEMA,
 			},
-			required: ['id', 'price'],
+			required: ['id', 'price', 'opnsOverlay'],
 		},
 	},
 	async execute(ctx, input) {
@@ -870,7 +887,7 @@ export const sellOpns: Action<SellOpnsRequest, OpnsOperationResponse> = {
 			}
 			await prepareP1SatArgs(ctx, args)
 
-			return await executeTrackedAction(
+			const result = await executeTrackedAction(
 				ctx.wallet,
 				args,
 				input.fundingProvider,
@@ -885,6 +902,7 @@ export const sellOpns: Action<SellOpnsRequest, OpnsOperationResponse> = {
 					permissionScheme: 'opns',
 				},
 			)
+			return await submitNameAction(result, input.opnsOverlay)
 		} catch (error) {
 			console.error('[sellOpns]', error)
 			return {
@@ -1220,14 +1238,16 @@ export const cancelOpnsListing: Action<
 > = {
 	meta: {
 		name: 'cancelOpnsListing',
-		description: 'Cancel an OpNS name listing back into the OPNS basket',
+		description:
+			'Cancel an OpNS name listing back into the OPNS basket (broadcast, then submitted to the name overlay)',
 		category: 'opns',
 		inputSchema: {
 			type: 'object',
 			properties: {
 				id: { type: 'string' },
+				opnsOverlay: OPNS_OVERLAY_SCHEMA,
 			},
-			required: ['id'],
+			required: ['id', 'opnsOverlay'],
 		},
 	},
 	async execute(ctx, input) {
@@ -1289,7 +1309,7 @@ export const cancelOpnsListing: Action<
 			}
 			await prepareP1SatArgs(ctx, args)
 
-			return await executeTrackedAction(
+			const result = await executeTrackedAction(
 				ctx.wallet,
 				args,
 				input.fundingProvider,
@@ -1304,6 +1324,7 @@ export const cancelOpnsListing: Action<
 					permissionScheme: 'opns',
 				},
 			)
+			return await submitNameAction(result, input.opnsOverlay)
 		} catch (error) {
 			console.error('[cancelOpnsListing]', error)
 			return {

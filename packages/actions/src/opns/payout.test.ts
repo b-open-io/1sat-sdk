@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { OrdLockV2 } from '@1sat/templates'
 import {
 	OPNS_BASKET,
@@ -22,6 +22,23 @@ import { opnsPayoutAddress, opnsPayoutDerivation, sellOpns } from './index.js'
 const NAME_TXID = `${'01'.repeat(31)}fe`
 const NAME_OUTPOINT = `${NAME_TXID}.7`
 const ROOT = new PrivateKey(4242)
+
+const submitted: string[] = []
+const realFetch = globalThis.fetch
+
+beforeEach(() => {
+	submitted.length = 0
+	globalThis.fetch = (async (url: RequestInfo | URL) => {
+		submitted.push(String(url))
+		return Response.json({
+			tm_opns: { outputsToAdmit: [0], coinsToRetain: [], coinsRemoved: [0] },
+		})
+	}) as typeof fetch
+})
+
+afterEach(() => {
+	globalThis.fetch = realFetch
+})
 
 /** ProtoWallet keys + a one-row OPNS basket; createAction records its args. */
 function fakeWallet() {
@@ -50,7 +67,7 @@ function fakeWallet() {
 		},
 		async createAction(args: CreateActionArgs) {
 			created.push(args)
-			return { txid: 'ab'.repeat(32) }
+			return { txid: 'ab'.repeat(32), tx: [1, 2, 3] }
 		},
 	} as unknown as WalletInterface
 	return { wallet, created }
@@ -60,11 +77,14 @@ async function listing(payAddress?: string) {
 	const { wallet, created } = fakeWallet()
 	const res = await sellOpns.execute(createContext(wallet), {
 		id: 'name-1',
+		opnsOverlay: 'https://names.example',
 		price: 5000,
 		usePermissionModule: true,
 		...(payAddress && { payAddress }),
 	})
 	expect(res.error).toBeUndefined()
+	expect(res.overlay?.admitted).toEqual([0])
+	expect(submitted).toEqual(['https://names.example/overlay/submit'])
 	const out = created[0].outputs?.find((o) => o.basket === OPNS_BASKET)
 	if (!out) throw new Error('no listing output')
 	return { wallet, out }

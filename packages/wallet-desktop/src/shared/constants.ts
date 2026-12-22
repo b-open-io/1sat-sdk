@@ -15,6 +15,9 @@ export const WALLET_MCP_PORT = 3322
 /** Domain written into an OpNS name's profile when the caller gives none (issue #83). */
 export const DEFAULT_OPNS_DOMAIN = '1sat.name'
 
+/** Root URL of the name instance that OpNS transactions are submitted to. */
+export const DEFAULT_OPNS_OVERLAY = 'https://1sat.name'
+
 // ---------------------------------------------------------------------------
 // Browser settings
 // ---------------------------------------------------------------------------
