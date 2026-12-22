@@ -33,6 +33,7 @@ export {
 	type ListingSearchOptions,
 	type NameAt,
 	NameOverlayClient,
+	type NameNow,
 	type NameSpender,
 	type NameSpenders,
 	OneSatServices,

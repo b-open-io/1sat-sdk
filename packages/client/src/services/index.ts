@@ -32,6 +32,7 @@ export {
 export {
 	type NameAt,
 	NameOverlayClient,
+	type NameNow,
 	type NameSpender,
 	type NameSpenders,
 } from './NameOverlayClient.js'

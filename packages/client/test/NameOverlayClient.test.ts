@@ -86,6 +86,44 @@ describe('NameOverlayClient.nameAt', () => {
 	})
 })
 
+describe('NameOverlayClient.nameNow', () => {
+	test("asks ls_opns name; answers the output's outpoint and BEEF", async () => {
+		const src = parent(1)
+		const holder = spender(src, [0])
+		const seen: Seen[] = []
+		const c = client(
+			() =>
+				Response.json({
+					type: 'output-list',
+					outputs: [{ beef: holder.toBEEF(), outputIndex: 0 }],
+				}),
+			seen,
+		)
+		expect(await c.nameNow('alice')).toEqual({
+			outpoint: `${holder.id('hex')}.0`,
+			outputIndex: 0,
+			beef: holder.toBEEF(),
+		})
+		expect(seen).toHaveLength(1)
+		expect(seen[0].url).toBe(`${ROOT}/overlay/lookup`)
+		expect(seen[0].init?.method).toBe('POST')
+		expect(JSON.parse(String(seen[0].init?.body))).toEqual({
+			service: 'ls_opns',
+			query: { type: 'name', name: 'alice' },
+		})
+	})
+
+	test('an empty list → null', async () => {
+		const c = client(() => Response.json({ type: 'output-list', outputs: [] }))
+		expect(await c.nameNow('alice')).toBeNull()
+	})
+
+	test('a failure → throws', async () => {
+		const c = client(() => new Response('down', { status: 500 }))
+		await expect(c.nameNow('alice')).rejects.toThrow()
+	})
+})
+
 describe('NameOverlayClient.spenders', () => {
 	test('one bulk ls_opns spender query; outputs matched to the asked outpoints', async () => {
 		const src = parent(3)

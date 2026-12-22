@@ -20,6 +20,15 @@ export interface NameSpender {
 	txid: string
 }
 
+/** A name's current output, with its transaction's BEEF. */
+export interface NameNow {
+	/** `<txid>.<vout>` */
+	outpoint: string
+	outputIndex: number
+	/** BEEF bytes as the overlay answered them; the holder is its last transaction */
+	beef: number[]
+}
+
 /** What `spenders` answered. */
 export interface NameSpenders {
 	/** Asked outpoint → its spender, for the outpoints that have one */
@@ -37,8 +46,9 @@ interface LookupAnswer {
  * Client for a name (OpNS) instance, given by its root URL
  * (e.g. `https://1sat.name`):
  * - `GET <root>/opns/output/<txid>.<vout>`: the name an outpoint held;
- * - `POST <root>/overlay/lookup`, `ls_opns` `spender`: which transaction
- *   spent each of a list of outpoints.
+ * - `POST <root>/overlay/lookup`, `ls_opns` `name`: a name's current output;
+ * - the same, `ls_opns` `spender`: which transaction spent each of a list of
+ *   outpoints.
  *
  * Submissions go through `OverlayClient` on `<root>/overlay`.
  */
@@ -57,6 +67,31 @@ export class NameOverlayClient extends BaseClient {
 		} catch (error) {
 			if (error instanceof HttpError && error.status === 404) return null
 			throw error
+		}
+	}
+
+	/**
+	 * The name's current output (`ls_opns` `name`), or null when the overlay
+	 * holds none (never mined, or burned).
+	 */
+	async nameNow(name: string): Promise<NameNow | null> {
+		const answer = await this.request<LookupAnswer>('/overlay/lookup', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({
+				service: 'ls_opns',
+				query: { type: 'name', name },
+			}),
+		})
+		const item = answer?.outputs?.[0]
+		if (!item) return null
+		const beef = Beef.fromBinary(item.beef)
+		const txid = beef.txs[beef.txs.length - 1]?.txid
+		if (!txid) throw new Error(`the overlay's answer for ${name} has no BEEF`)
+		return {
+			outpoint: `${txid}.${item.outputIndex}`,
+			outputIndex: item.outputIndex,
+			beef: item.beef,
 		}
 	}
 
