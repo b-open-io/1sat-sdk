@@ -58,6 +58,7 @@ import {
 	type WalletInterface,
 } from '@bsv/sdk'
 import { checkColorReceipt } from '../1color/receipt.js'
+import { OPNS_TOPIC, submitName } from '../opns/submit.js'
 import type { Action } from '../types.js'
 import { randomActionId } from '../utils/createTrackedAction.js'
 import { buildOrdinalCustomInstructions } from '../utils/ordinalRemittance.js'
@@ -132,7 +133,6 @@ export interface SyncTransactionInboxResult {
 
 const BRC29_PROTOCOL = BRC29_PROTOCOL_ID[1]
 const COMPRESSED_KEY = /^0[23][0-9a-f]{64}$/
-const OPNS_TOPIC = 'tm_opns'
 const OPNS_CONTENT_TYPE = 'application/op-ns'
 
 /** Where a received name entry is filed, once the overlay has named it. */
@@ -443,10 +443,10 @@ export async function internalizeTransactionDelivery(
 
 	// OpNS names: tm_opns at the name instance must admit each received name.
 	if (names.length > 0) {
-		const client = new OverlayClient(`${opnsRoot}/overlay`)
-		const steak = await client.submitBrc22(Array.from(delivery.beef), [
-			OPNS_TOPIC,
-		])
+		const steak = await submitName(
+			opnsRoot as string,
+			Array.from(delivery.beef),
+		)
 		const admitted = steak?.[OPNS_TOPIC]?.outputsToAdmit ?? []
 		for (const { outputIndex } of names) {
 			if (!admitted.includes(outputIndex)) {

@@ -70,6 +70,9 @@ import { ordinalSeedTags } from '../utils/ordinalSeedTags.js'
 import { ordLockCancelUnlockLength } from '../utils/ordlockCancelLength.js'
 import { unlockingScriptLengthForInstructions } from '../utils/signOrdinalInput.js'
 import { ensurePlaintextCi } from '../utils/walletMetadataCi.js'
+import type { NameOverlayAnswer } from './submit.js'
+
+export type { NameOverlayAnswer }
 
 const OPNS_CONTENT_TYPE = 'application/op-ns'
 
@@ -79,11 +82,14 @@ const OPNS_CONTENT_TYPE = 'application/op-ns'
 
 export interface OpnsOperationResponse {
 	txid?: string
-	/**
-	 * Atomic BEEF (BRC-95) of the signed transaction. The SDK submits it to no
-	 * name overlay; the caller submits it to the one it chooses.
-	 */
+	/** Atomic BEEF (BRC-95) of the signed transaction */
 	tx?: number[]
+	/**
+	 * What the name overlay the caller named said to the broadcast
+	 * transaction. A `note` or an `error` in it is not a failed action: the
+	 * transaction is sent, and the same `tx` can be submitted again.
+	 */
+	overlay?: NameOverlayAnswer
 	deliveries?: OrdinalTransferDelivery[]
 	/** `envelope`: a handle send, delivered to the recipient's messagebox */
 	delivered?: 'envelope'
