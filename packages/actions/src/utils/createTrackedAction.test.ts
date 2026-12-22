@@ -16,7 +16,6 @@ import {
 	deregisterOpns,
 	type OpnsOperationResponse,
 	sellOpns,
-	sendOpns,
 } from '../opns/index.js'
 import { createContext } from '../types.js'
 import { executeTrackedAction } from './createTrackedAction.js'
@@ -124,7 +123,7 @@ describe('executeTrackedAction answers the Atomic BEEF', () => {
 		expect(internalized).toHaveLength(1)
 	})
 
-	test('every name action answers tx parsing to its txid', async () => {
+	test('the broadcast name actions answer tx parsing to its txid, and what the overlay said', async () => {
 		const { wallet } = fakeWallet()
 		const ctx = createContext(wallet)
 		const common = { id: 'name-1', usePermissionModule: true }
@@ -141,14 +140,5 @@ describe('executeTrackedAction answers the Atomic BEEF', () => {
 			expectAtomic(res)
 			expect(res.overlay?.admitted).toEqual([0])
 		}
-		expectAtomic(
-			await sendOpns.execute(ctx, { ...common, counterparty: 'self' }),
-		)
-		expectAtomic(
-			await sendOpns.execute(ctx, {
-				...common,
-				address: PrivateKey.fromRandom().toPublicKey().toAddress(),
-			}),
-		)
 	})
 })

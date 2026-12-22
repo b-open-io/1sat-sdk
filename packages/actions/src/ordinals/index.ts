@@ -264,13 +264,12 @@ export function buildOrdinalTransferDelivery(
 	recipientIdentityKey: string | undefined,
 	senderIdentityKey: string,
 	outputIndex: number,
-	protocolID: [0 | 1 | 2, string] = P1SAT_PROTOCOL,
 ): OrdinalTransferDelivery | undefined {
 	if (!recipientIdentityKey || recipientIdentityKey === 'self') return undefined
 	return {
 		outputIndex,
 		keyID: source.outpoint,
-		protocolID,
+		protocolID: P1SAT_PROTOCOL,
 		senderIdentityKey,
 		counterparty: senderIdentityKey,
 		recipientIdentityKey,

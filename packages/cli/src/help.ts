@@ -658,24 +658,18 @@ export const COMMANDS: CommandSpec[] = [
 			{
 				name: 'send',
 				description:
-					'Send an OpNS name: to a handle (delivered to its transaction-delivery box, not broadcast; the recipient publishes it; a failed delivery prints the txid and the opns deliver command), an identity key, an address, or self',
+					'Send an OpNS name to a handle: delivered to its transaction-delivery box, not broadcast; the recipient publishes it. A failed delivery prints the txid and the opns deliver command',
 				args: [
 					{ flag: '--id', values: '<tracking-id>', required: true },
 					{
 						flag: '--to',
-						values: '<handle|identityKey|address|self>',
+						values: '<@handle@domain>',
 						required: true,
 					},
 					{
 						flag: '--memo',
 						values: '<text>',
-						description: 'BRC-232 memo (handle sends only)',
-					},
-					{
-						flag: '--opns-overlay',
-						values: '<instance root url>',
-						description:
-							'Submit the signed transaction to tm_opns at this name instance (not for a handle send; without it, it is not submitted to a name overlay)',
+						description: 'BRC-232 memo',
 					},
 				],
 			},

@@ -364,7 +364,7 @@ afterEach(() => {
 async function send(nameSats?: number) {
 	const res = await sendOpns.execute(senderContext(nameSats), {
 		id: 'name-id',
-		handle: HANDLE,
+		destination: { handle: HANDLE },
 		usePermissionModule: true,
 	})
 	expect(res.error).toBeUndefined()
@@ -532,7 +532,7 @@ describe('a built handle send delivered again (deliverOpns)', () => {
 		relayDown = true
 		const res = await sendOpns.execute(senderContext(), {
 			id: 'name-id',
-			handle: HANDLE,
+			destination: { handle: HANDLE },
 			usePermissionModule: true,
 		})
 		relayDown = false

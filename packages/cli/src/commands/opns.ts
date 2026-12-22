@@ -1,9 +1,9 @@
 /**
- * OpNS commands — id-first wallet spends; external buy with outpoint/BEEF.
+ * OpNS commands — id-first wallet spends; external buy by outpoint.
  *
- * The SDK's name actions submit to no name overlay. With
- * `--opns-overlay <instance root url>` a command submits the signed
- * transaction to `tm_opns` there itself; without it, it says so.
+ * The SDK's name actions broadcast and then submit to `tm_opns` at
+ * `--opns-overlay <instance root url>`; a command prints what it answered.
+ * A name is sent to a handle only: delivered, and published by the recipient.
  */
 
 import {
@@ -20,6 +20,7 @@ import {
 	sellOpns,
 	sendOpns,
 } from '@1sat/actions'
+import { parseHandle } from '@1sat/client'
 import { ORDLOCK_V2_TAG, P1SAT_PROTOCOL } from '@1sat/types'
 import { Utils } from '@bsv/sdk'
 import { confirm, isCancel } from '@clack/prompts'
@@ -39,9 +40,7 @@ import {
 import {
 	type HandleDeliveryResult,
 	handleDeliveryReport,
-	parseOpnsDestination,
-	submitToNameOverlay,
-} from './opns-submit.js'
+} from './opns-delivery.js'
 
 export async function handleOpnsCommand(
 	args: string[],
@@ -129,36 +128,6 @@ function finishNameAction(
 			...(overlay && { overlay: said ?? overlay.steak }),
 			...(said && tx && { tx: Utils.toHex(tx) }),
 		},
-		opts,
-	)
-}
-
-/**
- * Print a name action's result. With an instance root, first submit its
- * `tx` to `tm_opns` there; without one, say it was not submitted.
- */
-async function submitAndFinish(
-	result: { txid?: string; tx?: number[]; error?: string },
-	opnsOverlay: string | undefined,
-	opts: GlobalFlags,
-): Promise<void> {
-	if (result.error) fatal(result.error)
-	let submission: Awaited<ReturnType<typeof submitToNameOverlay>>
-	try {
-		submission = await submitToNameOverlay(result.tx, opnsOverlay)
-	} catch (e) {
-		fatal(
-			`${result.txid}: tm_opns submit failed: ${e instanceof Error ? e.message : String(e)}`,
-		)
-	}
-	if (opts.json) {
-		output({ ...result, ...submission }, opts)
-		return
-	}
-	output(
-		submission.submitted
-			? { txid: result.txid, steak: submission.steak }
-			: { txid: result.txid, note: submission.note },
 		opts,
 	)
 }
@@ -344,11 +313,13 @@ async function opnsSell(args: string[], opts: GlobalFlags): Promise<void> {
 async function opnsSend(args: string[], opts: GlobalFlags): Promise<void> {
 	const id = requireId(args)
 	const to = extractFlag(args, '--to')
-	if (!to) fatal('Missing --to <handle|identityKey|address|self>')
+	if (!to) fatal('Missing --to <handle>')
 	const memo = extractFlag(args, '--memo')
-	const opnsOverlay = extractFlag(args, '--opns-overlay')
-
-	const dest = parseOpnsDestination(to)
+	try {
+		parseHandle(to)
+	} catch (e) {
+		fatal(`--to: ${e instanceof Error ? e.message : String(e)}`)
+	}
 
 	if (!opts.yes) {
 		const ok = await confirm({
@@ -363,15 +334,11 @@ async function opnsSend(args: string[], opts: GlobalFlags): Promise<void> {
 	try {
 		const result = await sendOpns.execute(ctx, {
 			id,
-			...dest,
-			...(dest.handle && memo !== undefined && { memo }),
+			destination: { handle: to },
+			...(memo !== undefined && { memo }),
 		})
-		if (dest.handle) {
-			// Delivered to the handle; the recipient publishes it.
-			printHandleDelivery(result, opts)
-			return
-		}
-		await submitAndFinish(result, opnsOverlay, opts)
+		// Delivered to the handle; the recipient publishes it.
+		printHandleDelivery(result, opts)
 	} finally {
 		await destroy()
 	}

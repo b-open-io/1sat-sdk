@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
+import { PrivateKey } from '@bsv/sdk'
 import { handleOpnsCommand } from '../src/commands/opns.js'
 
 const OPTS = {
@@ -42,6 +43,19 @@ describe('a name command without --opns-overlay is refused', () => {
 	]) {
 		test(args[0], async () => {
 			expect(await refused(...args)).toContain('Missing --opns-overlay')
+		})
+	}
+})
+
+describe('opns send --to takes a handle only', () => {
+	const key = PrivateKey.fromRandom().toPublicKey()
+	for (const [what, to] of [
+		['an address', key.toAddress()],
+		['an identity key', key.toString()],
+		['self', 'self'],
+	]) {
+		test(`${what} is refused`, async () => {
+			expect(await refused('send', '--id', 'x', '--to', to)).toContain('--to: ')
 		})
 	}
 })
