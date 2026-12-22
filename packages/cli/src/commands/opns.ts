@@ -379,12 +379,8 @@ async function opnsSend(args: string[], opts: GlobalFlags): Promise<void> {
 
 async function opnsBuy(args: string[], opts: GlobalFlags): Promise<void> {
 	const outpoint = extractFlag(args, '--outpoint')
-	const beef = parseBeefFlag(extractFlag(args, '--beef'))
-	const name = extractFlag(args, '--name')
-	const origin = extractFlag(args, '--origin')
-	const opnsOverlay = extractFlag(args, '--opns-overlay')
-
 	if (!outpoint) fatal('Missing --outpoint <txid.vout>')
+	const opnsOverlay = requireOverlay(args)
 
 	if (!opts.yes) {
 		const ok = await confirm({
@@ -397,13 +393,8 @@ async function opnsBuy(args: string[], opts: GlobalFlags): Promise<void> {
 	const { ctx, destroy } = await loadContext(privateKey, { chain: opts.chain })
 
 	try {
-		const result = await buyOpns.execute(ctx, {
-			outpoint,
-			...(beef && { inputBEEF: beef }),
-			...(name && { name }),
-			...(origin && { origin }),
-		})
-		await submitAndFinish(result, opnsOverlay, opts)
+		const result = await buyOpns.execute(ctx, { outpoint, opnsOverlay })
+		finishNameAction(result, opts)
 	} finally {
 		await destroy()
 	}

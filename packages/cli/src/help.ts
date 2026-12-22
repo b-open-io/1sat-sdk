@@ -684,14 +684,12 @@ export const COMMANDS: CommandSpec[] = [
 				description: 'Purchase an OpNS name listing',
 				args: [
 					{ flag: '--outpoint', values: '<txid.vout>', required: true },
-					{ flag: '--beef', values: '<file|hex|base64>' },
-					{ flag: '--name', values: '<name>' },
-					{ flag: '--origin', values: '<outpoint>' },
 					{
 						flag: '--opns-overlay',
 						values: '<instance root url>',
+						required: true,
 						description:
-							'Submit the signed transaction to tm_opns at this name instance (without it, it is not submitted to a name overlay)',
+							'Name instance the listing is read from and the purchase is submitted to (tm_opns)',
 					},
 				],
 			},

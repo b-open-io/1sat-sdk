@@ -38,6 +38,7 @@ describe('a name command without --opns-overlay is refused', () => {
 		['deregister', '--id', 'x'],
 		['cancel-listing', '--id', 'x'],
 		['sell', '--id', 'x', '--price', '10'],
+		['buy', '--outpoint', `${'ab'.repeat(32)}.0`],
 	]) {
 		test(args[0], async () => {
 			expect(await refused(...args)).toContain('Missing --opns-overlay')

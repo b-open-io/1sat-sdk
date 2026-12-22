@@ -75,7 +75,11 @@ import { ordinalSeedTags } from '../utils/ordinalSeedTags.js'
 import { ordLockCancelUnlockLength } from '../utils/ordlockCancelLength.js'
 import { unlockingScriptLengthForInstructions } from '../utils/signOrdinalInput.js'
 import { ensurePlaintextCi } from '../utils/walletMetadataCi.js'
-import { type NameOverlayAnswer, submitNameAction } from './submit.js'
+import {
+	currentName,
+	type NameOverlayAnswer,
+	submitNameAction,
+} from './submit.js'
 
 export type { NameOverlayAnswer }
 
@@ -1335,54 +1339,72 @@ export const cancelOpnsListing: Action<
 }
 
 export interface BuyOpnsRequest extends ActionOptions {
+	/** Outpoint of the listing */
 	outpoint: string
-	/** BEEF for the listing tx; else services fetch */
-	inputBEEF?: number[]
-	name?: string
-	origin?: string
+	/**
+	 * Root URL of the OpNS name instance (e.g. `https://1sat.name`): the
+	 * listing, the name and its origin are read there, and the purchase is
+	 * submitted there.
+	 */
+	opnsOverlay: string
 	marketplaceAddress?: string
 	marketplaceRate?: number
 }
 
 /**
- * Buy an OpNS listing and file into the OPNS basket with full tags.
+ * Buy an OpNS listing and file it into the OPNS basket with full tags. The
+ * overlay is asked first: the listing must be the name's current output
+ * there, and its BEEF, name and origin are the overlay's. Otherwise nothing
+ * is built. The wallet broadcasts; the same transaction is then submitted to
+ * `tm_opns`.
  */
 export const buyOpns: Action<BuyOpnsRequest, OpnsOperationResponse> = {
 	meta: {
 		name: 'buyOpns',
-		description: 'Purchase an OpNS name listing into the OPNS basket',
+		description:
+			'Purchase an OpNS name listing into the OPNS basket (read from the name overlay, broadcast, then submitted to it)',
 		category: 'opns',
-		requiresServices: true,
+		requiresServices: false,
 		inputSchema: {
 			type: 'object',
 			properties: {
 				outpoint: { type: 'string' },
-				inputBEEF: { type: 'array', items: { type: 'integer' } },
-				name: { type: 'string' },
-				origin: { type: 'string' },
+				opnsOverlay: OPNS_OVERLAY_SCHEMA,
 				marketplaceAddress: { type: 'string' },
 				marketplaceRate: { type: 'number' },
 			},
-			required: ['outpoint'],
+			required: ['outpoint', 'opnsOverlay'],
 		},
 	},
 	async execute(ctx, input) {
-		// Hints pass straight through — undefined when the caller has none.
-		// `resolveOrdinalTags` resolves origin from ORDFS and, for op-ns content,
-		// reads the name from the origin's inscription.
-		return buyOrdinal.execute(ctx, {
-			outpoint: input.outpoint,
-			inputBEEF: input.inputBEEF,
-			marketplaceAddress: input.marketplaceAddress,
-			marketplaceRate: input.marketplaceRate,
-			name: input.name?.slice(0, 64),
-			origin: input.origin,
-			contentType: OPNS_CONTENT_TYPE,
-			fundingProvider: input.fundingProvider,
-			basket: OPNS_BASKET,
-			tags: ['opns'],
-			protocolID: OPNS_NAME_PROTOCOL,
-		})
+		try {
+			const listing = await currentName(
+				new NameOverlayClient(input.opnsOverlay),
+				input.outpoint,
+			)
+			if (!listing) {
+				return {
+					error:
+						"the overlay's current output for this name is not this listing",
+				}
+			}
+			const result = await buyOrdinal.execute(ctx, {
+				outpoint: input.outpoint,
+				inputBEEF: listing.beef,
+				marketplaceAddress: input.marketplaceAddress,
+				marketplaceRate: input.marketplaceRate,
+				name: listing.name,
+				origin: formatOrdinalOutpoint(listing.origin),
+				contentType: OPNS_CONTENT_TYPE,
+				fundingProvider: input.fundingProvider,
+				basket: OPNS_BASKET,
+				tags: ['opns'],
+				protocolID: OPNS_NAME_PROTOCOL,
+			})
+			return await submitNameAction(result, input.opnsOverlay)
+		} catch (error) {
+			return { error: error instanceof Error ? error.message : String(error) }
+		}
 	},
 }
 

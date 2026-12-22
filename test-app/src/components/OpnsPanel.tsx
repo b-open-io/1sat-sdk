@@ -126,7 +126,7 @@ export function OpnsPanel() {
 	}
 
 	async function handleBuy() {
-		if (!ctx || !buyOutpoint) return
+		if (!ctx || !buyOutpoint || !opnsOverlay) return
 		setLoading(true)
 		setResult(null)
 		setError(null)
@@ -134,6 +134,7 @@ export function OpnsPanel() {
 		try {
 			const res = await buyOpns.execute(ctx, {
 				outpoint: buyOutpoint,
+				opnsOverlay,
 				...flags,
 			})
 			if (res.error) throw new Error(res.error)
@@ -243,8 +244,8 @@ export function OpnsPanel() {
 				onChange={(e) => setBuyOutpoint(e.target.value)}
 			/>
 			<button
-				style={!ctx || loading || !buyOutpoint ? buttonDisabled : button}
-				disabled={!ctx || loading || !buyOutpoint}
+				style={!ctx || loading || !buyOutpoint || !opnsOverlay ? buttonDisabled : button}
+				disabled={!ctx || loading || !buyOutpoint || !opnsOverlay}
 				onClick={handleBuy}
 			>
 				Buy Name
