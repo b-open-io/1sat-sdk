@@ -49,7 +49,8 @@ export interface WebCWIResult {
 	wallet: WalletInterface
 	/**
 	 * Ends the connection. The wallet window closes too, unless it is working,
-	 * serves another connection, or is locked. `closeWindow` closes a locked one.
+	 * serves another connection, or waits for the person to unlock or set up a
+	 * wallet. `closeWindow` closes it in those last two cases.
 	 */
 	destroy: (options?: { closeWindow?: boolean }) => void
 }

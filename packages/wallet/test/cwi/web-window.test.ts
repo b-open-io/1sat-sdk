@@ -4,6 +4,7 @@ import { createWebCWI } from '../../src/cwi/web'
 
 const WALLET = 'https://wallet.example'
 const APP = 'https://app.example'
+const WINDOW_NAME = `1sat-wallet ${WALLET} for ${APP}`
 
 type Message = Record<string, unknown> & { id: string; call?: string }
 
@@ -448,6 +449,7 @@ describe('losing the window', () => {
 
 	it('says an unanswered send is unknown', async () => {
 		const { signing } = await startSigning()
+		browser.state('unlocked', 'one', false, true)
 		jest.advanceTimersByTime(600_000)
 		expect(await signing).toMatchObject({
 			code: 'timeout',
@@ -583,7 +585,7 @@ describe('a window that has not reported yet', () => {
 	it('counts as working when this page only found it', () => {
 		const found = new FakeWalletWindow()
 		found.href = `${WALLET}/wallet/cwi/window`
-		browser.windows.set(`1sat-wallet ${WALLET}`, found)
+		browser.windows.set(WINDOW_NAME, found)
 		createWebCWI({ walletUrl: WALLET }).destroy()
 		createWebCWI({ walletUrl: WALLET }).destroy({ closeWindow: true })
 		expect(found.closed).toBe(false)
@@ -601,7 +603,7 @@ describe('a window that serves another tab of the site', () => {
 	it('is left alone, and this tab opens its own at once while the tap counts', () => {
 		const taken = new FakeWalletWindow()
 		taken.href = `${WALLET}/wallet/cwi/window`
-		browser.windows.set(`1sat-wallet ${WALLET}`, taken)
+		browser.windows.set(WINDOW_NAME, taken)
 		createWebCWI({ walletUrl: WALLET })
 		browser.emit(
 			{ type: 'CWI', cwiState: { status: 'in-use' } },
@@ -615,7 +617,7 @@ describe('a window that serves another tab of the site', () => {
 	it('says so at once when a new window needs another tap', async () => {
 		const taken = new FakeWalletWindow()
 		taken.href = `${WALLET}/wallet/cwi/window`
-		browser.windows.set(`1sat-wallet ${WALLET}`, taken)
+		browser.windows.set(WINDOW_NAME, taken)
 		const { wallet } = createWebCWI({ walletUrl: WALLET })
 		const failed = failure(wallet.getHeight({}))
 		browser.tap(false)
@@ -645,6 +647,110 @@ describe('a window that serves another tab of the site', () => {
 			outcomeUnknown: true,
 		})
 	})
+})
+
+describe('a window that may be sending', () => {
+	it('is not closed on the strength of a report from before the call', async () => {
+		const first = createWebCWI({ walletUrl: WALLET })
+		browser.state('unlocked')
+		const opened = browser.wallet
+		const sending = failure(
+			first.wallet.createAction({ description: 'large mint' }),
+		)
+		await settle()
+		first.destroy()
+		expect((await sending).outcomeUnknown).toBe(true)
+		// Blocked by the large transaction, the wallet has said nothing since.
+		const second = createWebCWI({ walletUrl: WALLET })
+		jest.advanceTimersByTime(3_000)
+		second.destroy()
+		expect(opened.closed).toBe(false)
+
+		const third = createWebCWI({ walletUrl: WALLET })
+		browser.state('unlocked')
+		third.destroy()
+		expect(opened.closed).toBe(true)
+	})
+
+	it('is closed once the call it was asked for is answered', async () => {
+		const { wallet, destroy } = createWebCWI({ walletUrl: WALLET })
+		browser.state('unlocked')
+		const opened = browser.wallet
+		const height = wallet.getHeight({})
+		await settle()
+		browser.answer(opened.calls()[0], { height: 1 })
+		await height
+		destroy()
+		expect(opened.closed).toBe(true)
+	})
+
+	it('is not closed after it went silent', () => {
+		const { destroy } = createWebCWI({ walletUrl: WALLET })
+		browser.state('unlocked')
+		const opened = browser.wallet
+		jest.advanceTimersByTime(12_000)
+		destroy()
+		expect(opened.closed).toBe(false)
+	})
+
+	it('is not closed by waiting for an unlock alone', async () => {
+		const { wallet, destroy } = createWebCWI({ walletUrl: WALLET })
+		browser.state('unlocked')
+		void wallet.waitForAuthentication({}).catch(() => {})
+		await settle()
+		const opened = browser.wallet
+		destroy()
+		expect(opened.closed).toBe(true)
+	})
+})
+
+describe('a connected window that stops answering', () => {
+	it('is given up after a minute, left open, and replaced on the next tap', async () => {
+		const { wallet } = createWebCWI({ walletUrl: WALLET })
+		browser.state('unlocked')
+		const opened = browser.wallet
+		const signing = failure(wallet.signAction({ reference: 'r', spends: {} }))
+		await settle()
+		jest.advanceTimersByTime(65_000)
+		expect(await signing).toMatchObject({
+			code: 'unreachable',
+			outcomeUnknown: true,
+		})
+		expect(opened.closed).toBe(false)
+		void wallet.getHeight({}).catch(() => {})
+		expect(browser.windows.size).toBe(2)
+	})
+
+	it('is waited for while its last word was that it is working', async () => {
+		const { wallet } = createWebCWI({ walletUrl: WALLET })
+		browser.state('unlocked')
+		const signing = wallet.signAction({ reference: 'r', spends: {} })
+		await settle()
+		browser.state('unlocked', 'one', false, true)
+		jest.advanceTimersByTime(180_000)
+		browser.answer(browser.wallet.calls()[0], { txid: 't' })
+		expect((await signing).txid).toBe('t')
+	})
+
+	it('is not given up for the time both pages were asleep', async () => {
+		const { wallet } = createWebCWI({ walletUrl: WALLET })
+		browser.state('unlocked')
+		const height = wallet.getHeight({})
+		await settle()
+		// A third tab was in front: no timer ran, but the clock went on.
+		jest.setSystemTime(Date.now() + 3_600_000)
+		jest.advanceTimersByTime(2_000)
+		browser.answer(browser.wallet.calls()[0], { height: 1 })
+		expect(await height).toEqual({ height: 1 })
+	})
+})
+
+it('gives each site its own window, also one after the other in a tab', () => {
+	createWebCWI({ walletUrl: WALLET })
+	browser.state('unlocked')
+	browser.page.location = { origin: 'https://other.example' }
+	createWebCWI({ walletUrl: WALLET })
+	expect(browser.windows.size).toBe(2)
 })
 
 describe('two connections in one page', () => {

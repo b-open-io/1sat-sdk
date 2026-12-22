@@ -30,8 +30,14 @@ const LOAD_TIMEOUT_MS = 60_000
 /** How long an open window has to answer before it is taken to be elsewhere. */
 const HELLO_TIMEOUT_MS = 8_000
 const CLOSED_POLL_MS = 1_000
-/** The window reports every 2 s. After this long this page asks after it. */
-const SILENCE_MS = 10_000
+/**
+ * The window reports every 2 s. After this many polls without a word this page
+ * asks after it. Polls, not time: both pages sleep while another tab is in
+ * front, and the clock goes on.
+ */
+const SILENT_POLLS = 10
+/** After this many it is given up, unless it said that it was working. */
+const LOST_POLLS = 60
 
 /** Calls that can put a transaction on the network. */
 const SENDS: ReadonlySet<string> = new Set([
@@ -81,6 +87,10 @@ interface KnownWindow {
 	status?: string
 	/** Until it has reported it may be working, unless this page just made it. */
 	busy: boolean
+	/** A call went to it since it last reported, so it may be sending. */
+	asked: boolean
+	/** Polls since its last report. */
+	quiet: number
 	/** It didn't answer, or serves another tab. It is left alone. */
 	silent: boolean
 	users: Set<object>
@@ -107,12 +117,17 @@ const startPageOver = (event: Event): void => {
 	}
 }
 
+/** Whether closing the window could cut off a send. */
+const mayBeWorking = (seen: KnownWindow): boolean =>
+	seen.busy || seen.asked || seen.quiet > SILENT_POLLS
+
 /**
- * The name to open for a wallet. It stays the same so that the open window is
+ * The name to open for a wallet. Each site has its own: in one tab, the next
+ * site would otherwise find the window that serves the last. It stays the same so that the open window is
  * found again, except when that window is to be left as it is.
  */
 const pickWindowName = (walletOrigin: string): string => {
-	const base = `1sat-wallet ${walletOrigin}`
+	const base = `1sat-wallet ${walletOrigin} for ${window.location.origin}`
 	for (let n = 1; ; n++) {
 		const name = n === 1 ? base : `${base} ${n}`
 		const seen = known.get(name)
@@ -141,7 +156,6 @@ export function createWindowTransport(
 	let connecting = false
 	let connectTimer: ReturnType<typeof setTimeout> | undefined
 	let closedTimer: ReturnType<typeof setInterval> | undefined
-	let lastHeard = 0
 
 	const settleWaiters = (error?: Error): void => {
 		clearTimeout(connectTimer)
@@ -198,17 +212,32 @@ export function createWindowTransport(
 		entry =
 			seen?.window === opened
 				? seen
-				: { window: opened, busy: true, silent: false, users: new Set() }
+				: {
+						window: opened,
+						busy: true,
+						asked: false,
+						quiet: 0,
+						silent: false,
+						users: new Set(),
+					}
 		entry.users.add(user)
 		known.set(name, entry)
-		lastHeard = Date.now()
+		const watched = entry
 		clearInterval(closedTimer)
 		closedTimer = setInterval(() => {
 			if (walletWindow?.closed) {
 				loseWindow('closed', WINDOW_CLOSED)
-			} else if (connected && Date.now() - lastHeard > SILENCE_MS) {
+				return
+			}
+			watched.quiet += 1
+			if (!connected) return
+			if (watched.quiet >= LOST_POLLS && !watched.busy) {
+				// Gone to another page, or it can't answer. Left open: it may still
+				// be sending. Its next report takes it up again.
+				watched.silent = true
+				loseWindow('unreachable', "The wallet window doesn't answer.")
+			} else if (watched.quiet % SILENT_POLLS === 0) {
 				// Busy, or taken over by another tab: then it says so.
-				lastHeard = Date.now()
 				sayHello(opened)
 			}
 		}, CLOSED_POLL_MS)
@@ -245,7 +274,8 @@ export function createWindowTransport(
 		// iPhone Safari brings no open tab to the front, so a tap would seem to do
 		// nothing. A locked wallet has nothing to lose: a new tab replaces it.
 		const seen = known.get(windowName)
-		if (seen?.status === 'locked' && !seen.busy) seen.window.close()
+		if (seen?.status === 'locked' && !seen.busy && !seen.asked)
+			seen.window.close()
 		// No address: a window that is already open must not reload, which would
 		// lock the wallet and cut off what it is doing.
 		const opened = window.open(
@@ -272,6 +302,8 @@ export function createWindowTransport(
 			loadWallet(opened)
 			return
 		}
+		// What it reported before may be old by now.
+		if (entry) entry.busy = true
 		sayHello(opened)
 		// Without an answer it has gone elsewhere, or is too busy to say so.
 		// Loading the wallet in it again could cut off a send, so the next tap
@@ -348,7 +380,6 @@ export function createWindowTransport(
 	}
 
 	const handleState = ({ cwiState }: CWIStateMessage): void => {
-		lastHeard = Date.now()
 		if (cwiState.status === 'in-use') {
 			leaveToOtherTab()
 			return
@@ -372,6 +403,8 @@ export function createWindowTransport(
 		if (entry) {
 			entry.status = cwiState.status
 			entry.busy = cwiState.busy === true
+			entry.asked = false
+			entry.quiet = 0
 			entry.silent = false
 		}
 		const next: WebCWIState = {
@@ -404,6 +437,9 @@ export function createWindowTransport(
 		if (!request) return
 		pending.delete(data.id)
 		clearTimeout(request.timeoutId)
+		// The wallet takes calls one at a time, so the ones before are done too.
+		if (entry && pending.size === 0 && entry.users.size === 1)
+			entry.asked = false
 		if (data.status !== 'error') {
 			request.resolve(data.result)
 			return
@@ -449,6 +485,7 @@ export function createWindowTransport(
 			}
 			try {
 				target.postMessage(message, walletOrigin)
+				if (entry && action !== 'waitForAuthentication') entry.asked = true
 			} catch (error) {
 				clearTimeout(timeoutId)
 				pending.delete(id)
@@ -480,16 +517,19 @@ export function createWindowTransport(
 		window.removeEventListener('pageshow', handleReturn)
 		clearTimeout(connectTimer)
 		// Closing would cut off a call the wallet is running, for this connection
-		// or another, or take the window from someone typing their passphrase. It
-		// is found again by name.
+		// or another. It would also take the window from someone typing their
+		// passphrase, or setting up a wallet in it. It is found again by name.
 		const opened = walletWindow
 		const inUse =
-			entry?.busy ||
-			(entry && entry.users.size > 1) ||
-			[...pending.values()].some(
-				({ action }) => action !== 'waitForAuthentication',
-			)
-		const close = !inUse && (options?.closeWindow || state?.status !== 'locked')
+			entry &&
+			(mayBeWorking(entry) ||
+				entry.users.size > 1 ||
+				[...pending.values()].some(
+					({ action }) => action !== 'waitForAuthentication',
+				))
+		const needsPerson =
+			entry?.status === 'locked' || entry?.status === 'no-wallet'
+		const close = !inUse && (options?.closeWindow || !needsPerson)
 		releaseWindow()
 		failPending('destroyed', 'The wallet connection was ended.')
 		settleWaiters(new Error('WebCWI destroyed'))
