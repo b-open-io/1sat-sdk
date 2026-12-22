@@ -732,6 +732,65 @@ describe('a connected window that stops answering', () => {
 		expect((await signing).txid).toBe('t')
 	})
 
+	it('is given up when a call times out, even if its last word was busy', async () => {
+		const { wallet } = createWebCWI({ walletUrl: WALLET })
+		browser.state('unlocked')
+		const opened = browser.wallet
+		const signing = failure(wallet.signAction({ reference: 'r', spends: {} }))
+		await settle()
+		browser.state('unlocked', 'one', false, true)
+		jest.advanceTimersByTime(300_000)
+		const later = failure(wallet.signAction({ reference: 'l', spends: {} }))
+		await settle()
+		jest.advanceTimersByTime(300_000)
+		expect(await signing).toMatchObject({
+			code: 'timeout',
+			outcomeUnknown: true,
+		})
+		expect(await later).toMatchObject({
+			code: 'unreachable',
+			outcomeUnknown: true,
+		})
+		expect(opened.closed).toBe(false)
+		void wallet.getHeight({}).catch(() => {})
+		expect(browser.windows.size).toBe(2)
+	})
+
+	it('stays when a call times out while it still reports', async () => {
+		const { wallet } = createWebCWI({ walletUrl: WALLET })
+		browser.state('unlocked')
+		const signing = failure(wallet.signAction({ reference: 'r', spends: {} }))
+		await settle()
+		for (let i = 0; i < 60; i++) {
+			browser.state('unlocked', 'one', true, true)
+			jest.advanceTimersByTime(10_000)
+		}
+		expect(await signing).toMatchObject({ code: 'timeout' })
+		browser.state('unlocked')
+		void wallet.getHeight({}).catch(() => {})
+		await settle()
+		expect(browser.windows.size).toBe(1)
+	})
+
+	it('gets the whole minute however many connections share it', async () => {
+		const { wallet } = createWebCWI({ walletUrl: WALLET })
+		browser.state('unlocked')
+		createWebCWI({ walletUrl: WALLET })
+		createWebCWI({ walletUrl: WALLET })
+		browser.state('unlocked')
+		let code: string | undefined
+		void wallet.getHeight({}).catch((error: WebCWIError) => {
+			code = error.code
+		})
+		await settle()
+		jest.advanceTimersByTime(55_000)
+		await settle()
+		expect(code).toBeUndefined()
+		jest.advanceTimersByTime(10_000)
+		await settle()
+		expect(code).toBe('unreachable')
+	})
+
 	it('is not given up for the time both pages were asleep', async () => {
 		const { wallet } = createWebCWI({ walletUrl: WALLET })
 		browser.state('unlocked')

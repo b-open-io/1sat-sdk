@@ -36,7 +36,10 @@ const CLOSED_POLL_MS = 1_000
  * front, and the clock goes on.
  */
 const SILENT_POLLS = 10
-/** After this many it is given up, unless it said that it was working. */
+/**
+ * After this many it is given up; if it said that it was working, only once a
+ * call to it has run out of time.
+ */
 const LOST_POLLS = 60
 
 /** Calls that can put a transaction on the network. */
@@ -89,8 +92,6 @@ interface KnownWindow {
 	busy: boolean
 	/** A call went to it since it last reported, so it may be sending. */
 	asked: boolean
-	/** Polls since its last report. */
-	quiet: number
 	/** It didn't answer, or serves another tab. It is left alone. */
 	silent: boolean
 	users: Set<object>
@@ -116,10 +117,6 @@ const startPageOver = (event: Event): void => {
 		seen.busy = true
 	}
 }
-
-/** Whether closing the window could cut off a send. */
-const mayBeWorking = (seen: KnownWindow): boolean =>
-	seen.busy || seen.asked || seen.quiet > SILENT_POLLS
 
 /**
  * The name to open for a wallet. Each site has its own: in one tab, the next
@@ -152,6 +149,8 @@ export function createWindowTransport(
 	let instance: string | undefined
 	let state: WebCWIState | null = null
 	let destroyed = false
+	/** Polls since the window last reported. */
+	let quiet = 0
 	/** An answer from the window is awaited, with a time limit. */
 	let connecting = false
 	let connectTimer: ReturnType<typeof setTimeout> | undefined
@@ -206,6 +205,15 @@ export function createWindowTransport(
 		settleWaiters(new WebCWIError(code, what))
 	}
 
+	/**
+	 * The window went to another page, or can't answer. Left open: it may still
+	 * be sending. Its next report takes it up again.
+	 */
+	const giveUpWindow = (): void => {
+		if (entry) entry.silent = true
+		loseWindow('unreachable', "The wallet window doesn't answer.")
+	}
+
 	const watchWindow = (opened: Window, name: string): void => {
 		walletWindow = opened
 		const seen = known.get(name)
@@ -216,27 +224,23 @@ export function createWindowTransport(
 						window: opened,
 						busy: true,
 						asked: false,
-						quiet: 0,
 						silent: false,
 						users: new Set(),
 					}
 		entry.users.add(user)
 		known.set(name, entry)
-		const watched = entry
+		quiet = 0
 		clearInterval(closedTimer)
 		closedTimer = setInterval(() => {
 			if (walletWindow?.closed) {
 				loseWindow('closed', WINDOW_CLOSED)
 				return
 			}
-			watched.quiet += 1
+			quiet += 1
 			if (!connected) return
-			if (watched.quiet >= LOST_POLLS && !watched.busy) {
-				// Gone to another page, or it can't answer. Left open: it may still
-				// be sending. Its next report takes it up again.
-				watched.silent = true
-				loseWindow('unreachable', "The wallet window doesn't answer.")
-			} else if (watched.quiet % SILENT_POLLS === 0) {
+			if (quiet >= LOST_POLLS && !entry?.busy) {
+				giveUpWindow()
+			} else if (quiet % SILENT_POLLS === 0) {
 				// Busy, or taken over by another tab: then it says so.
 				sayHello(opened)
 			}
@@ -400,11 +404,11 @@ export function createWindowTransport(
 			if (walletWindow) sayHello(walletWindow)
 			settleWaiters()
 		}
+		quiet = 0
 		if (entry) {
 			entry.status = cwiState.status
 			entry.busy = cwiState.busy === true
 			entry.asked = false
-			entry.quiet = 0
 			entry.silent = false
 		}
 		const next: WebCWIState = {
@@ -474,6 +478,8 @@ export function createWindowTransport(
 						outcomeUnknown,
 					),
 				)
+				// It said it was working, but not for a long time now.
+				if (quiet >= LOST_POLLS) giveUpWindow()
 			}, requestTimeout)
 			pending.set(id, { action, resolve, reject, timeoutId })
 			const message: CWIRequestMessage = {
@@ -522,7 +528,9 @@ export function createWindowTransport(
 		const opened = walletWindow
 		const inUse =
 			entry &&
-			(mayBeWorking(entry) ||
+			(entry.busy ||
+				entry.asked ||
+				quiet > SILENT_POLLS ||
 				entry.users.size > 1 ||
 				[...pending.values()].some(
 					({ action }) => action !== 'waitForAuthentication',

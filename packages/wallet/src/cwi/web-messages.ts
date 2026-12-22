@@ -43,7 +43,9 @@ export class WebCWIError extends Error {
 	readonly code: WebCWIErrorCode
 	/**
 	 * True when the call may have sent a transaction. Don't repeat it: look it
-	 * up with `listActions` by the label it was created with.
+	 * up in the wallet's record, with `listActions` and the label it was created
+	 * with. An ordinary mistake in the arguments can set this too, since the
+	 * wallet can't always tell that nothing was sent.
 	 */
 	readonly outcomeUnknown: boolean
 
