@@ -25,8 +25,12 @@
  *   (BRC-159), the overlay's outpoint route (`GET <root>/opns/output/
  *   <outpoint>`) must name it, the output must hold 1 satoshi and pay this
  *   wallet's key `[1,'opns name']` (key ID = that outpoint, counterparty =
- *   the sender), and `tm_opns` (`<root>/overlay/submit`) must admit it. It
- *   is filed with the name and origin the overlay answered; the entry's own
+ *   the sender), and `tm_opns` (`<root>/overlay/submit`) must admit it (a
+ *   transaction the overlay already holds, as a sender leaves it, is
+ *   answered the same). One `ls_opns` `spender` lookup then asks for the
+ *   transaction's proof: with it, the overlay's proven BEEF is what is
+ *   internalized; without it, the delivered one. The name is filed with the
+ *   name and origin the overlay answered; the entry's own
  *   customInstructions and tags are not read. Then one `internalizeAction`
  *   with every other entry copied verbatim.
  *
@@ -209,6 +213,28 @@ async function checkNameEntry(
 	return { outputIndex, spent, name: at.name, origin: at.origin }
 }
 
+/**
+ * The delivered transaction with its proof, when the name overlay holds one:
+ * one `ls_opns` `spender` lookup of the outpoint the name was spent from. The
+ * wallet then stores it as proven and broadcasts nothing. Undefined when the
+ * answer proves nothing, or the lookup fails: the delivered BEEF is taken.
+ */
+async function provenTransfer(
+	names: NameOverlayClient,
+	spent: string,
+	txid: string,
+): Promise<Beef | undefined> {
+	try {
+		const { spenders } = await names.spenders([spent])
+		const spender = spenders.get(spent)
+		if (spender?.txid !== txid) return undefined
+		const held = Beef.fromBinary(spender.beef)
+		return held.findBump(txid) ? held : undefined
+	} catch {
+		return undefined
+	}
+}
+
 /** Internalize a §7.3 `payment` as a BRC-29 wallet payment of output 0. */
 async function internalizeEnvelopePayment(
 	wallet: Pick<WalletInterface, 'internalizeAction'>,
@@ -292,9 +318,10 @@ async function namesHeld(
  * entries, submit each 1Color asset's transaction to `tm_color_<assetId>` at
  * that asset's overlay and require admission of the received outputs, check
  * and submit each OpNS name to `tm_opns` at the name instance
- * (`opns.overlay`), then one `internalizeAction`. `overlay` is one base URL
- * for every asset, or a resolver called once per asset. `opns.sender` is the
- * envelope's sender, the counterparty of a received name's key.
+ * (`opns.overlay`) and ask it for the transaction's proof, then one
+ * `internalizeAction`. `overlay` is one base URL for every asset, or a
+ * resolver called once per asset. `opns.sender` is the envelope's sender, the
+ * counterparty of a received name's key.
  *
  * @throws when the body is malformed, names an unsupported entry or basket,
  * an overlay does not admit or name a received output, or the wallet
@@ -326,6 +353,7 @@ export async function internalizeTransactionDelivery(
 	const received = new Map<string, number[]>()
 	const names: NameReceipt[] = []
 	const opnsRoot = opns?.overlay?.replace(/\/+$/, '')
+	const overlayNames = opnsRoot ? new NameOverlayClient(opnsRoot) : undefined
 	for (const entry of delivery.outputs) {
 		const { outputIndex } = entry
 		if (!subject.outputs[outputIndex]) {
@@ -354,11 +382,11 @@ export async function internalizeTransactionDelivery(
 		if (basket === OPNS_BASKET) {
 			// The entry's own customInstructions and tags are not read: what is
 			// filed comes from the name overlay.
-			if (!opns || !opnsRoot) throw new InboxSkipError('overlay-required')
+			if (!opns || !overlayNames) throw new InboxSkipError('overlay-required')
 			names.push(
 				await checkNameEntry(
 					wallet,
-					new NameOverlayClient(opnsRoot),
+					overlayNames,
 					beef,
 					subject,
 					outputIndex,
@@ -442,7 +470,8 @@ export async function internalizeTransactionDelivery(
 	}
 
 	// OpNS names: tm_opns at the name instance must admit each received name.
-	if (names.length > 0) {
+	let provenBeef: Beef | undefined
+	if (overlayNames && names.length > 0) {
 		const steak = await submitName(
 			opnsRoot as string,
 			Array.from(delivery.beef),
@@ -455,6 +484,7 @@ export async function internalizeTransactionDelivery(
 				)
 			}
 		}
+		provenBeef = await provenTransfer(overlayNames, names[0].spent, txid)
 		const actionId = randomActionId()
 		for (const { outputIndex, spent, name, origin } of names) {
 			const originTag = `origin:${formatOrdinalOutpoint(origin)}`
@@ -484,7 +514,7 @@ export async function internalizeTransactionDelivery(
 	}
 
 	await wallet.internalizeAction({
-		tx: beef.toBinaryAtomic(txid),
+		tx: (provenBeef ?? beef).toBinaryAtomic(txid),
 		outputs,
 		description:
 			received.size > 0

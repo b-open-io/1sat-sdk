@@ -236,6 +236,22 @@ describe('per-asset overlay (overlayFor)', () => {
 		expect(internalized[0].outputs).toHaveLength(2)
 	})
 
+	test('1Color only, with a name overlay configured: it is not asked for a proof', async () => {
+		const { body, assetA, assetB } = twoAssetDelivery()
+		const log: string[] = []
+		anyOverlay(log)
+		const { wallet: w } = wallet(log)
+		await internalizeTransactionDelivery(w, OVERLAY, body, {
+			sender: `02${'11'.repeat(32)}`,
+			overlay: 'https://opns.example',
+		})
+		expect(log).toEqual([
+			`${OVERLAY}/submit tm_color_${assetA}`,
+			`${OVERLAY}/submit tm_color_${assetB}`,
+			'internalize',
+		])
+	})
+
 	test('an asset with no overlay: overlay-required, nothing submitted or internalized', async () => {
 		const { body, assetB } = twoAssetDelivery()
 		const log: string[] = []
