@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+### Changed
+- Picks up `@1sat/permission-module@0.2.1`.
+
 ## 0.2.0
 
 ### Changed

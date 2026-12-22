@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0
+
+### Changed
+- BREAKING: `sendOpns` requires `opnsOverlay`, the root URL of the OpNS name instance (e.g. `https://1sat.name`). A name send is an ordinary broadcast: the sender's wallet broadcasts it, it is submitted to the name instance (the result's `overlay` carries what the instance answered), then the handle's `transaction-delivery` box is told. The recipient no longer publishes it. With a `txid`, an `error` of `delivery-failed: ...` means the name is sent and only the notice failed: hand `tx` and `tags`, with the handle, to `deliverOpns`.
+- BREAKING: every name send carries the one label `opns send` (`OPNS_SEND_LABEL`), not `opns send <handle>`, and no `p nosend expiry never`. Its description, `Send OpNS <name> to <handle>`, is no longer cut at 50 characters.
+- BREAKING: `deliverOpns` only sends the notice again, and requires `handle`. By `txid` it reads the transaction and its parents from `ctx.services`, not from the wallet's actions.
+- Receiving a name (`syncTransactionInbox`, `internalizeTransactionDelivery`) makes one lookup at the name instance, after the submit, for the transaction's proof. With it the name is internalized as proven; without it the delivered BEEF is taken as before.
+
+### Added
+- `OPNS_SEND_LABEL`.
+
+### Removed
+- BREAKING: `OPNS_SEND_LABEL_PREFIX`; `handle` on `OpnsOperationResponse`; the `deliverOpns` errors `action-not-found`, `cannot-rebuild` and `handle-required`.
+
 ## 0.4.0
 
 ### Changed

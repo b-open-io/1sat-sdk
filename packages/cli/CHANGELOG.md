@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+### Changed
+- BREAKING: `1sat opns send` requires `--opns-overlay <instance root url>` (e.g. `https://1sat.name`). The name is broadcast, submitted there and the answer printed, then the handle is told. When only the notice fails, it prints the transaction and the `opns deliver` command, and exits non-zero: the name is sent.
+- BREAKING: `1sat opns deliver` requires `--to <handle>` with `--txid` too. It sends the notice again; `--txid` reads the transaction from the network services.
+- Picks up `@1sat/actions@0.5.0`.
+
 ## 0.2.1
 
 ### Changed
