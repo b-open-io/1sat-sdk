@@ -40,6 +40,7 @@ describe('a name command without --opns-overlay is refused', () => {
 		['cancel-listing', '--id', 'x'],
 		['sell', '--id', 'x', '--price', '10'],
 		['buy', '--outpoint', `${'ab'.repeat(32)}.0`],
+		['send', '--id', 'x', '--to', 'bob@names.example'],
 	]) {
 		test(args[0], async () => {
 			expect(await refused(...args)).toContain('Missing --opns-overlay')
@@ -55,7 +56,30 @@ describe('opns send --to takes a handle only', () => {
 		['self', 'self'],
 	]) {
 		test(`${what} is refused`, async () => {
-			expect(await refused('send', '--id', 'x', '--to', to)).toContain('--to: ')
+			expect(
+				await refused(
+					'send',
+					'--id',
+					'x',
+					'--to',
+					to,
+					'--opns-overlay',
+					'https://opns.example',
+				),
+			).toContain('--to: ')
+		})
+	}
+})
+
+describe('opns deliver without --to is refused', () => {
+	for (const [what, args] of [
+		['--txid', ['--txid', 'ab'.repeat(32)]],
+		['--beef', ['--beef', '010203']],
+	] as Array<[string, string[]]>) {
+		test(what, async () => {
+			expect(await refused('deliver', ...args)).toContain(
+				'Missing --to <handle>',
+			)
 		})
 	}
 })

@@ -3,7 +3,8 @@
  *
  * The SDK's name actions broadcast and then submit to `tm_opns` at
  * `--opns-overlay <instance root url>`; a command prints what it answered.
- * A name is sent to a handle only: delivered, and published by the recipient.
+ * A name is sent to a handle only: after the broadcast and the submit, the
+ * handle's transaction-delivery box is told.
  */
 
 import {
@@ -84,8 +85,9 @@ function requireId(args: string[]): string {
 }
 
 /**
- * Print a handle send or re-delivery. A failed delivery prints what delivers
- * it again and sets a failing exit code.
+ * Print a handle send or a notice sent again: the txid, what the name overlay
+ * said (a send), and whether the recipient was told. A failed notice prints
+ * what sends it again and sets a failing exit code.
  */
 function printHandleDelivery(
 	result: HandleDeliveryResult,
@@ -315,6 +317,7 @@ async function opnsSend(args: string[], opts: GlobalFlags): Promise<void> {
 	const to = extractFlag(args, '--to')
 	if (!to) fatal('Missing --to <handle>')
 	const memo = extractFlag(args, '--memo')
+	const opnsOverlay = requireOverlay(args)
 	try {
 		parseHandle(to)
 	} catch (e) {
@@ -335,9 +338,9 @@ async function opnsSend(args: string[], opts: GlobalFlags): Promise<void> {
 		const result = await sendOpns.execute(ctx, {
 			id,
 			destination: { handle: to },
+			opnsOverlay,
 			...(memo !== undefined && { memo }),
 		})
-		// Delivered to the handle; the recipient publishes it.
 		printHandleDelivery(result, opts)
 	} finally {
 		await destroy()
@@ -447,7 +450,7 @@ async function opnsDeliver(args: string[], opts: GlobalFlags): Promise<void> {
 	}
 	const tx = beefFlag ? parseBeefFlag(beefFlag) : undefined
 	if (beefFlag && !tx) fatal('Could not read --beef')
-	if (tx && !handle) fatal('Missing --to <handle> (required with --beef)')
+	if (!handle) fatal('Missing --to <handle>')
 
 	const privateKey = await loadKey()
 	const { ctx, destroy } = await loadContext(privateKey, { chain: opts.chain })
@@ -455,7 +458,7 @@ async function opnsDeliver(args: string[], opts: GlobalFlags): Promise<void> {
 	try {
 		const result = await deliverOpns.execute(ctx, {
 			...(txid ? { txid } : { tx }),
-			...(handle && { handle }),
+			handle,
 			...(memo !== undefined && { memo }),
 			...(tags.length > 0 && { tags }),
 		})

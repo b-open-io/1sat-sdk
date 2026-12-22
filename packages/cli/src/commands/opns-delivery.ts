@@ -1,43 +1,48 @@
-/** What the CLI prints for a handle send or a re-delivery of a name. */
+/** What the CLI prints for a handle send or a notice sent again. */
 
+import type { NameOverlayAnswer } from '@1sat/actions'
 import { Utils } from '@bsv/sdk'
 
-/** The answer of a handle send or a re-delivery (`sendOpns`, `deliverOpns`). */
+/** The answer of a handle send or a notice sent again (`sendOpns`, `deliverOpns`). */
 export interface HandleDeliveryResult {
 	txid?: string
 	tx?: number[]
+	/** What the name overlay said (a send only) */
+	overlay?: NameOverlayAnswer
 	delivered?: 'envelope'
 	error?: string
 }
 
 /**
- * What a handle send or re-delivery prints, and whether it failed. A failed
- * delivery of a built transfer keeps what delivers it again: the txid, the
- * Atomic BEEF (hex), and the command (the transfer is a `never` action: it
- * cannot be aborted, only delivered again).
+ * What a handle send or a notice sent again prints, and whether it failed.
+ * With a txid the transfer is on the chain, whatever failed: a failed notice
+ * keeps the txid, the Atomic BEEF (hex), and the command that sends the
+ * notice again. When the overlay took nothing or failed, the Atomic BEEF is
+ * printed too: it can be submitted again.
  */
 export function handleDeliveryReport(
 	result: HandleDeliveryResult,
 	json: boolean,
 ): { data: unknown; failed: boolean } {
-	if (!result.error) {
-		return {
-			data: json ? result : { txid: result.txid, delivered: result.delivered },
-			failed: false,
-		}
+	const { txid, tx, overlay, delivered, error } = result
+	if (error && !txid) {
+		return { data: json ? result : { error }, failed: true }
 	}
-	if (!result.txid) {
-		return { data: json ? result : { error: result.error }, failed: true }
+	const again = `1sat opns deliver --txid ${txid} --to <handle>`
+	if (json) {
+		return error
+			? { data: { ...result, again }, failed: true }
+			: { data: result, failed: false }
 	}
-	const again = `1sat opns deliver --txid ${result.txid}`
-	if (json) return { data: { ...result, again }, failed: true }
+	const said = overlay?.note ?? overlay?.error
 	return {
 		data: {
-			error: result.error,
-			txid: result.txid,
-			...(result.tx && { tx: Utils.toHex(result.tx) }),
-			again,
+			...(error && { error }),
+			txid,
+			...(overlay && { overlay: said ?? overlay.steak }),
+			...((error || said) && tx && { tx: Utils.toHex(tx) }),
+			...(error ? { again } : { delivered }),
 		},
-		failed: true,
+		failed: !!error,
 	}
 }

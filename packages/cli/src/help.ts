@@ -658,7 +658,7 @@ export const COMMANDS: CommandSpec[] = [
 			{
 				name: 'send',
 				description:
-					'Send an OpNS name to a handle: delivered to its transaction-delivery box, not broadcast; the recipient publishes it. A failed delivery prints the txid and the opns deliver command',
+					"Send an OpNS name to a handle: broadcast, submitted to the name instance, then the handle's transaction-delivery box is told. A failed notice prints the txid and the opns deliver command (the name is sent)",
 				args: [
 					{ flag: '--id', values: '<tracking-id>', required: true },
 					{
@@ -669,7 +669,14 @@ export const COMMANDS: CommandSpec[] = [
 					{
 						flag: '--memo',
 						values: '<text>',
-						description: 'BRC-232 memo',
+						description: 'Memo of the notice',
+					},
+					{
+						flag: '--opns-overlay',
+						values: '<instance root url>',
+						required: true,
+						description:
+							'Name instance the broadcast transaction is submitted to (tm_opns)',
 					},
 				],
 			},
@@ -717,26 +724,30 @@ export const COMMANDS: CommandSpec[] = [
 			{
 				name: 'deliver',
 				description:
-					'Deliver a built handle send again: the same signed transaction to the same recipient (a failed send prints this command)',
+					'Send the notice of a handle send again: the same transaction to the same recipient (a send whose notice failed prints this command)',
 				args: [
 					{
 						flag: '--txid',
 						values: '<txid>',
 						description:
-							'A handle send this wallet built (rebuilt from the wallet; the handle read from the action)',
+							'The transaction of a handle send (read from the network services)',
 					},
 					{
 						flag: '--beef',
 						values: '<file|hex|base64>',
-						description: 'The Atomic BEEF a failed send printed',
+						description: 'The Atomic BEEF the send printed',
 					},
 					{
 						flag: '--to',
 						values: '<handle>',
-						description:
-							'Required with --beef; with --txid, the action keeps it',
+						required: true,
+						description: 'The handle the name was sent to',
 					},
-					{ flag: '--memo', values: '<text>', description: 'BRC-232 memo' },
+					{
+						flag: '--memo',
+						values: '<text>',
+						description: 'Memo of the notice',
+					},
 					{
 						flag: '--tags',
 						values: '<a,b,c>',
@@ -764,12 +775,12 @@ export const COMMANDS: CommandSpec[] = [
 		group: 'Wallet',
 		name: 'messagebox',
 		description:
-			'MessageBox inboxes (paymail remittances; BRC-232 deliveries: 1Color tokens and BRC-169 handle payments). Not the same as `wallet sync` (address/owner scan).',
+			'MessageBox inboxes (paymail remittances; BRC-232 deliveries: 1Color tokens; BRC-169 handle payments; notices of OpNS names sent to you). Not the same as `wallet sync` (address/owner scan).',
 		subcommands: [
 			{
 				name: 'sync',
 				description:
-					'Pull payment_inbox (default) and internalize paymail payments, then the transaction-delivery box (BRC-169 handle payments; 1Color tokens, submitted to --overlay first; OpNS names, checked with and submitted to --opns-overlay first)',
+					'Pull payment_inbox (default) and internalize paymail payments, then the transaction-delivery box (BRC-169 handle payments; 1Color tokens, submitted to --overlay first; OpNS names sent to you, checked with and submitted to --opns-overlay first)',
 				args: [
 					{
 						flag: '--url',
