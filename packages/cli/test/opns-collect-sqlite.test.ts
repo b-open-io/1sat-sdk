@@ -7,7 +7,12 @@ import { afterAll, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { collectOpnsSales, createContext, sellOpns } from '@1sat/actions'
+import {
+	collectOpnsSales,
+	createContext,
+	listOpns,
+	sellOpns,
+} from '@1sat/actions'
 import { OPNS_NAME_PROTOCOL } from '@1sat/types'
 import { createNodeWallet, type NodeWalletResult } from '@1sat/wallet-node'
 import {
@@ -168,6 +173,9 @@ test('a sold name is collected from the SQLite wallet', async () => {
 		opnsOverlay: OVERLAY,
 	})
 	expect(sold.error).toBeUndefined()
+	// The listing's row carries the name in its customInstructions only.
+	const held = await listOpns.execute(ctx, { names: ['timothy1'] })
+	expect(held.outputs.map((o) => o.outpoint)).toEqual([`${sold.txid}.0`])
 	const listing = Beef.fromBinary(sold.tx as number[]).findAtomicTransaction(
 		sold.txid as string,
 	) as Transaction

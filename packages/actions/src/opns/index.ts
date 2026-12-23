@@ -329,6 +329,80 @@ function opnsFileTags(output: WalletOutput, extra: string[] = []): string[] {
 // listOpns
 // ============================================================================
 
+/** Wallets store and match tags trimmed and lowercased. */
+function filterKey(value: string): string {
+	return value.trim().toLowerCase()
+}
+
+/**
+ * `listOpns` with `names`. A name's `name:` tag is not on every row: a spend
+ * that re-files the name keeps it in customInstructions only. So every row of
+ * the basket is read and matched here; `limit` and `offset` count matches.
+ */
+async function listOpnsByName(
+	ctx: OneSatContext,
+	input: ListOpnsInput,
+	names: string[],
+	tags: string[],
+): Promise<ListOpnsResult> {
+	const wantedTags = tags.map(filterKey)
+	const matches: WalletOutput[] = []
+	let beef: Beef | undefined
+	for (let read = 0; ; ) {
+		const page = await ctx.wallet.listOutputs({
+			basket: OPNS_BASKET,
+			...(input.include && { include: input.include }),
+			includeCustomInstructions: true,
+			includeTags: true,
+			...(input.includeLabels != null && {
+				includeLabels: input.includeLabels,
+			}),
+			limit: 1000,
+			offset: read,
+		})
+		const before = matches.length
+		for (const row of page.outputs) {
+			const name = nameFromOutput({
+				...row,
+				customInstructions: await ensurePlaintextCi(
+					ctx.wallet,
+					row.customInstructions,
+				),
+			})
+			const rowName = name === undefined ? undefined : filterKey(name)
+			const rowTags = (row.tags ?? []).map(filterKey)
+			const hits = [
+				...names.map((n) => n === rowName),
+				...wantedTags.map((t) => rowTags.includes(t)),
+			]
+			if (
+				input.tagQueryMode === 'all' ? hits.every(Boolean) : hits.some(Boolean)
+			) {
+				matches.push(row)
+			}
+		}
+		if (page.BEEF && matches.length > before) {
+			if (beef) beef.mergeBeef(page.BEEF)
+			else beef = Beef.fromBinary(page.BEEF)
+		}
+		read += page.outputs.length
+		if (page.outputs.length === 0 || read >= Number(page.totalOutputs)) break
+	}
+	const offset = input.offset ?? 0
+	return {
+		outputs: matches
+			.slice(offset, offset + (input.limit ?? 100))
+			.map(({ customInstructions, tags: rowTags, ...row }) => ({
+				...row,
+				...(input.includeCustomInstructions !== false &&
+					customInstructions !== undefined && { customInstructions }),
+				...(input.includeTags !== false && { tags: rowTags }),
+			})),
+		BEEF: beef?.toBinary(),
+		totalOutputs: matches.length,
+	}
+}
+
 export const listOpns: Action<ListOpnsInput, ListOpnsResult> = {
 	meta: {
 		name: 'listOpns',
@@ -356,12 +430,11 @@ export const listOpns: Action<ListOpnsInput, ListOpnsResult> = {
 	},
 	async execute(ctx, input) {
 		const tags = [...(input.tags ?? [])]
-		for (const n of input.names ?? []) {
-			if (n) tags.push(`name:${n}`)
-		}
 		for (const id of input.ids ?? []) {
 			if (id) tags.push(id.startsWith('id:') ? id : `id:${id}`)
 		}
+		const names = (input.names ?? []).map(filterKey).filter(Boolean)
+		if (names.length > 0) return listOpnsByName(ctx, input, names, tags)
 		const filtering = tags.length > 0
 		const result = await ctx.wallet.listOutputs({
 			basket: OPNS_BASKET,
