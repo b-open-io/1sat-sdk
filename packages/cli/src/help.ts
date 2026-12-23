@@ -181,9 +181,19 @@ export const COMMANDS: CommandSpec[] = [
 			{
 				name: 'send',
 				description:
-					'Send BSV. Specify exactly one of --to, --script, or --data-asm',
+					'Send BSV. Specify exactly one of --to (an address or a handle), --script, or --data-asm',
 				args: [
-					{ flag: '--to', values: '<address>' },
+					{
+						flag: '--to',
+						values: '<address|handle>',
+						description:
+							'An address, or a handle: @handle@domain, handle@domain',
+					},
+					{
+						flag: '--memo',
+						values: '<text>',
+						description: 'Memo sent with a payment to a handle',
+					},
 					{ flag: '--script', values: '<hex>' },
 					{ flag: '--data-asm', values: '"<asm>"' },
 					{

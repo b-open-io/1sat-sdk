@@ -9,14 +9,20 @@ import {
 	sendBsv,
 	syncAddresses,
 } from '@1sat/actions'
-import type { WalletInterface } from '@bsv/sdk'
+import { Utils, type WalletInterface } from '@bsv/sdk'
 import { confirm, isCancel } from '@clack/prompts'
 import type { GlobalFlags } from '../args.js'
 import { extractFlag, extractFlags } from '../args.js'
 import { loadContext } from '../context.js'
 import { printCommandHelp } from '../help.js'
 import { loadKey } from '../keys.js'
-import { fatal, formatValue, output, printKeyValue } from '../output.js'
+import {
+	fatal,
+	formatError,
+	formatValue,
+	output,
+	printKeyValue,
+} from '../output.js'
 
 /**
  * BRC-100 methods reached by passing the method's own args as one JSON
@@ -191,24 +197,47 @@ async function walletAddress(args: string[], opts: GlobalFlags): Promise<void> {
 	}
 }
 
+/**
+ * Where `wallet send --to` goes: anything with an `@` is a handle (the
+ * `sendBsv` action resolves it), anything else must be a Base58Check address.
+ */
+function sendTarget(to: string): { handle: string } | { address: string } {
+	const target = to.trim()
+	if (target.includes('@')) return { handle: target }
+	try {
+		Utils.fromBase58Check(target)
+	} catch {
+		fatal(`--to is neither a handle (handle@domain) nor an address: ${to}`)
+	}
+	return { address: target }
+}
+
 async function walletSend(args: string[], opts: GlobalFlags): Promise<void> {
 	const to = extractFlag(args, '--to')
 	const script = extractFlag(args, '--script')
 	const dataAsm = extractFlag(args, '--data-asm')
 	const satsStr = extractFlag(args, '--sats')
+	const memo = extractFlag(args, '--memo')
 
 	const modes = [to, script, dataAsm].filter((v) => v !== undefined).length
 	if (modes === 0) {
 		fatal(
-			'Specify one of --to <address>, --script <hex>, or --data-asm "<asm>"',
+			'Specify one of --to <address|handle>, --script <hex>, or --data-asm "<asm>"',
 		)
 	}
 	if (modes > 1) {
 		fatal('--to, --script, and --data-asm are mutually exclusive')
 	}
 
+	const target = to === undefined ? undefined : sendTarget(to)
+	if (memo !== undefined && !(target && 'handle' in target)) {
+		fatal('--memo goes with --to <handle> only')
+	}
+
 	let request: {
 		address?: string
+		handle?: string
+		memo?: string
 		script?: string
 		data?: string[]
 		satoshis: number
@@ -236,7 +265,11 @@ async function walletSend(args: string[], opts: GlobalFlags): Promise<void> {
 			request = { script, satoshis }
 			confirmMessage = `Send ${satoshis} satoshis to custom script?`
 		} else {
-			request = { address: to, satoshis }
+			request = {
+				...target,
+				...(memo !== undefined && { memo }),
+				satoshis,
+			}
 			confirmMessage = `Send ${satoshis} satoshis to ${to}?`
 		}
 	}
@@ -256,11 +289,22 @@ async function walletSend(args: string[], opts: GlobalFlags): Promise<void> {
 	try {
 		const result = await sendBsv.execute(ctx, { requests: [request] })
 
-		if (result.error) {
-			fatal(result.error)
-		}
-
-		output(opts.json ? result : { txid: result.txid }, opts)
+		const { txid, tx, delivered, error } = result
+		if (error && !txid) fatal(error)
+		// With a txid the payment is built and only its delivery failed: print
+		// what was built, it is not broadcast.
+		if (error && !opts.json) console.error(formatError(`Error: ${error}`))
+		output(
+			opts.json
+				? result
+				: {
+						txid,
+						...(delivered && { delivered }),
+						...(error && tx && { tx: Utils.toHex(tx) }),
+					},
+			opts,
+		)
+		if (error) process.exitCode = 1
 	} finally {
 		await destroy()
 	}

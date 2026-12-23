@@ -154,6 +154,7 @@ Settable keys: `chain`, `dataDir`, `remoteStorageUrl`, `storageIdentityKey`.
 1sat wallet address                # Show deposit address
 1sat wallet info                   # Show address, identity key, balance, network
 1sat wallet send --to <addr> --sats <amount>
+1sat wallet send --to <handle@domain> --sats <amount> [--memo <text>]
 1sat wallet send-all --to <addr>   # Empty the wallet to one address
 ```
 

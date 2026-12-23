@@ -106,6 +106,7 @@ bunx @1sat/cli wallet address                                     # Show primary
 bunx @1sat/cli wallet address --count 5 --start-index 0           # Derive multiple addresses
 bunx @1sat/cli wallet address --prefix mcp --count 3               # Custom deposit keyID prefix
 bunx @1sat/cli wallet send --to 1A... --sats 5000                 # Send BSV to address
+bunx @1sat/cli wallet send --to @bob@example.com --sats 5000 --memo hi  # Pay a handle
 bunx @1sat/cli wallet send --script <hex> --sats 5000              # Send to custom locking script
 bunx @1sat/cli wallet send --data-asm "deadbeef cafe"              # Publish OP_RETURN (0 sats)
 bunx @1sat/cli wallet send-all --to 1A...                          # Send entire balance
@@ -113,7 +114,7 @@ bunx @1sat/cli wallet sync --prefix mcp --count 5                  # Sync inboun
 bunx @1sat/cli wallet info                                         # Address, identity key, balance, network
 ```
 
-`wallet send` modes are mutually exclusive: `--to` (P2PKH), `--script` (custom hex), or `--data-asm` (OP_RETURN, 0 sats — rejects `--sats`). The ASM string is passed straight to `Script.fromASM('OP_0 OP_RETURN ' + asm)`, so multiple space-separated hex pushes are supported in one output.
+`wallet send` modes are mutually exclusive: `--to` (P2PKH address, or a handle: anything with `@`, optional `--memo`), `--script` (custom hex), or `--data-asm` (OP_RETURN, 0 sats — rejects `--sats`). The ASM string is passed straight to `Script.fromASM('OP_0 OP_RETURN ' + asm)`, so multiple space-separated hex pushes are supported in one output.
 
 #### BRC-100 interface
 
