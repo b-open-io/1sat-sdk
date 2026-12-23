@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- `createWebCWI` connects in Safari, on every browser on iPhone and iPad, and in Firefox. It opens the wallet's own window (`/wallet/cwi/window`) wherever an embedded page can't reach the wallet tab; it used to try the iframe there, which can't work. Chromium keeps the iframe. Needs a wallet host that serves that page; `windowPath` names another.
+
+### Added
+- `WebCWIError`, with a `code` and `outcomeUnknown`, when the wallet window is blocked, closed, reloaded, locked, silent or in use by another tab of the site. A call whose outcome is unknown is never sent again.
+- `onStateChange` in `WebCWIConfig`: the window's status, and whether a prompt waits there.
+- `destroy({ closeWindow })`. The window stays open while it works on a call or serves another connection, and by default while it is locked or has no wallet yet.
+
 ## 0.1.5
 
 ### Changed

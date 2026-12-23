@@ -11,6 +11,11 @@ export interface WalletProviderConfig {
 	icon?: string
 	/** CWI iframe bridge URL — any host that implements CWI over postMessage */
 	url?: string
+	/**
+	 * State of the wallet's window, in browsers that connect `url` through one.
+	 * With `needsApproval`, tell the person to switch to the wallet's tab.
+	 */
+	onStateChange?: WebCWIConfig['onStateChange']
 	/** Custom connect function — overrides url-based iframe bridge */
 	connect?: () => Promise<ConnectWalletResult>
 }
@@ -78,16 +83,21 @@ async function connectAutoDetect(): Promise<ConnectWalletResult> {
 /**
  * Build a connect function for a provider config.
  * Custom connect > url (CWI iframe bridge) > error.
+ * Aborting gives up on a `url` provider that hasn't connected yet.
  */
 function buildConnector(
 	config: WalletProviderConfig,
-): () => Promise<ConnectWalletResult> {
+): (signal?: AbortSignal) => Promise<ConnectWalletResult> {
 	if (config.connect) return config.connect
 
 	if (config.url) {
-		return async () => {
-			const webConfig: WebCWIConfig = { walletUrl: config.url }
-			const { wallet, destroy } = createWebCWI(webConfig)
+		return async (signal) => {
+			const { wallet, destroy } = createWebCWI({
+				walletUrl: config.url,
+				onStateChange: config.onStateChange,
+			})
+			const giveUp = () => destroy({ closeWindow: true })
+			signal?.addEventListener('abort', giveUp)
 			try {
 				await wallet.waitForAuthentication({})
 				const { publicKey } = await wallet.getPublicKey({ identityKey: true })
@@ -95,11 +105,13 @@ function buildConnector(
 					wallet,
 					provider: config.type,
 					identityKey: publicKey,
-					disconnect: destroy,
+					disconnect: () => destroy(),
 				}
 			} catch (error) {
 				destroy()
 				throw error
+			} finally {
+				signal?.removeEventListener('abort', giveUp)
 			}
 		}
 	}
@@ -121,7 +133,10 @@ export function getAvailableProviders(
 	const lastProvider = loadLastProvider()
 
 	return providerConfigs
-		.map((p) => ({ ...p, connect: buildConnector(p) }))
+		.map((p) => {
+			const connect = buildConnector(p)
+			return { ...p, connect: () => connect() }
+		})
 		.sort((a, b) => {
 			if (a.type === lastProvider) return -1
 			if (b.type === lastProvider) return 1
@@ -166,13 +181,14 @@ export async function connectWallet(
 	}
 
 	const attempts: Promise<ConnectWalletResult>[] = []
+	const others = new AbortController()
 
 	if (autoDetect) {
 		attempts.push(connectAutoDetect())
 	}
 
 	for (const provider of providers) {
-		attempts.push(buildConnector(provider)())
+		attempts.push(buildConnector(provider)(others.signal))
 	}
 
 	if (attempts.length === 0) {
@@ -181,6 +197,8 @@ export async function connectWallet(
 
 	try {
 		const result = await Promise.any(attempts)
+		// A wallet window opened for a provider that lost has no use now.
+		others.abort()
 		saveLastProvider(result.provider)
 		return result
 	} catch {

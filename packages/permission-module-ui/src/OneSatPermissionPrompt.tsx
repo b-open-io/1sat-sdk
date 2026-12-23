@@ -30,6 +30,15 @@ export interface OneSatPermissionPromptProps {
 }
 
 /**
+ * What a key answers, wherever the focus is. Only refusing has a key: Enter
+ * approves by pressing the focused button, so that one held down since before
+ * the prompt, or meant for Reject, approves nothing.
+ */
+export const answerForKey = (
+	event: Pick<KeyboardEvent, 'key'>,
+): 'reject' | undefined => (event.key === 'Escape' ? 'reject' : undefined)
+
+/**
  * Renders a {@link TransactionPrompt} (or simple non-tx prompts).
  * Does not classify scripts/tags — the permission module already did that.
  */
@@ -86,12 +95,11 @@ export function OneSatPermissionPrompt({
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			if (busy) return
-			if (e.key === 'Escape') onReject()
-			else if (e.key === 'Enter') onApprove()
+			if (answerForKey(e) === 'reject') onReject()
 		}
 		window.addEventListener('keydown', onKey)
 		return () => window.removeEventListener('keydown', onKey)
-	}, [onApprove, onReject, busy])
+	}, [onReject, busy])
 
 	const className = `opp-root${resolvedTheme === 'dark' ? ' opp-dark' : ''}`
 

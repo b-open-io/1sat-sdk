@@ -1,19 +1,24 @@
 /**
  * CWI Web Transport - For remote web wallets via postMessage.
- * Uses an iframe when cross-site Storage Access is available and a top-level
- * wallet window otherwise.
+ * Uses an iframe when an embedded page can reach the wallet tab, and the
+ * wallet's own window otherwise (web-window.ts).
  */
 
 import type { WalletInterface } from '@bsv/sdk'
 import { type CWITransport, createCWI } from './factory.js'
-import type {
-	CWIEventName,
-	CWIRequestMessage,
-	CWIResponseMessage,
-} from './types.js'
+import type { CWIEventName, CWIRequestMessage } from './types.js'
+import {
+	createId,
+	isResponse,
+	isState,
+	type WebCWIState,
+} from './web-messages.js'
+import { createWindowTransport } from './web-window.js'
 
 const DEFAULT_WALLET_URL = 'https://1satwallet.com'
 const DEFAULT_IFRAME_PATH = '/wallet/cwi'
+/** The page that unlocks and runs the wallet in a window. */
+const DEFAULT_WINDOW_PATH = '/wallet/cwi/window'
 const DEFAULT_REQUEST_TIMEOUT_MS = 120_000
 const DEFAULT_HANDSHAKE_TIMEOUT_MS = 5_000
 
@@ -22,15 +27,32 @@ export interface WebCWIConfig {
 	walletUrl?: string
 	/** Iframe path on wallet host (default: /wallet/cwi) */
 	iframePath?: string
-	/** Request timeout in milliseconds (default: 120000) */
+	/**
+	 * Window path on wallet host (default: /wallet/cwi/window, or `iframePath`
+	 * when that is set)
+	 */
+	windowPath?: string
+	/** Request timeout in milliseconds (default: 120000; 600000 in a window) */
 	timeout?: number
 	/** Handshake timeout in milliseconds (default: 5000) */
 	handshakeTimeout?: number
+	/**
+	 * The wallet window's state, whenever it changes. `needsApproval` means a
+	 * prompt is waiting there: tell the person to switch to the wallet's tab,
+	 * since no page can bring it to the front on iPhone. Not called for the
+	 * iframe, which shows its prompts over the page.
+	 */
+	onStateChange?: (state: WebCWIState) => void
 }
 
 export interface WebCWIResult {
 	wallet: WalletInterface
-	destroy: () => void
+	/**
+	 * Ends the connection. The wallet window closes too, unless it is working,
+	 * serves another connection, or waits for the person to unlock or set up a
+	 * wallet. `closeWindow` closes it in those last two cases.
+	 */
+	destroy: (options?: { closeWindow?: boolean }) => void
 }
 
 interface PendingRequest {
@@ -39,37 +61,41 @@ interface PendingRequest {
 	timeoutId: ReturnType<typeof setTimeout>
 }
 
-interface CWIStateMessage {
-	type: 'CWI'
-	cwiState: {
-		status?: string
-		hasPermission?: boolean
-		fallbackRecommended?: boolean
-		reason?: string
+/**
+ * Whether an embedded wallet page can reach the wallet tab. That takes storage
+ * access to a BroadcastChannel, which only Chromium gives. Safari and Firefox
+ * have `requestStorageAccess` too, but for cookies alone, and ignore what they
+ * are asked for. So ask for nothing, and see whether the browser looks.
+ */
+const embedReachesWallet = (walletOrigin: string): boolean => {
+	if (window.location?.origin === walletOrigin) return true
+	const { requestStorageAccess } = document as {
+		requestStorageAccess?: (types: object) => Promise<unknown> | undefined
 	}
+	if (typeof requestStorageAccess !== 'function') return false
+	let looked = false
+	const nothing = {
+		get BroadcastChannel() {
+			looked = true
+			return false
+		},
+	}
+	try {
+		requestStorageAccess.call(document, nothing)?.catch(() => {})
+	} catch {
+		return looked
+	}
+	return looked
 }
-
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-	typeof v === 'object' && v !== null
-
-const isResponse = (v: unknown): v is CWIResponseMessage =>
-	isRecord(v) &&
-	v.type === 'CWI' &&
-	v.isInvocation === false &&
-	typeof v.id === 'string'
-
-const isState = (v: unknown): v is CWIStateMessage =>
-	isRecord(v) && v.type === 'CWI' && isRecord(v.cwiState)
-
-const createId = (): string =>
-	typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-		? crypto.randomUUID()
-		: `${Date.now()}-${Math.random().toString(36).slice(2, 14)}`
 
 /**
  * Create a WalletInterface backed by a remote web wallet via postMessage.
  *
  * Returns { wallet, destroy }. Call destroy() to remove the iframe and clean up listeners.
+ *
+ * Call it directly from a click or tap: browsers that need the wallet window
+ * open it only then. Outside one, it reconnects to a window that is already
+ * open or its calls reject with a `WebCWIError` of code 'blocked'.
  */
 export function createWebCWI(config?: WebCWIConfig): WebCWIResult {
 	if (typeof window === 'undefined' || typeof document === 'undefined') {
@@ -85,9 +111,24 @@ export function createWebCWI(config?: WebCWIConfig): WebCWIResult {
 	const walletOrigin = new URL(walletUrl).origin
 	const iframeUrl = new URL(iframePath, walletUrl).toString()
 
+	if (!embedReachesWallet(walletOrigin)) {
+		const windowUrl = new URL(
+			config?.windowPath ?? config?.iframePath ?? DEFAULT_WINDOW_PATH,
+			walletUrl,
+		)
+		windowUrl.searchParams.set('origin', window.location.origin)
+		const { request, destroy } = createWindowTransport({
+			walletOrigin,
+			windowUrl: windowUrl.toString(),
+			timeout: config?.timeout,
+			handshakeTimeout,
+			onStateChange: config?.onStateChange,
+		})
+		return { wallet: createCWI(request as CWITransport), destroy }
+	}
+
 	const pending = new Map<string, PendingRequest>()
 	let iframe: HTMLIFrameElement | null = null
-	let popup: Window | null = null
 	let destroyed = false
 	let handshakeResolve: (() => void) | null = null
 	let handshakeReject: ((err: Error) => void) | null = null
@@ -97,7 +138,7 @@ export function createWebCWI(config?: WebCWIConfig): WebCWIResult {
 		if (destroyed) return
 		if (event.origin !== walletOrigin) return
 
-		const bridgeWindow = popup ?? iframe?.contentWindow
+		const bridgeWindow = iframe?.contentWindow
 		if (!bridgeWindow || event.source !== bridgeWindow) return
 
 		const data = event.data
@@ -182,36 +223,6 @@ export function createWebCWI(config?: WebCWIConfig): WebCWIResult {
 		return el
 	}
 
-	const ensurePopup = (): Window => {
-		if (popup && !popup.closed) return popup
-
-		const popupUrl = new URL(iframeUrl)
-		popupUrl.searchParams.set('origin', window.location.origin)
-		const width = 420
-		const height = 720
-		const left = Math.max(0, (window.screen.width - width) / 2)
-		const top = Math.max(0, (window.screen.height - height) / 2)
-		const opened = window.open(
-			popupUrl,
-			'_blank',
-			`width=${width},height=${height},left=${left},top=${top},popup=1,scrollbars=1`,
-		)
-		if (!opened) throw new Error('Unable to open 1Sat Wallet connection window')
-		popup = opened
-		return opened
-	}
-
-	const ensureBridge = (): Window => {
-		const storageAccess = (
-			document as Document & { requestStorageAccess?: unknown }
-		).requestStorageAccess
-		if (typeof storageAccess !== 'function') return ensurePopup()
-
-		const el = ensureIframe()
-		if (!el.contentWindow) throw new Error('CWI iframe is not reachable')
-		return el.contentWindow
-	}
-
 	const waitForHandshake = (): Promise<void> => {
 		if (handshakeComplete) return Promise.resolve()
 
@@ -230,7 +241,7 @@ export function createWebCWI(config?: WebCWIConfig): WebCWIResult {
 	}
 
 	window.addEventListener('message', handleMessage)
-	ensureBridge()
+	ensureIframe()
 
 	const transport: CWITransport = async <TResult>(
 		action: CWIEventName,
@@ -240,7 +251,7 @@ export function createWebCWI(config?: WebCWIConfig): WebCWIResult {
 
 		await waitForHandshake()
 
-		const target = popup ?? iframe?.contentWindow
+		const target = iframe?.contentWindow
 		if (!target) throw new Error('CWI wallet bridge is not reachable')
 
 		const id = createId()
@@ -294,8 +305,6 @@ export function createWebCWI(config?: WebCWIConfig): WebCWIResult {
 			iframe.parentNode.removeChild(iframe)
 		}
 		iframe = null
-		if (popup && !popup.closed) popup.close()
-		popup = null
 	}
 
 	return { wallet: createCWI(transport), destroy }

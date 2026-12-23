@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- `url` providers connect in Safari, on iPhone and iPad, and in Firefox through the wallet's own window. Call `connect` directly from a tap.
+- `connectWallet` closes the frame or window of a `url` provider that lost to another wallet.
+
+### Added
+- `onStateChange` in `WalletProviderConfig`: tells when a prompt waits in the wallet's window.
+
 ## 0.1.5
 
 ### Changed

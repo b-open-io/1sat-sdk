@@ -2,25 +2,28 @@
  * CWI (Compute With Integrity) — BRC-100 WalletInterface senders + shared types
  */
 
-export {
-	CWIEventName,
-	type CWIResponseDetail,
-	type CWIRequest,
-	type CWIResponse,
-	type CWIRequestMessage,
-	type CWIResponseMessage,
-	CWI_EVENT_NAMES,
-	isCWIEventName,
-} from './types.js'
-
-export { createCWI, type CWITransport } from './factory.js'
-
+export { ChromeCWI, createChromeCWI } from './chrome.js'
 // Senders
-export { createEventCWI, CWI as EventCWI } from './event.js'
-export { createChromeCWI, ChromeCWI } from './chrome.js'
-export { createWebCWI, type WebCWIConfig, type WebCWIResult } from './web.js'
+export { CWI as EventCWI, createEventCWI } from './event.js'
+export { type CWITransport, createCWI } from './factory.js'
 export {
 	createSigmaCWI,
 	type SigmaCWIConfig,
 	type SigmaCWIResult,
 } from './sigma.js'
+export {
+	CWI_EVENT_NAMES,
+	CWIEventName,
+	type CWIRequest,
+	type CWIRequestMessage,
+	type CWIResponse,
+	type CWIResponseDetail,
+	type CWIResponseMessage,
+	isCWIEventName,
+} from './types.js'
+export { createWebCWI, type WebCWIConfig, type WebCWIResult } from './web.js'
+export {
+	WebCWIError,
+	type WebCWIErrorCode,
+	type WebCWIState,
+} from './web-messages.js'

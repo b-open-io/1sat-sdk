@@ -234,12 +234,34 @@ Each entry in `providers` is a `WalletProviderConfig`:
   type: string,                     // unique id, also the saved-reconnect key
   name: string,                     // display name
   icon?: string,                    // icon URL / data URI
-  url?: string,                     // Hosted CWI bridge (iframe, with popup fallback)
+  url?: string,                     // Hosted CWI bridge (iframe, or the wallet's own window)
+  onStateChange?: (state) => void,  // that window's { status, needsApproval }
   connect?: () => Promise<ConnectWalletResult>,  // custom connector; overrides url
 }
 ```
 
-Resolution order per provider: custom `connect` → `url` (hosted CWI bridge via `createWebCWI`) → error. The hosted bridge uses an iframe when cross-site Storage Access is available and a top-level wallet window otherwise.
+Resolution order per provider: custom `connect` → `url` (hosted CWI bridge via `createWebCWI`) → error. The hosted bridge uses an iframe where an embedded page can reach the wallet tab (Chromium) and the wallet's own window everywhere else.
+
+#### The wallet window (Safari, iPhone, Firefox)
+
+- **Connect from the tap itself.** Call `connect()` directly in the click handler, before any `await`: browsers open a window only then. Without a tap, as with `autoReconnect`, it picks up a wallet window that is already open or fails with `WebCWIError` code `blocked`; show a connect button.
+- **Tell people when to switch.** The wallet shows its prompts in its own tab, and no page can bring an open tab to the front on iPhone. When `onStateChange` reports `needsApproval`, say "Approve this in the 1Sat Wallet tab".
+- **Each tab of a site has its own wallet window.** A tab that finds another tab's window opens its own, or fails with code `in-use` when that needs another tap.
+- **Never repeat a cut-off send.** The window can be closed, reloaded or locked during a call. The call then rejects with a `WebCWIError`; if `outcomeUnknown` is true it may have gone through. Give each action a unique label and look it up with `listActions` before trying again: only the wallet's record says whether it was sent. The flag errs on the side of caution, so an ordinary mistake in what you passed to `createAction` or `signAction` can set it too.
+- **Keep each transaction under 4 MB.** That is the largest that was measured to work on an iPhone.
+
+```typescript
+import { WebCWIError } from '@1sat/wallet'
+
+try {
+  await wallet.signAction({ reference, spends })
+} catch (error) {
+  if (error instanceof WebCWIError && error.outcomeUnknown) {
+    // Reconnect, then ask the wallet what happened.
+    const { actions } = await wallet.listActions({ labels: [label] })
+  }
+}
+```
 
 ### Helpers
 

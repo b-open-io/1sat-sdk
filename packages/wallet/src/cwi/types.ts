@@ -101,4 +101,6 @@ export interface CWIResponseMessage {
 	status?: 'error'
 	description?: string
 	code?: number
+	/** The call was cut off: it may still have gone through. */
+	outcomeUnknown?: boolean
 }
