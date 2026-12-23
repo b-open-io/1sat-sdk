@@ -182,6 +182,9 @@ export class StorageBunSqlite extends StorageProvider {
 	constructor(options: StorageBunSqliteOptions) {
 		super(options)
 		this.db = openSqlite(options.filename)
+		// Wait for another process's lock instead of failing at once. Set first:
+		// the journal_mode statement reads the file, so it can meet a lock too.
+		this.db.run('PRAGMA busy_timeout = 5000')
 		// Enable WAL mode for better concurrent read performance
 		this.db.run('PRAGMA journal_mode = WAL')
 	}
