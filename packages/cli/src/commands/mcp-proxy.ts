@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { Hash, KeyDeriver, PrivateKey, Signature, Utils } from '@bsv/sdk'
 import type { WalletProtocol } from '@bsv/sdk'
 import { createLogger, initLogger } from 'evlog'
+import { printDocument } from '../stdout.js'
 
 const { toBase64, toArray } = Utils
 
@@ -211,17 +212,17 @@ export async function handleMcpProxyCommand(): Promise<void> {
 						for (const sseLine of sseLines) {
 							if (sseLine.startsWith('data: ')) {
 								const data = sseLine.slice(6).trim()
-								if (data) process.stdout.write(`${data}\n`)
+								if (data) printDocument(data)
 							}
 						}
 					}
 					if (sseBuf.startsWith('data: ')) {
 						const data = sseBuf.slice(6).trim()
-						if (data) process.stdout.write(`${data}\n`)
+						if (data) printDocument(data)
 					}
 				} else {
 					const body = await res.text()
-					if (body.trim()) process.stdout.write(`${body.trim()}\n`)
+					if (body.trim()) printDocument(body.trim())
 				}
 			} catch (err) {
 				const msg = err instanceof Error ? err.message : String(err)
@@ -231,12 +232,12 @@ export async function handleMcpProxyCommand(): Promise<void> {
 					error: msg,
 				})
 				reqLog.emit()
-				process.stdout.write(
-					`${JSON.stringify({
+				printDocument(
+					JSON.stringify({
 						jsonrpc: '2.0',
 						error: { code: -32000, message: `MCP proxy error: ${msg}` },
 						id: null,
-					})}\n`,
+					}),
 				)
 			}
 		}

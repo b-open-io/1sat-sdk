@@ -63,7 +63,7 @@ async function main(): Promise<void> {
 	}
 
 	if (flags.version) {
-		printVersion()
+		printVersion(flags.json)
 		process.exit(0)
 	}
 

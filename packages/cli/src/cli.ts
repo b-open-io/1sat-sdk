@@ -3,8 +3,11 @@
  * @bsv/wallet-toolbox (Setup / MonitorDaemon call dotenv.config() at load).
  */
 
+import { reserveStdout } from './stdout.js'
+
 process.env.DOTENV_CONFIG_QUIET = 'true'
 
-await import('./main.ts')
+// Before main.ts loads the packages that log.
+if (process.argv.includes('--json')) reserveStdout()
 
-export {}
+await import('./main.ts')

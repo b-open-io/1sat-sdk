@@ -7,6 +7,7 @@
 
 import { readFileSync } from 'node:fs'
 import chalk from 'chalk'
+import { printDocument } from './stdout.js'
 
 const VERSION = (() => {
 	try {
@@ -23,7 +24,11 @@ export function getVersion(): string {
 	return VERSION
 }
 
-export function printVersion(): void {
+export function printVersion(json = false): void {
+	if (json) {
+		printDocument(JSON.stringify({ version: getVersion() }))
+		return
+	}
 	console.log(`1sat ${getVersion()}`)
 }
 
@@ -1112,7 +1117,7 @@ function printHelpJson(): void {
 			: {}),
 	}))
 
-	console.log(
+	printDocument(
 		JSON.stringify(
 			{
 				name: '1sat',
@@ -1194,7 +1199,9 @@ export function printCommandHelp(commandName: string, json = false): void {
 	const spec = getCommand(commandName)
 	if (!spec) {
 		if (json) {
-			console.log(JSON.stringify({ error: `Unknown command: ${commandName}` }))
+			printDocument(
+				JSON.stringify({ error: `Unknown command: ${commandName}` }),
+			)
 		} else {
 			console.error(`Unknown command: ${commandName}`)
 		}
@@ -1202,7 +1209,7 @@ export function printCommandHelp(commandName: string, json = false): void {
 	}
 
 	if (json) {
-		console.log(JSON.stringify(spec, null, 2))
+		printDocument(JSON.stringify(spec, null, 2))
 		return
 	}
 

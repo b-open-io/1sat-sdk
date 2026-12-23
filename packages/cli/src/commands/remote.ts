@@ -256,11 +256,8 @@ async function remoteSetActive(
 		})
 
 		try {
-			if (opts.json) {
-				output({ target: 'local', status: 'migrating' }, opts)
-			} else {
-				console.log('  Switching active storage to local...')
-			}
+			// A log line: under --json it is on stderr, not a second document.
+			console.log('  Switching active storage to local...')
 
 			// The wallet's own switch: it reads the local store's key, refuses when
 			// another device moved the wallet, and rolls back a failed switch.
@@ -296,11 +293,7 @@ async function remoteSetActive(
 		})
 
 		try {
-			if (opts.json) {
-				output({ target, status: 'migrating' }, opts)
-			} else {
-				console.log(`  Switching active storage to ${target}...`)
-			}
+			console.log(`  Switching active storage to ${target}...`)
 
 			await walletResult.setActiveStorage(target)
 

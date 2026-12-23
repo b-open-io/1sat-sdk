@@ -23,6 +23,17 @@ if (help.status !== 0 || !/1sat/i.test(help.stdout + help.stderr)) {
 }
 console.log('ok  cli help under node')
 
+const json = spawnSync(process.execPath, [cli, 'help', '--json'], {
+	encoding: 'utf8',
+})
+try {
+	JSON.parse(json.stdout)
+} catch {
+	console.error('cli --json stdout is not JSON:', json.stdout.slice(0, 200))
+	process.exit(1)
+}
+console.log('ok  cli --json stdout is JSON under node')
+
 // 2. SQLite storage on node:sqlite.
 const { StorageBunSqlite } = await import('@1sat/wallet-node')
 const { StorageProvider } = await import('@bsv/wallet-toolbox')

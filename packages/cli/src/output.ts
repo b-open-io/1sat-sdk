@@ -5,6 +5,7 @@
  */
 
 import chalk from 'chalk'
+import { printDocument } from './stdout.js'
 
 export function formatSuccess(msg: string): string {
 	return chalk.green(msg)
@@ -40,7 +41,7 @@ export function output(
 	if (opts.quiet) return
 
 	if (opts.json) {
-		console.log(JSON.stringify(data, null, 2))
+		printDocument(JSON.stringify(data, null, 2))
 		return
 	}
 
