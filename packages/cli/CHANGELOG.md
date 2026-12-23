@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.1
+
+### Added
+- `1sat wallet send --to <handle> [--memo <text>]` pays a BRC-169 handle.
+
+### Fixed
+- `--json` prints only the JSON document on stdout; logs go to stderr.
+- `1sat opns lookup --names` finds names after a register, a listing or a cancel.
+- `1sat opns collect` collects sales from a SQLite wallet (`@1sat/wallet-node@0.1.6`).
+
+### Changed
+- Picks up `@1sat/actions@0.5.1`, `@1sat/wallet-node@0.1.6`.
+
 ## 0.3.0
 
 ### Changed

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+
+### Fixed
+- `listOpns` with `names` also finds a name whose output carries it only in customInstructions (after a register, a listing or a cancel).
+
 ## 0.5.0
 
 ### Changed

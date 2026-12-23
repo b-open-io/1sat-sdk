@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.6
+
+### Fixed
+- SQLite storage: `listOutputs` returns an output's locking script as a hex string (it returned raw bytes).
+- Opening a SQLite wallet that another process holds locked waits for the lock (`busy_timeout`).
+
 ## 0.1.5
 
 ### Changed
