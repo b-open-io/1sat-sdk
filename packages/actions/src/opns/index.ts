@@ -1510,13 +1510,17 @@ export const collectOpnsSales: Action<
 				continue
 			}
 			const listedFrom = ci.keyID
-			let payout: string | undefined
+			let payout: string
 			try {
 				payout = OrdLockV2.payoutOutput(
 					LockingScript.fromHex(row.lockingScript ?? ''),
 				).lockingScript.toHex()
-			} catch {
-				payout = undefined
+			} catch (error) {
+				result.skipped.push({
+					outpoint: row.outpoint,
+					reason: `the listing's script cannot be read: ${error instanceof Error ? error.message : String(error)}`,
+				})
+				continue
 			}
 			const expected = new P2PKH()
 				.lock(await opnsPayoutAddress(ctx, listedFrom))

@@ -3596,7 +3596,10 @@ export class StorageBunSqlite extends StorageProvider {
 			if (vargs.includeLockingScripts) {
 				await this.validateOutputScript(o as unknown as TableOutput, trx)
 				if (o.lockingScript)
-					wo.lockingScript = asString(o.lockingScript as number[])
+					// A raw row's BLOB is a Uint8Array, which asString returns unchanged.
+					wo.lockingScript = asString(
+						Array.from(o.lockingScript as Uint8Array | number[]),
+					)
 			}
 			if (vargs.includeTransactions && !beef.findTxid(o.txid as string)) {
 				await this.getValidBeefForKnownTxid(

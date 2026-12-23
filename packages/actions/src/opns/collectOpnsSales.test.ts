@@ -10,6 +10,7 @@ import {
 	ProtoWallet,
 	Transaction,
 	UnlockingScript,
+	Utils,
 	type WalletInterface,
 	type WalletOutput,
 } from '@bsv/sdk'
@@ -228,6 +229,29 @@ describe('collectOpnsSales', () => {
 			{
 				outpoint: old.row.outpoint,
 				reason: 'not a listing under the OpNS name protocol',
+			},
+		])
+	})
+
+	test('a listing whose script cannot be read is skipped with the error, not as a wrong payout', async () => {
+		const bytes = await listing(8)
+		const script = Utils.toArray(bytes.row.lockingScript as string, 'hex')
+		// What a storage that breaks the hex-string promise hands over.
+		bytes.row.lockingScript = Uint8Array.from(script) as unknown as string
+		let message = ''
+		try {
+			LockingScript.fromHex(bytes.row.lockingScript)
+		} catch (error) {
+			message = (error as Error).message
+		}
+		expect(message).not.toBe('')
+		rows = [bytes.row]
+		const res = await collectOpnsSales.execute(ctx, { opnsOverlay: ROOT })
+		expect(lookups).toEqual([])
+		expect(res.skipped).toEqual([
+			{
+				outpoint: bytes.row.outpoint,
+				reason: `the listing's script cannot be read: ${message}`,
 			},
 		])
 	})
