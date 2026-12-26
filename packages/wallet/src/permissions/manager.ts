@@ -26,6 +26,13 @@ import type {
 
 const IDB_TXID_PREFIX = 'idb:'
 
+/**
+ * Level-1 protocol names super files action-label grants under: one per
+ * label, or one per operation and label when the host sets
+ * `differentiateActionLabelOperations`.
+ */
+const LABEL_PROTOCOL_PREFIXES = ['action label ', 'admin label ']
+
 export interface LocalWalletPermissionsManagerOptions {
 	/** Store grants are persisted into and read from. */
 	store: IPermissionStore
@@ -52,6 +59,11 @@ type AnyPermissionEventHandler =
  *    for protocol / basket / certificate (picked up polymorphically) and
  *    `findSpendingToken` for spending. We wrap `findSpendingToken` so a
  *    store grant counts as a standing authorization.
+ *  - Action labels are protocol grants (`[1, 'action label <label>']`), but
+ *    super's `ensureLabelAccess` does its own lookup through
+ *    `findProtocolToken` instead of calling `ensureProtocolPermission`. We
+ *    wrap `findProtocolToken` for those protocol names, so super still
+ *    applies its admin, config and policy rules before the grant counts.
  *
  * Writes:
  *  - `grantPermission` writes to the store and resolves super's pending
@@ -71,6 +83,8 @@ export class LocalWalletPermissionsManager extends WalletPermissionsManager {
 		PermissionRequest & { requestID: string }
 	>()
 	private readonly pendingGrouped = new Map<string, GroupedPermissionRequest>()
+	/** Super's cache keys for labels whose last lookup the store answered. */
+	private readonly storeLabelCacheKeys = new Set<string>()
 
 	constructor(
 		underlyingWallet: WalletInterface,
@@ -82,6 +96,7 @@ export class LocalWalletPermissionsManager extends WalletPermissionsManager {
 		super(underlyingWallet, adminOriginator, config)
 		this.permissionStore = options.store
 		this.installFindSpendingTokenOverride()
+		this.installFindLabelTokenOverride()
 	}
 
 	// -----------------------------------------------------------------
@@ -228,6 +243,23 @@ export class LocalWalletPermissionsManager extends WalletPermissionsManager {
 		return super.ensureSpendingAuthorization(args)
 	}
 
+	// The store lookup itself is in `installFindLabelTokenOverride`. Super
+	// caches whatever that lookup returns for 5 minutes; drop the entry when
+	// the store supplied it, so a grant removed from the store stops counting
+	// on the next check, as for the other permission kinds.
+	public override async ensureLabelAccess(args: {
+		originator: string
+		label: string
+		reason?: string
+		seekPermission?: boolean
+		usageType: 'apply' | 'list'
+	}): Promise<boolean> {
+		const allowed = await super.ensureLabelAccess(args)
+		const cache = this.upstreamPermissionCache()
+		for (const key of this.storeLabelCacheKeys) cache?.delete(key)
+		return allowed
+	}
+
 	private async storeHit(key: PermissionKey): Promise<boolean> {
 		const grant = await this.permissionStore.findGrant(key)
 		return !!grant && !isExpired(grant.expiry)
@@ -289,6 +321,49 @@ export class LocalWalletPermissionsManager extends WalletPermissionsManager {
 				return token
 			}
 			return original.call(this, originator, originatorLookupValues)
+		}
+	}
+
+	// Same reach-in for action labels. Limited to the label protocol names:
+	// every other protocol check has already read the store in
+	// `ensureProtocolPermission`.
+	private installFindLabelTokenOverride(): void {
+		type FindProtocolToken = (
+			originator: string,
+			privileged: boolean,
+			protocolID: WalletProtocol,
+			counterparty: string,
+			includeExpired: boolean,
+			originatorLookupValues?: string[],
+		) => Promise<PermissionToken | undefined>
+		const self = this as unknown as { findProtocolToken?: FindProtocolToken }
+		const original = self.findProtocolToken
+		if (typeof original !== 'function') {
+			throw new Error(
+				'LocalWalletPermissionsManager: super.findProtocolToken is unavailable; action-label checks would miss store grants',
+			)
+		}
+		self.findProtocolToken = async (...args) => {
+			const [originator, privileged, protocolID, counterparty] = args
+			if (!isLabelProtocol(protocolID)) return original.apply(this, args)
+			const key = permissionKeyFromRequest({
+				type: 'protocol',
+				originator,
+				privileged,
+				protocolID,
+				counterparty,
+			})
+			// Super's cache key for a protocol request has this same form.
+			const cacheKey = permissionKeyToString(key)
+			const grant = await this.permissionStore.findGrant(key)
+			if (grant && !isExpired(grant.expiry)) {
+				this.storeLabelCacheKeys.add(cacheKey)
+				const token = grantToToken(grant)
+				token.rawOriginator = originator
+				return token
+			}
+			this.storeLabelCacheKeys.delete(cacheKey)
+			return original.apply(this, args)
 		}
 	}
 
@@ -565,16 +640,27 @@ export class LocalWalletPermissionsManager extends WalletPermissionsManager {
 	/**
 	 * Clear the parent WPM's in-memory permission cache so revoked grants
 	 * aren't served from cache for up to 5 minutes after revocation.
-	 * `permissionCache` is declared `private` upstream (TypeScript-private,
-	 * not `#`-private) so it exists on the prototype at runtime.
 	 */
 	private clearPermissionCache(): void {
+		this.upstreamPermissionCache()?.clear()
+	}
+
+	/**
+	 * `permissionCache` is declared `private` upstream (TypeScript-private,
+	 * not `#`-private) so it exists on the instance at runtime.
+	 */
+	private upstreamPermissionCache(): Map<string, unknown> | undefined {
 		const cache = (this as unknown as { permissionCache: Map<string, unknown> })
 			.permissionCache
-		if (cache instanceof Map) {
-			cache.clear()
-		}
+		return cache instanceof Map ? cache : undefined
 	}
+}
+
+function isLabelProtocol([level, name]: WalletProtocol): boolean {
+	return (
+		level === 1 &&
+		LABEL_PROTOCOL_PREFIXES.some((prefix) => name.startsWith(prefix))
+	)
 }
 
 function grantToToken(grant: StoredGrant): PermissionToken {
