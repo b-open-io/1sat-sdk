@@ -300,7 +300,7 @@
     },
     "packages/wallet": {
       "name": "@1sat/wallet",
-      "version": "0.1.5",
+      "version": "0.1.6",
       "dependencies": {
         "@1sat/client": "workspace:*",
         "@1sat/templates": "workspace:*",

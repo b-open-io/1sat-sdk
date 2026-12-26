@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.6
+
+### Fixed
+- `LocalWalletPermissionsManager`: an approved action label is no longer asked again on every use. `@bsv/wallet-toolbox-client` 2.19 looks label grants up on its own (`findProtocolToken`) instead of through `ensureProtocolPermission`, so the grant kept in the store was never read. The lookup now reads the store first for `action label …` and `admin label …` names; the toolbox's admin, configuration and policy rules still run before it. A label grant removed from the store stops counting on the next check.
+
 ## 0.1.5
 
 ### Changed
