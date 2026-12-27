@@ -141,7 +141,7 @@ export function hasUnpreparedOrdLockV2Purchase(
 }
 
 /** Derive a fresh P1SAT funding key: P2PKH script + spend CI. */
-async function fundingScript(
+export async function fundingScript(
 	wallet: WalletInterface,
 	keyID: string,
 ): Promise<{ lockingScript: string; customInstructions: string }> {
@@ -163,7 +163,11 @@ async function fundingScript(
 	}
 }
 
-/** Deposit-basket outputs still under hold (ours, recent), with their BEEF. */
+/**
+ * Purchase funding in the deposit basket still under hold (tagged
+ * `ORDLOCK_FUNDING_TAG`), with its BEEF. Outputs other actions hold there are
+ * not a purchase's to spend.
+ */
 export async function loadHeldFunding(
 	wallet: WalletInterface,
 	exclude: Set<string>,
@@ -182,6 +186,7 @@ export async function loadHeldFunding(
 	const candidates: FundingCandidate[] = []
 	for (const o of res.outputs) {
 		if (!o.spendable || !o.customInstructions) continue
+		if (!o.tags?.includes(ORDLOCK_FUNDING_TAG)) continue
 		if (!isDepositHeld(o.tags, now)) continue
 		if (exclude.has(o.outpoint)) continue
 		// Stored CI may be WPM-encrypted; the pipeline signs from plaintext.

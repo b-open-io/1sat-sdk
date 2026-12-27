@@ -246,6 +246,7 @@ describe('applyOrdLockV2Purchase', () => {
 		])
 		// an expired hold and an unrelated deposit must not be used
 		await heldOutput(wallet, 'ordlock-funding stale', 9000, [
+			'ordlock-funding',
 			depositHoldTag(NOW - 1),
 		])
 		await heldOutput(wallet, 'deposit 1', 9000, [])
@@ -263,6 +264,19 @@ describe('applyOrdLockV2Purchase', () => {
 		expect(JSON.parse(outs[0].customInstructions ?? '{}').keyID).toMatch(
 			/cushion/,
 		)
+	})
+
+	it("does not spend another action's held output", async () => {
+		const wallet = new StubWallet(new PrivateKey(9002))
+		// exactly the payout, still held, but parked by another action
+		await heldOutput(wallet, 'opns-mine x 0', 1000, [
+			'opns-mine-funding',
+			depositHoldTag(NOW + 60_000),
+		])
+		const { args } = listingArgs(1000)
+		await applyOrdLockV2Purchase(asWallet(wallet), args, NOW)
+		expect(wallet.created.length).toBe(1)
+		expect(args.inputs?.[0].outpoint).not.toBe(wallet.held[0].outpoint)
 	})
 
 	it('leaves a cancel alone: listing input without a payout output', async () => {
