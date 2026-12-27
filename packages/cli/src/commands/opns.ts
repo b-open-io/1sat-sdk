@@ -16,11 +16,14 @@ import {
 	getDisplayValue,
 	internalizeOpns,
 	listOpns,
+	type MineProgress,
+	mineOpns,
 	type OpnsOperationResponse,
 	registerOpns,
 	sellOpns,
 	sendOpns,
 } from '@1sat/actions'
+import { createMiner } from '@1sat/actions/opns-miner'
 import { parseHandle } from '@1sat/client'
 import { ORDLOCK_V2_TAG, P1SAT_PROTOCOL } from '@1sat/types'
 import { Utils } from '@bsv/sdk'
@@ -60,6 +63,8 @@ export async function handleOpnsCommand(
 			return opnsSell(rest, opts)
 		case 'buy':
 			return opnsBuy(rest, opts)
+		case 'mine':
+			return opnsMine(rest, opts)
 		case 'cancel-listing':
 			return opnsCancelListingCmd(rest, opts)
 		case 'send':
@@ -364,6 +369,63 @@ async function opnsBuy(args: string[], opts: GlobalFlags): Promise<void> {
 
 	try {
 		const result = await buyOpns.execute(ctx, { outpoint, opnsOverlay })
+		finishNameAction(result, opts)
+	} finally {
+		await destroy()
+	}
+}
+
+/**
+ * Mine a name on this thread. Each minted name is told on stderr as it comes;
+ * a run that ends early prints every mint with its transaction, then fails.
+ */
+async function opnsMine(args: string[], opts: GlobalFlags): Promise<void> {
+	const name = extractFlag(args, '--name')
+	if (!name) fatal('Missing --name <name>')
+	const opnsOverlay = requireOverlay(args)
+
+	if (!opts.yes) {
+		const ok = await confirm({
+			message: `Mine ${name}? Every missing character is a transaction whose fee this wallet pays, and the names on the way are minted too.`,
+		})
+		if (isCancel(ok) || !ok) fatal('Mining cancelled.')
+	}
+
+	const privateKey = await loadKey()
+	const { ctx, destroy } = await loadContext(privateKey, { chain: opts.chain })
+
+	try {
+		const { work } = await createMiner()
+		const tell = (minted: string) => {
+			if (!opts.quiet) console.error(`minted ${minted}`)
+		}
+		let told: number | undefined
+		const onProgress = ({ mined, doing }: MineProgress) => {
+			if (doing !== 'working') return
+			if (told !== undefined && mined > told) tell(name.slice(0, mined))
+			told = mined
+		}
+		const result = await mineOpns.execute(ctx, {
+			name,
+			opnsOverlay,
+			work,
+			onProgress,
+		})
+		if (!result.error) tell(name)
+		else if (opts.json && result.minted.length) output(result, opts)
+		else {
+			for (const { name, txid, tx, overlay } of result.minted) {
+				const said = overlay?.note ?? overlay?.error
+				output(
+					{
+						name,
+						txid,
+						...(said !== undefined && { overlay: said, tx: Utils.toHex(tx) }),
+					},
+					opts,
+				)
+			}
+		}
 		finishNameAction(result, opts)
 	} finally {
 		await destroy()

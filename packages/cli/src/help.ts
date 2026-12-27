@@ -710,6 +710,26 @@ export const COMMANDS: CommandSpec[] = [
 				],
 			},
 			{
+				name: 'mine',
+				description:
+					'Mine an unclaimed name with this wallet: one transaction per missing character, and the names on the way are minted too. Ending early, it prints every mint made',
+				args: [
+					{
+						flag: '--name',
+						values: '<name>',
+						required: true,
+						description: 'a-z, 0-9 and -',
+					},
+					{
+						flag: '--opns-overlay',
+						values: '<instance root url>',
+						required: true,
+						description:
+							'Name instance the mine is asked at and each mint is submitted to (tm_opns)',
+					},
+				],
+			},
+			{
 				name: 'cancel-listing',
 				description: 'Cancel a market listing on an OpNS name',
 				args: [

@@ -41,6 +41,7 @@ describe('a name command without --opns-overlay is refused', () => {
 		['sell', '--id', 'x', '--price', '10'],
 		['buy', '--outpoint', `${'ab'.repeat(32)}.0`],
 		['send', '--id', 'x', '--to', 'bob@names.example'],
+		['mine', '--name', 'sq'],
 	]) {
 		test(args[0], async () => {
 			expect(await refused(...args)).toContain('Missing --opns-overlay')
@@ -69,6 +70,12 @@ describe('opns send --to takes a handle only', () => {
 			).toContain('--to: ')
 		})
 	}
+})
+
+test('opns mine without --name is refused', async () => {
+	expect(
+		await refused('mine', '--opns-overlay', 'https://opns.example'),
+	).toContain('Missing --name <name>')
 })
 
 describe('opns deliver without --to is refused', () => {
