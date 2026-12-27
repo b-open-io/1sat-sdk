@@ -9,7 +9,10 @@ import { createMiner } from './index.js'
 
 /** The first mint on mainnet: the root mine's 's'. */
 const MINT = '935e2a477bda8709874c548fda2d504d490891ccfa5f8443705a8b6a3f403fda'
-const TESTDATA = join(import.meta.dir, '../../../../templates/src/opns/testdata')
+const TESTDATA = join(
+	import.meta.dir,
+	'../../../../templates/src/opns/testdata',
+)
 
 const hasZig = spawnSync('mise', ['where', 'zig@0.16.0']).status === 0
 
@@ -31,10 +34,7 @@ test('the mine a mainnet mint made is solved, a new nonce each time', async () =
 	if (!mine) throw new Error('not a mine')
 	const { work } = await createMiner()
 	// Two jobs at once on one instance.
-	const [a, b] = await Promise.all([
-		work(mine.pow, 0x71),
-		work(mine.pow, 0x71),
-	])
+	const [a, b] = await Promise.all([work(mine.pow, 0x71), work(mine.pow, 0x71)])
 	expect(OpNS.testSolution(mine.pow, 0x71, a.nonce)).toEqual(a.hash)
 	expect(OpNS.testSolution(mine.pow, 0x71, b.nonce)).toEqual(b.hash)
 	expect(a.nonce).not.toEqual(b.nonce)
