@@ -30,6 +30,10 @@
       "types": "./dist/metanet/index.d.ts",
       "import": "./dist/metanet/index.js"
     },
+    "./opns-miner": {
+      "types": "./dist/opns/miner/index.d.ts",
+      "import": "./dist/opns/miner/index.js"
+    },
     "./signing": {
       "types": "./dist/signing/index.d.ts",
       "import": "./dist/signing/index.js"
