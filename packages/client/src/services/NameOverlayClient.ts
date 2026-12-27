@@ -1,5 +1,5 @@
 import type { ClientOptions } from '@1sat/types'
-import { Beef } from '@bsv/sdk'
+import { Beef, Utils } from '@bsv/sdk'
 import { HttpError } from '../errors.js'
 import { BaseClient } from './BaseClient.js'
 
@@ -29,6 +29,14 @@ export interface NameNow {
 	beef: number[]
 }
 
+/** What `ls_opns` `mine` answers for a name: the output to mine it from. */
+export interface NameMine extends NameNow {
+	/** The name itself is mined: this is its origin. Else absent. */
+	taken?: true
+	/** The prefix whose mine this is ('' the root); absent when taken. */
+	prefix?: string
+}
+
 /** What `spenders` answered. */
 export interface NameSpenders {
 	/** Asked outpoint → its spender, for the outpoints that have one */
@@ -39,7 +47,7 @@ export interface NameSpenders {
 
 interface LookupAnswer {
 	type?: string
-	outputs?: Array<{ beef: number[]; outputIndex: number }>
+	outputs?: Array<{ beef: number[]; outputIndex: number; context?: number[] }>
 }
 
 /**
@@ -47,6 +55,7 @@ interface LookupAnswer {
  * (e.g. `https://1sat.name`):
  * - `GET <root>/opns/output/<txid>.<vout>`: the name an outpoint held;
  * - `POST <root>/overlay/lookup`, `ls_opns` `name`: a name's current output;
+ * - the same, `ls_opns` `mine`: the mine a name is mined from, or its origin;
  * - the same, `ls_opns` `spender`: which transaction spent each of a list of
  *   outpoints.
  *
@@ -75,13 +84,32 @@ export class NameOverlayClient extends BaseClient {
 	 * holds none (never mined, or burned).
 	 */
 	async nameNow(name: string): Promise<NameNow | null> {
+		return (await this.lookupName('name', name))?.now ?? null
+	}
+
+	/**
+	 * Where a name is mined from (`ls_opns` `mine`): the mine of its longest
+	 * mined prefix, or, `taken`, the origin of the name itself. null when the
+	 * overlay holds neither.
+	 */
+	async mineOf(name: string): Promise<NameMine | null> {
+		const answer = await this.lookupName('mine', name)
+		if (!answer) return null
+		const { now, context } = answer
+		// A mint's outputs: 0 the mine again, 1 the new mine, 2 the name.
+		if (now.outputIndex === 2) return { ...now, taken: true }
+		return { ...now, prefix: Utils.toUTF8(context ?? []) }
+	}
+
+	/** The one output `ls_opns` answers for a name, or null. */
+	private async lookupName(
+		type: 'name' | 'mine',
+		name: string,
+	): Promise<{ now: NameNow; context?: number[] } | null> {
 		const answer = await this.request<LookupAnswer>('/overlay/lookup', {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({
-				service: 'ls_opns',
-				query: { type: 'name', name },
-			}),
+			body: JSON.stringify({ service: 'ls_opns', query: { type, name } }),
 		})
 		const item = answer?.outputs?.[0]
 		if (!item) return null
@@ -89,9 +117,12 @@ export class NameOverlayClient extends BaseClient {
 		const txid = beef.txs[beef.txs.length - 1]?.txid
 		if (!txid) throw new Error(`the overlay's answer for ${name} has no BEEF`)
 		return {
-			outpoint: `${txid}.${item.outputIndex}`,
-			outputIndex: item.outputIndex,
-			beef: item.beef,
+			now: {
+				outpoint: `${txid}.${item.outputIndex}`,
+				outputIndex: item.outputIndex,
+				beef: item.beef,
+			},
+			context: item.context,
 		}
 	}
 

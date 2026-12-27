@@ -32,6 +32,7 @@ export {
 export {
 	type NameAt,
 	NameOverlayClient,
+	type NameMine,
 	type NameNow,
 	type NameSpender,
 	type NameSpenders,

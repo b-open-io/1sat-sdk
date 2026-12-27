@@ -86,6 +86,58 @@ describe('NameOverlayClient.nameAt', () => {
 	})
 })
 
+describe('NameOverlayClient.mineOf', () => {
+	const tx = spender(parent(1), [0])
+	const answering = (outputs: unknown[], seen: Seen[] = []) =>
+		client(() => Response.json({ type: 'output-list', outputs }), seen)
+
+	test('asks ls_opns mine; answers the mine and the prefix it stands for', async () => {
+		const seen: Seen[] = []
+		const c = answering(
+			[{ beef: tx.toBEEF(), outputIndex: 1, context: [115, 113] }],
+			seen,
+		)
+		expect(await c.mineOf('sqz')).toEqual({
+			outpoint: `${tx.id('hex')}.1`,
+			outputIndex: 1,
+			beef: tx.toBEEF(),
+			prefix: 'sq',
+		})
+		expect(seen).toHaveLength(1)
+		expect(seen[0].url).toBe(`${ROOT}/overlay/lookup`)
+		expect(JSON.parse(String(seen[0].init?.body))).toEqual({
+			service: 'ls_opns',
+			query: { type: 'mine', name: 'sqz' },
+		})
+	})
+
+	test("the root mine: prefix ''", async () => {
+		const c = answering([{ beef: tx.toBEEF(), outputIndex: 0, context: [] }])
+		expect(await c.mineOf('b')).toMatchObject({ outputIndex: 0, prefix: '' })
+	})
+
+	test('a mined name: taken, with its origin and no prefix', async () => {
+		const c = answering([{ beef: tx.toBEEF(), outputIndex: 2 }])
+		expect(await c.mineOf('sq')).toEqual({
+			outpoint: `${tx.id('hex')}.2`,
+			outputIndex: 2,
+			beef: tx.toBEEF(),
+			taken: true,
+		})
+	})
+
+	test('an empty list → null', async () => {
+		expect(await answering([]).mineOf('sq')).toBeNull()
+	})
+
+	for (const status of [409, 500]) {
+		test(`${status} → throws`, async () => {
+			const c = client(() => new Response('no', { status }))
+			await expect(c.mineOf('sq')).rejects.toThrow()
+		})
+	}
+})
+
 describe('NameOverlayClient.nameNow', () => {
 	test("asks ls_opns name; answers the output's outpoint and BEEF", async () => {
 		const src = parent(1)
