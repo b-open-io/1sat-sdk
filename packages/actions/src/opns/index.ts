@@ -70,13 +70,24 @@ import { ordinalSeedTags } from '../utils/ordinalSeedTags.js'
 import { ordLockCancelUnlockLength } from '../utils/ordlockCancelLength.js'
 import { unlockingScriptLengthForInstructions } from '../utils/signOrdinalInput.js'
 import { ensurePlaintextCi } from '../utils/walletMetadataCi.js'
+import { mineOpns } from './mine.js'
 import {
 	currentName,
 	type NameOverlayAnswer,
+	submitName,
 	submitNameAction,
 } from './submit.js'
 
-export type { NameOverlayAnswer }
+export {
+	type MinedName,
+	type MineOpnsRequest,
+	type MineOpnsResult,
+	type MineProgress,
+	mineOpns,
+	OPNS_MINE_FUNDING_TAG,
+} from './mine.js'
+export type { MineSolution, MineWork } from './miner/index.js'
+export { type NameOverlayAnswer, submitName }
 
 const OPNS_CONTENT_TYPE = 'application/op-ns'
 
@@ -1694,6 +1705,7 @@ export const opnsActions = [
 	sendOpns,
 	cancelOpnsListing,
 	buyOpns,
+	mineOpns,
 	collectOpnsSales,
 	deliverOpns,
 ]
