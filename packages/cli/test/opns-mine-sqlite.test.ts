@@ -467,7 +467,7 @@ describe('mineOpns', () => {
 		expect(result.overlay?.admitted).toEqual([0, 1, 2])
 
 		// The preparation asks once for the whole cost; no mint asks.
-		expect(t.spends).toEqual([5701])
+		expect(t.spends).toEqual([5705])
 		expect(t.otherPrompts).toEqual([])
 		expect(progress.map((p) => `${p.mined} ${p.doing}`)).toEqual([
 			'0 asking',
@@ -621,7 +621,7 @@ describe('mineOpns', () => {
 describe('mineOpns when another miner is in the way', () => {
 	test('case 2: the broadcast is refused; the mine is asked again and the coin used again', async () => {
 		const t = await setUp()
-		const rival = await rivalMint(t.chain, t.overlay, 's', 'a')
+		const rival = await rivalMint(t.chain, t.overlay, 's', 'z')
 		t.chain.verdict = 'invalidTx'
 		t.chain.onMint = () => {
 			t.chain.onMint = undefined
@@ -637,11 +637,13 @@ describe('mineOpns when another miner is in the way', () => {
 		// One preparation, the refused mint, two mints.
 		expect(t.chain.posts).toHaveLength(4)
 		expect(await t.parked()).toEqual([])
-		// The rival's character makes the mine, and so the redone mint, some
-		// bytes larger than its coin was sized for: the wallet adds an input of
-		// its own, which it asks for.
-		expect(t.spends).toHaveLength(2)
-		expect(t.spends[1]).toBeLessThan(100)
+		// The coin pays the redone mint too, larger by the rival's claim ('z',
+		// the highest bit, makes the longest claimed field).
+		expect(t.spends).toHaveLength(1)
+		for (const { tx } of result.minted) {
+			expect(txOf(tx).inputs).toHaveLength(2)
+			expect(txOf(tx).outputs).toHaveLength(3)
+		}
 	}, 120_000)
 
 	test('case 3: a double spend the wallet cannot confirm stops the run', async () => {
@@ -656,39 +658,21 @@ describe('mineOpns when another miner is in the way', () => {
 		expect(await t.parked()).toHaveLength(1)
 	}, 120_000)
 
-	test("case 4 as an instance answers it: the client drops the 409's text, so the run stops", async () => {
+	test('case 4: the broadcast is taken but the overlay holds a rival: done again, one more preparation', async () => {
 		const t = await setUp()
 		const rival = await rivalMint(t.chain, t.overlay, 's', 'a')
 		// The rival is taken after our question, before our submit.
 		t.chain.onMint = () => {
+			t.chain.onMint = undefined
 			t.overlay.take(rival)
-		}
-		const result = await t.mine('sqz')
-		// BaseClient reads `message`, `error` and `detail`; the refusal's text is
-		// in `description`.
-		expect(result.minted[0].overlay?.error).not.toContain('InputSpent')
-		expect(result.error).toStartWith('overlay-unanswered: sq is minted')
-		expect(namesOf(result)).toEqual(['sq'])
-	}, 120_000)
-
-	test('case 4: the overlay holds a rival and its text is read: done again, one more preparation', async () => {
-		const t = await setUp()
-		const rival = await rivalMint(t.chain, t.overlay, 's', 'a')
-		t.overlay.next = () => {
-			t.overlay.take(rival)
-			return Response.json(
-				{
-					status: 'error',
-					message: `InputSpent: input ${MINT}.1 is already spent by ${rival.id('hex')}`,
-				},
-				{ status: 409 },
-			)
 		}
 		const result = await t.mine('sqz')
 		expect(result.error).toBeUndefined()
 		expect(namesOf(result)).toEqual(['sq', 'sq', 'sqz'])
-		expect(result.minted[0].overlay?.error).toStartWith('InputSpent')
-		expect(result.minted[0].overlay?.admitted).toEqual([])
+		expect(result.minted[0].overlay).toEqual({
+			admitted: [],
+			error: `InputSpent: input ${MINT}.1 is already spent by ${rival.id('hex')}`,
+		})
 		expect(txOf(result.minted[1].tx).inputs[0].sourceTXID).toBe(rival.id('hex'))
 		expect(t.spends).toHaveLength(2)
 		expect(await t.parked()).toEqual([])

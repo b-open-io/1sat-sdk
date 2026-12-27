@@ -106,6 +106,13 @@ const COIN_UNLOCK_LENGTH = 108
  */
 const CHANGE_ROOM = 8 * 34
 
+/**
+ * A claimed field with every character of a name in it ('z' is bit 122): the
+ * longest there is. Coins are sized for it, so a coin still pays its step when
+ * other miners have claimed characters of the mine meanwhile.
+ */
+const FULLY_CLAIMED = new Array(16).fill(0x7f)
+
 const varIntSize = (n: number): number =>
 	n < 253 ? 1 : n < 0x10000 ? 3 : n < 0x100000000 ? 5 : 9
 const pushSize = (n: number): number =>
@@ -120,7 +127,7 @@ interface Step {
 	owner: Script
 	/** Length reserved for the mine's unlock */
 	unlockLength: number
-	/** Satoshis that pay the mint's whole fee */
+	/** Satoshis that pay the mint's whole fee, whatever the mine has claimed */
 	satoshis: number
 }
 
@@ -193,14 +200,22 @@ async function planSteps(
 			forSelf: true,
 		})
 		const owner = new P2PKH().lock(PublicKey.fromString(publicKey).toAddress())
-		const { unlockLength, size } = mintSize(state, char, owner)
 		steps.push({
 			name: next,
 			char,
 			owner,
-			unlockLength,
+			unlockLength: mintSize(state, char, owner).unlockLength,
 			// The mint's three outputs take 3 sats, the mine brings 1.
-			satoshis: Math.ceil((size / 1000) * SATS_PER_KB) + 2,
+			satoshis:
+				Math.ceil(
+					(mintSize(
+						{ claimed: FULLY_CLAIMED, domain: state.domain },
+						char,
+						owner,
+					).size /
+						1000) *
+						SATS_PER_KB,
+				) + 2,
 		})
 		state = { claimed: [0], domain: next }
 	}
