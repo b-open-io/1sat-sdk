@@ -10,7 +10,7 @@ the owned name with `@1sat/actions`.
 
 ## Distinguish Acquisition from Identity Registration
 
-- **Claim or acquire a name**: mine or buy at [1sat.name](https://1sat.name), or `buyOpns` / `internalizeOpns`.
+- **Claim or acquire a name**: mine it with the user's wallet (`mineOpns`), mine or buy at [1sat.name](https://1sat.name), or `buyOpns` / `internalizeOpns`.
 - **Publish an identity binding**: `registerOpns` on an OpNS UTXO already in the wallet (`id`).
 
 Never pass a bare name string to `registerOpns` as if it creates the name.
@@ -40,6 +40,7 @@ Every spend the wallet broadcasts takes **`opnsOverlay`** (required).
 | `sendOpns` | Send to a BRC-169 handle, then tell the recipient (`{ id, destination: { handle }, memo?, opnsOverlay }`) |
 | `cancelOpnsListing` | Cancel listing back into OPNS basket (`{ id, opnsOverlay }`) |
 | `buyOpns` | Buy external listing → file OPNS basket (`{ outpoint, opnsOverlay, marketplaceAddress?, marketplaceRate? }`) |
+| `mineOpns` | Mine an unclaimed name → OPNS basket, the names on the way too (`{ name, opnsOverlay, work, signal?, onProgress? }`) |
 | `collectOpnsSales` | Take in sold listings' payouts: one spender query to the name instance (`{ opnsOverlay }`) |
 | `deliverOpns` | Send the notice of a handle send again: the same transaction (`{ tx, handle }` or `{ txid, handle }`, `memo?`, `tags?`) |
 
@@ -74,6 +75,48 @@ Receiving a name sent to a handle: `syncTransactionInbox({ opnsOverlay })` (sect
 6. **My Names**: register/deregister, sell/cancel, send.
 
 Do not hardcode claim price; use site `GET /price` / job response.
+
+## Mine a Name
+
+```typescript
+import { mineOpns } from '@1sat/actions'
+import { createMiner } from '@1sat/actions/opns-miner' // the wasm, apart from the main entry
+
+const { work } = await createMiner() // one instance on this thread; needs wasm SIMD
+const result = await mineOpns.execute(ctx, {
+  name: 'sqzx',                      // a-z, 0-9, -
+  opnsOverlay: 'https://1sat.name',  // asked for the mine; each mint is submitted there
+  work,                              // or any (pow, char, signal) => Promise<{ nonce, hash }>
+  signal,                            // stops before the next transaction
+  onProgress: ({ mined, doing }) => {}, // 'asking' | 'funding' | 'working' | 'minting'
+})
+```
+
+Every character past the longest mined prefix is one mint, and each mint is a
+name: mining `sqzx` from the mine `s` also files `sq` and `sqz`. One
+preparation transaction parks a coin per character (`1sat-deposit`, tags
+`opns-mine-funding` and `hold:`), so the wallet asks for one spend: about 1,900
+sats a character at 100 sat/kB. A wallet with a higher fee rate asks once more
+per mint. Coins left over return to the wallet by `sweepDeposit`.
+
+The answer is `{ txid, tx, overlay, minted }`, or `{ error, minted }`. `minted`
+is every mint broadcast in the run (`{ name, txid, tx, overlay }`), also beside
+an `error`.
+
+| `error` | Meaning |
+|---|---|
+| `name-not-mintable`, `work-required` | Nothing was asked |
+| `name-taken`, `mine-not-found`, `not-a-mine` | What the overlay answered for the name |
+| `mine-spent: …` | The network refused the mint and the overlay still names the same mine: someone else mined there |
+| `broadcast-unknown: …` | The mint may still reach the network; do not mine again at once |
+| `overlay-unanswered: …` | The last of `minted` is broadcast, the overlay did not take it: submit it again first |
+| `stopped` | `signal` was aborted |
+| anything else | The wallet's or the network's own error |
+
+```typescript
+import { submitName } from '@1sat/actions'
+await submitName(opnsOverlay, result.minted.at(-1).tx) // the same transaction again
+```
 
 ## Register Identity
 

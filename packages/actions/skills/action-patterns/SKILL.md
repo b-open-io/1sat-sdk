@@ -146,7 +146,7 @@ const tools = actionRegistry.toMcpTools()
 The complete, generated list of all actions:
 
 <!-- ACTION-INDEX -->
-_62 actions, generated from the registry — do not edit by hand._
+_63 actions, generated from the registry — do not edit by hand._
 
 | Category | Action | Services | Purpose |
 |----------|--------|:--------:|---------|
@@ -171,6 +171,7 @@ _62 actions, generated from the registry — do not edit by hand._
 | `opns` | `deregisterOpns` |  | Remove identity bind from an OpNS name (self-transfer to P2PKH; broadcast, then submitted to the name overlay) |
 | `opns` | `internalizeOpns` |  | Internalize a foreign-created OpNS mint (AtomicBEEF) into the OPNS basket (key default [1,"opns name"], key ID = the name, counterparty self) |
 | `opns` | `listOpns` |  | List OpNS names from the wallet (metadata by default; optional BEEF) |
+| `opns` | `mineOpns` |  | Mine an unclaimed OpNS name into the OPNS basket, one mint per missing character (called from code: `work` is a function doing the proof of work) |
 | `opns` | `registerOpns` |  | Bind BRC-100 identity key to an OpNS name via signed PushDrop identity + profile fields, optionally with an inscription (broadcast, then submitted to the name overlay) |
 | `opns` | `sellOpns` |  | List an OpNS name for sale (broadcast, then submitted to the name overlay) |
 | `opns` | `sendOpns` |  | Send an OpNS name to a BRC-169 handle (broadcast, submitted to the name overlay, then the recipient is told in its transaction-delivery box) |
