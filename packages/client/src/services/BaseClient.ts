@@ -105,13 +105,18 @@ export class BaseClient {
 	}
 
 	/**
-	 * Parse error response into HttpError
+	 * Parse error response into HttpError. An overlay's error body is
+	 * `{status: 'error', code, description}`.
 	 */
 	private async parseError(response: Response): Promise<HttpError> {
 		try {
 			const data = await response.json()
 			const message =
-				data.message || data.error || data.detail || response.statusText
+				data.message ||
+				data.error ||
+				data.detail ||
+				data.description ||
+				response.statusText
 			return new HttpError(response.status, message)
 		} catch {
 			try {

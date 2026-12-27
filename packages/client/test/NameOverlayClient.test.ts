@@ -80,6 +80,24 @@ describe('NameOverlayClient.nameAt', () => {
 		expect(await c.nameAt(OUTPOINT)).toBeNull()
 	})
 
+	test("an overlay's error body: its description is the error's message", async () => {
+		const c = client(() =>
+			Response.json(
+				{
+					status: 'error',
+					code: 'ERR_SPENT',
+					description: 'InputSpent: input a.1 is already spent by b',
+				},
+				{ status: 409 },
+			),
+		)
+		await expect(c.nameAt(OUTPOINT)).rejects.toMatchObject({
+			name: 'HttpError',
+			status: 409,
+			message: 'InputSpent: input a.1 is already spent by b',
+		})
+	})
+
 	test('500 → throws', async () => {
 		const c = client(() => new Response('down', { status: 500 }))
 		await expect(c.nameAt(OUTPOINT)).rejects.toThrow()
