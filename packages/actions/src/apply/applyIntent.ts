@@ -6,6 +6,7 @@ import {
 	Script,
 	type WalletInterface,
 } from '@bsv/sdk'
+import type { ResolvedSpend } from '../pipeline/spendTargets.js'
 import { findUnsealedSigmaVin } from '../signing/sigma.js'
 import { stampManagedOutputIds } from '../utils/createTrackedAction.js'
 import { stampBsv21OutputCustomInstructions } from '../utils/stampBsv21OutputCi.js'
@@ -18,25 +19,31 @@ import {
 } from './ordlockPurchase.js'
 import { stampScriptDerivedTags } from './stampScriptTags.js'
 
+export interface P1SatPreparationResult {
+	actionId: string
+	resolvedSpends: ResolvedSpend[]
+}
+
 /**
- * Authoritative enrich (local pipeline + module embellish):
- * managed `id:` tags, seals, script-derived tags, BSV-21 + ordinal/OpNS CI.
+ * Authoritative enrich (local pipeline + module embellish), returning records
+ * created during preparation for the later signing step.
  * Does **not** add module dispatch labels — those are opt-in via prepare.
  */
-export async function applyP1SatCreateAction(
+export async function applyP1SatCreateActionWithRecords(
 	wallet: WalletInterface,
 	args: CreateActionArgs,
-): Promise<string> {
+): Promise<P1SatPreparationResult> {
 	const actionId = stampManagedOutputIds(args)
+	const resolvedSpends: ResolvedSpend[] = []
 
 	if (hasUnsealedOpnsRegister(args)) {
 		await applyOpnsRegister(wallet, args)
 	}
 	if (hasUnsealedSigmaTape(args)) {
-		await applyInscribeSigma(wallet, args)
+		resolvedSpends.push(...(await applyInscribeSigma(wallet, args)))
 	}
 	if (hasUnpreparedOrdLockV2Purchase(args)) {
-		await applyOrdLockV2Purchase(wallet, args)
+		resolvedSpends.push(...(await applyOrdLockV2Purchase(wallet, args)))
 	}
 
 	stampScriptDerivedTags(args)
@@ -44,6 +51,15 @@ export async function applyP1SatCreateAction(
 	// Same path for local (WPM encrypts after) and module (may re-encrypt).
 	await stampBsv21OutputCustomInstructions(wallet, args)
 	await stampOrdinalOutputCustomInstructions(wallet, args)
+	return { actionId, resolvedSpends }
+}
+
+/** Public apply wrapper; pipelines use the explicit record-returning form. */
+export async function applyP1SatCreateAction(
+	wallet: WalletInterface,
+	args: CreateActionArgs,
+): Promise<string> {
+	const { actionId } = await applyP1SatCreateActionWithRecords(wallet, args)
 	return actionId
 }
 

@@ -123,13 +123,6 @@ export function deliveryTargetsFromArgs(
 	return out
 }
 
-/** Stash key on CreateActionArgs for records created during embellish (Sigma). */
-export const PENDING_RESOLVED_SPENDS_KEY = '__pendingResolvedSpends' as const
-
-export type ArgsWithPendingSpends = {
-	[PENDING_RESOLVED_SPENDS_KEY]?: ResolvedSpend[]
-}
-
 // --- deprecated aliases (call sites migrating) ---
 /** @deprecated use Spend */
 export type SpendTarget = Spend
