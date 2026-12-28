@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1
+
+### Fixed
+- Old OpNS internalization records without protocol metadata retain the previous plain-level-0 derivation.
+
+### Changed
+- New derivations use level 1 and can request standard protocol permission.
+- Picks up `@1sat/actions@0.7.0`, `@1sat/client@0.2.4`, `@1sat/types@0.4.0`, `@1sat/wallet@0.1.8`, `@1sat/wallet-node@0.1.8` and `@1sat/wallet-server@0.2.3`.
+
 ## 0.4.0
 
 ### Added

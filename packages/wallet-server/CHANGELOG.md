@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+
+### Changed
+- Picks up `@1sat/client@0.2.4`, `@1sat/templates@0.1.5`, `@1sat/types@0.4.0`, `@1sat/utils@0.1.5` and `@1sat/wallet@0.1.8`.
+
 ## 0.2.2
 
 ### Changed

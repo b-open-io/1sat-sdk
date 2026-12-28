@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.5
+
+### Changed
+- Picks up `@1sat/actions@0.7.0`, `@1sat/client@0.2.4`, `@1sat/connect@0.1.7`, `@1sat/types@0.4.0` and `@1sat/utils@0.1.5`.
+
 ## 0.2.4
 
 ### Changed

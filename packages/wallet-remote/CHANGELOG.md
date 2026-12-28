@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.7
+
+### Changed
+- Picks up `@1sat/wallet@0.1.8` and `@1sat/client@0.2.4`.
+
 ## 0.1.6
 
 ### Changed

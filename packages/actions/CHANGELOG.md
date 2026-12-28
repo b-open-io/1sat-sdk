@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0
+
+### Changed
+- BREAKING: new derivations default to level 1 through `@1sat/types@0.4.0`. Sync retains the previous plain-level-0 and legacy `p 1sat` derivations, and legacy signing fallbacks keep their original protocol.
+- Action-preparation signing records are returned explicitly instead of being read from public `CreateActionArgs`; caller-supplied `__pendingResolvedSpends` is ignored.
+- Picks up `@1sat/client@0.2.4`, `@1sat/templates@0.1.5`, `@1sat/types@0.4.0`, `@1sat/utils@0.1.5` and `@1sat/wallet@0.1.8`.
+
+### Removed
+- BREAKING: `PENDING_RESOLVED_SPENDS_KEY` and `ArgsWithPendingSpends` from the public pipeline exports.
+
 ## 0.6.0
 
 ### Added

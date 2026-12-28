@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+### Changed
+- BREAKING: `ONESAT_PROTOCOL` and its `P1SAT_PROTOCOL` alias now default new derivations to `[1, 'onesat']`, using standard BRC-100 protocol permissions.
+
+### Added
+- `ONESAT_V0_PROTOCOL` preserves the previous `[0, 'onesat']` derivation for existing-output signing and sync.
+
 ## 0.3.0
 
 ### Removed

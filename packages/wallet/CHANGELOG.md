@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.8
+
+### Changed
+- Picks up `@1sat/client@0.2.4`, `@1sat/templates@0.1.5` and `@1sat/types@0.4.0`.
+
 ## 0.1.7
 
 ### Changed
