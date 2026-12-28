@@ -4,18 +4,16 @@ import type {
 	CreateActionResult,
 	WalletInterface,
 } from '@bsv/sdk'
-import { applyP1SatCreateAction } from '../apply/applyIntent.js'
+import { applyP1SatCreateActionWithRecords } from '../apply/applyIntent.js'
 import {
 	type CompleteSignedActionResult,
 	completeSignedAction,
 } from '../utils/completeSignedAction.js'
 import {
-	type ArgsWithPendingSpends,
-	PENDING_RESOLVED_SPENDS_KEY,
-	type ResolvedSpend,
-	type Spend,
 	deliveryTargetsFromArgs,
 	mergeResolvedSpends,
+	type ResolvedSpend,
+	type Spend,
 } from './spendTargets.js'
 import { buildSpendsForResolved, materializeSpends } from './unlockInput.js'
 
@@ -45,9 +43,10 @@ export async function runCreateActionPipeline(
 		options: args.options ? { ...args.options } : undefined,
 	}
 
-	const actionId = await applyP1SatCreateAction(wallet, argsCopy)
+	const { actionId, resolvedSpends: preparedSpends } =
+		await applyP1SatCreateActionWithRecords(wallet, argsCopy)
 
-	const records = await collectOutputRecords(wallet, argsCopy, spends)
+	const records = await collectOutputRecords(wallet, spends, preparedSpends)
 	if ('error' in records) {
 		return { error: records.error, actionId }
 	}
@@ -134,9 +133,10 @@ export async function embellishCreateActionArgs(
 	/** Buyer-approved OrdLock v2 receive outputs (basketed 1-sat outputs). */
 	deliveries: OrdLockV2DeliveryTarget[]
 }> {
-	const actionId = await applyP1SatCreateAction(wallet, args)
+	const { actionId, resolvedSpends: preparedSpends } =
+		await applyP1SatCreateActionWithRecords(wallet, args)
 
-	const records = await collectOutputRecords(wallet, args, spends)
+	const records = await collectOutputRecords(wallet, spends, preparedSpends)
 	if ('error' in records) {
 		throw new Error(records.error)
 	}
@@ -148,19 +148,14 @@ export async function embellishCreateActionArgs(
 	}
 }
 
-/** Pending (Sigma) + materialize caller spends → finish list. */
+/** Records returned by preparation + materialize caller spends. */
 async function collectOutputRecords(
 	wallet: WalletInterface,
-	args: CreateActionArgs,
 	spends: Spend[],
+	preparedSpends: ResolvedSpend[],
 ): Promise<ResolvedSpend[] | { error: string }> {
-	const pending =
-		(args as CreateActionArgs & ArgsWithPendingSpends)[
-			PENDING_RESOLVED_SPENDS_KEY
-		] ?? []
-
 	const fromSpends = await materializeSpends(wallet, spends)
 	if ('error' in fromSpends) return fromSpends
 
-	return mergeResolvedSpends(pending, fromSpends)
+	return mergeResolvedSpends(preparedSpends, fromSpends)
 }

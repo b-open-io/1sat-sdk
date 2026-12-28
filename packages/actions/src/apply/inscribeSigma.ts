@@ -7,11 +7,7 @@ import {
 	Script,
 	type WalletInterface,
 } from '@bsv/sdk'
-import {
-	type ArgsWithPendingSpends,
-	PENDING_RESOLVED_SPENDS_KEY,
-	type ResolvedSpend,
-} from '../pipeline/spendTargets.js'
+import type { ResolvedSpend } from '../pipeline/spendTargets.js'
 import { findUnsealedSigmaVin, sealSigma } from '../signing/sigma.js'
 import type { OneSatContext } from '../types.js'
 import { stampManagedOutputIds } from '../utils/createTrackedAction.js'
@@ -37,7 +33,7 @@ export function sigmaAnchorKeyId(actionId: string): string {
 export async function applyInscribeSigma(
 	wallet: WalletInterface,
 	args: CreateActionArgs,
-): Promise<void> {
+): Promise<ResolvedSpend[]> {
 	const ctx: OneSatContext = {
 		wallet,
 		chain: 'main',
@@ -46,7 +42,7 @@ export async function applyInscribeSigma(
 
 	if (args.inputs?.length) {
 		await sealTapesAgainstInputs(ctx, args)
-		return
+		return []
 	}
 
 	const outputs = args.outputs
@@ -127,14 +123,13 @@ export async function applyInscribeSigma(
 		sendWith: [anchorResult.txid],
 	}
 
-	// Output record for finalize — we just created it; no DB round-trip.
-	const anchorRecord: ResolvedSpend = {
-		outpoint: `${anchorResult.txid}.0`,
-		customInstructions: anchorCi,
-	}
-	const stash = args as CreateActionArgs & ArgsWithPendingSpends
-	const prev = stash[PENDING_RESOLVED_SPENDS_KEY] ?? []
-	stash[PENDING_RESOLVED_SPENDS_KEY] = [...prev, anchorRecord]
+	// Return the output record for finalize — we just created it; no DB round-trip.
+	return [
+		{
+			outpoint: `${anchorResult.txid}.0`,
+			customInstructions: anchorCi,
+		},
+	]
 }
 
 async function sealTapesAgainstInputs(

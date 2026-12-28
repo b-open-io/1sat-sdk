@@ -47,11 +47,7 @@ import {
 	Utils,
 	type WalletInterface,
 } from '@bsv/sdk'
-import {
-	type ArgsWithPendingSpends,
-	PENDING_RESOLVED_SPENDS_KEY,
-	type ResolvedSpend,
-} from '../pipeline/spendTargets.js'
+import type { ResolvedSpend } from '../pipeline/spendTargets.js'
 import { stampManagedOutputIds } from '../utils/createTrackedAction.js'
 import { ensurePlaintextCi } from '../utils/walletMetadataCi.js'
 
@@ -64,8 +60,7 @@ const MAX_FRONT_INPUTS = 4
 /** P2PKH unlock reservation for a front funding input. */
 const P2PKH_UNLOCK_LENGTH = 108
 
-/** Stash key marking args already laid out (idempotence). */
-const PREPARED_KEY = '__ordlockV2Prepared' as const
+const FRONT_FUNDING_DESCRIPTION = 'OrdLock purchase funding'
 
 const FILLER_HEX = '006a'
 
@@ -131,13 +126,23 @@ function findListingInputs(args: CreateActionArgs): ListingInput[] {
 export function hasUnpreparedOrdLockV2Purchase(
 	args: CreateActionArgs,
 ): boolean {
-	if ((args as CreateActionArgs & { [PREPARED_KEY]?: boolean })[PREPARED_KEY]) {
-		return false
-	}
 	const listings = findListingInputs(args)
 	if (listings.length === 0) return false
 	const outputs = (args.outputs ?? []).map(serializedOutput)
-	return listings.every((l) => outputs.some((o) => bytesEqual(o, l.payout)))
+	if (!listings.every((l) => outputs.some((o) => bytesEqual(o, l.payout)))) {
+		return false
+	}
+
+	// Prepared args have front funding and each payout at its listing input's
+	// index. Recognize that layout directly instead of storing a marker.
+	const hasFrontFunding = args.inputs?.some(
+		(input) => input.inputDescription === FRONT_FUNDING_DESCRIPTION,
+	)
+	const payoutsAtInputIndexes = listings.every((listing) => {
+		const output = outputs[listing.draftIndex]
+		return output !== undefined && bytesEqual(output, listing.payout)
+	})
+	return !hasFrontFunding || !payoutsAtInputIndexes
 }
 
 /** Derive a fresh P1SAT funding key: P2PKH script + spend CI. */
@@ -277,15 +282,15 @@ async function prepareFrontFunding(
  * - outputs: cushion / fillers, one payout per listing at its input index,
  *   the draft's basketed 1-sat receive outputs (in order, one per listing),
  *   then every other draft output;
- * - inputBEEF merged with the funding BEEF; front inputs stashed as pending
- *   resolved spends so the pipeline signs them from their CI.
+ * - inputBEEF merged with the funding BEEF; front inputs returned as resolved
+ *   spends so the pipeline signs them from their CI.
  */
 export async function applyOrdLockV2Purchase(
 	wallet: WalletInterface,
 	args: CreateActionArgs,
 	now = Date.now(),
-): Promise<void> {
-	if (!hasUnpreparedOrdLockV2Purchase(args)) return
+): Promise<ResolvedSpend[]> {
+	if (!hasUnpreparedOrdLockV2Purchase(args)) return []
 	const listings = findListingInputs(args)
 	const draftInputs = args.inputs ?? []
 	const draftOutputs = args.outputs ?? []
@@ -376,7 +381,7 @@ export async function applyOrdLockV2Purchase(
 
 	const inputs: CreateActionInput[] = front.map((f) => ({
 		outpoint: f.outpoint,
-		inputDescription: 'OrdLock purchase funding',
+		inputDescription: FRONT_FUNDING_DESCRIPTION,
 		unlockingScriptLength: P2PKH_UNLOCK_LENGTH,
 	}))
 	for (const l of listings) {
@@ -406,17 +411,10 @@ export async function applyOrdLockV2Purchase(
 		trustSelf: 'known',
 	}
 
-	const stash = args as CreateActionArgs & ArgsWithPendingSpends
-	const pending: ResolvedSpend[] = front.map((f) => ({
+	// Re-stamp `id:` tags: the receive output moved and the cushion is new.
+	stampManagedOutputIds(args)
+	return front.map((f) => ({
 		outpoint: f.outpoint,
 		customInstructions: f.customInstructions,
 	}))
-	stash[PENDING_RESOLVED_SPENDS_KEY] = [
-		...(stash[PENDING_RESOLVED_SPENDS_KEY] ?? []),
-		...pending,
-	]
-	;(args as CreateActionArgs & { [PREPARED_KEY]?: boolean })[PREPARED_KEY] =
-		true
-	// Re-stamp `id:` tags: the receive output moved and the cushion is new.
-	stampManagedOutputIds(args)
 }

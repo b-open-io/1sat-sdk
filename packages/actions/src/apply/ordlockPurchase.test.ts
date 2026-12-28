@@ -23,7 +23,6 @@ import {
 	type WalletInterface,
 	type WalletOutput,
 } from '@bsv/sdk'
-import { PENDING_RESOLVED_SPENDS_KEY } from '../pipeline/spendTargets.js'
 import {
 	ORDLOCK_FUNDING_HOLD_MS,
 	applyOrdLockV2Purchase,
@@ -181,8 +180,13 @@ describe('applyOrdLockV2Purchase', () => {
 		expect(hasUnpreparedOrdLockV2Purchase(plain)).toBe(false)
 		const { args } = listingArgs(1000)
 		expect(hasUnpreparedOrdLockV2Purchase(args)).toBe(true)
-		await applyOrdLockV2Purchase(asWallet(wallet), args, NOW)
+		const records = await applyOrdLockV2Purchase(asWallet(wallet), args, NOW)
+		expect(records).toHaveLength(1)
 		expect(hasUnpreparedOrdLockV2Purchase(args)).toBe(false)
+		expect(await applyOrdLockV2Purchase(asWallet(wallet), args, NOW)).toEqual(
+			[],
+		)
+		expect(wallet.created).toHaveLength(1)
 	})
 
 	it('prepares front funding when nothing held covers the payout', async () => {
@@ -195,7 +199,7 @@ describe('applyOrdLockV2Purchase', () => {
 				tags: [],
 			},
 		])
-		await applyOrdLockV2Purchase(asWallet(wallet), args, NOW)
+		const pending = await applyOrdLockV2Purchase(asWallet(wallet), args, NOW)
 
 		// one preparation createAction, exactly the payout, held in the deposit basket
 		expect(wallet.created.length).toBe(1)
@@ -221,10 +225,8 @@ describe('applyOrdLockV2Purchase', () => {
 		expect(outs[2].basket).toBe(ORDINALS_BASKET)
 		expect(outs[3].outputDescription).toBe('Marketplace fee')
 
-		// front input signable from its CI; funding tx merged into inputBEEF
-		const pending = (args as unknown as Record<string, unknown>)[
-			PENDING_RESOLVED_SPENDS_KEY
-		] as Array<{ outpoint: string; customInstructions?: string }>
+		// front input signable from its saved CI; funding tx merged into inputBEEF
+		expect(args).not.toHaveProperty('__pendingResolvedSpends')
 		const frontOutpoint = String(args.inputs?.[0].outpoint)
 		expect(pending.length).toBe(1)
 		expect(pending[0].outpoint).toBe(frontOutpoint)
