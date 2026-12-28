@@ -25,7 +25,7 @@ import {
 } from '@1sat/actions'
 import { createMiner } from '@1sat/actions/opns-miner'
 import { parseHandle } from '@1sat/client'
-import { ORDLOCK_V2_TAG, P1SAT_PROTOCOL } from '@1sat/types'
+import { ONESAT_V0_PROTOCOL, ORDLOCK_V2_TAG } from '@1sat/types'
 import { Utils } from '@bsv/sdk'
 import { confirm, isCancel } from '@clack/prompts'
 import type { GlobalFlags } from '../args.js'
@@ -456,7 +456,7 @@ async function opnsInternalize(
 	try {
 		const result = await internalizeOpns.execute(ctx, {
 			tx: beef,
-			...(keyID !== undefined && { protocolID: P1SAT_PROTOCOL, keyID }),
+			...(keyID !== undefined && { protocolID: ONESAT_V0_PROTOCOL, keyID }),
 		})
 		if (result.error) fatal(result.error)
 		output(opts.json ? result : result, opts)

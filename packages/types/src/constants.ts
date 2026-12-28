@@ -180,12 +180,18 @@ export const ONESAT_TESTNET_CONTENT_URL = 'https://testnet.api.1sat.app/content'
 
 /**
  * Preferred default key-derivation protocol for new 1Sat asset outputs.
- * Plain name — not a BRC-99 P-protocol. Spends always use whatever
- * `protocolID` was recorded in customInstructions (including legacy
- * `[0,'p 1sat']` rows).
+ * Level 1 uses standard BRC-100 protocol permissions. Plain name — not a
+ * BRC-99 P-protocol. Spends always use whatever `protocolID` was recorded
+ * in customInstructions.
  */
 // BRC-100 / wallet-toolbox require protocol names length ≥ 5 ("1sat" is 4).
-export const ONESAT_PROTOCOL: [0 | 1 | 2, string] = [0, 'onesat']
+export const ONESAT_PROTOCOL: [0 | 1 | 2, string] = [1, 'onesat']
+
+/**
+ * Previous plain-name default. Retain for existing-output signing and sync;
+ * do not use it for new address generation.
+ */
+export const ONESAT_V0_PROTOCOL: [0 | 1 | 2, string] = [0, 'onesat']
 
 /**
  * BRC-98 / BRC-165 module probe protocol (`p <scheme> <rest>` → `p 1sat probe`).
@@ -200,11 +206,10 @@ export const P1SAT_MODULE_PROTOCOL: [0 | 1 | 2, string] = [0, 'p 1sat probe']
 export const P1SAT_PROTOCOL: [0 | 1 | 2, string] = ONESAT_PROTOCOL
 
 /**
- * Legacy key-derivation protocol `[0, 'p 1sat']`. Addresses derived under this
- * protocol before the rename to {@link ONESAT_PROTOCOL} are unreachable by the
- * current constant (protocol is a BRC-42 derivation input, so the same keyID
- * yields a different address). Callers that hold funds on old addresses must
- * derive/sign under this protocol in addition to {@link ONESAT_PROTOCOL}.
+ * Older p-protocol derivation `[0, 'p 1sat']`. Retain for existing-output
+ * signing and sync, alongside {@link ONESAT_V0_PROTOCOL}; do not use it for
+ * new address generation. Protocol is a BRC-42 derivation input, so the same
+ * keyID under different protocols yields different addresses.
  */
 export const LEGACY_ONESAT_PROTOCOL: [0 | 1 | 2, string] = [0, 'p 1sat']
 

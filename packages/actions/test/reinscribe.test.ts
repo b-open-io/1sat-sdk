@@ -9,7 +9,11 @@ import {
 	type WalletInterface,
 	type WalletOutput,
 } from '@bsv/sdk'
-import { MAX_INSCRIPTION_BYTES, ORDINALS_BASKET } from '../src/constants'
+import {
+	MAX_INSCRIPTION_BYTES,
+	ONESAT_PROTOCOL,
+	ORDINALS_BASKET,
+} from '../src/constants'
 import {
 	buildOrdinalTransferDeliveries,
 	buildTransferOrdinals,
@@ -88,7 +92,7 @@ describe('buildTransferOrdinals — reinscription', () => {
 			{
 				outputIndex: 0,
 				keyID: SOURCE_OUTPOINT,
-				protocolID: [0, 'onesat'],
+				protocolID: ONESAT_PROTOCOL,
 				senderIdentityKey,
 				counterparty: senderIdentityKey,
 				recipientIdentityKey,

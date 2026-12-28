@@ -14,6 +14,7 @@
 
 import { describe, expect, test } from 'bun:test'
 import { BSV21, Cosign } from '@1sat/templates'
+import { ONESAT_PROTOCOL } from '@1sat/types'
 import {
 	Beef,
 	type CreateActionArgs,
@@ -508,7 +509,7 @@ describe('finalizeCosignBsv21Transfer', () => {
 		expect(finalized.recipients[0].vout).toBe(0)
 
 		const ci = JSON.parse(finalized.recipients[0].customInstructions)
-		expect(ci.protocolID).toEqual([0, 'onesat'])
+		expect(ci.protocolID).toEqual(ONESAT_PROTOCOL)
 		expect(ci.keyID).toBe(prepared.sessionId)
 		expect(ci.counterparty).toBe(cosignerPubHex)
 		expect(ci.tokenId).toBe(TOKEN_ID)

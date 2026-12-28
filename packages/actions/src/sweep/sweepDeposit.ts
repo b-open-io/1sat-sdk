@@ -20,7 +20,7 @@
  * happens, the hold expires and the next sweep reclaims the output.
  */
 
-import { DEPOSIT_BASKET, P1SAT_PROTOCOL, isDepositHeld } from '@1sat/types'
+import { DEPOSIT_BASKET, isDepositHeld, ONESAT_V0_PROTOCOL } from '@1sat/types'
 import type { WalletCounterparty, WalletProtocol } from '@bsv/sdk'
 import type { Action, ActionOptions } from '../types.js'
 import { executeTrackedAction } from '../utils/createTrackedAction.js'
@@ -115,8 +115,8 @@ export const sweepDeposit: Action<SweepDepositInput, SweepDepositResult> = {
 				keyID: parsed.keyID,
 				satoshis: out.satoshis,
 				// Legacy records predate protocol/counterparty in
-				// customInstructions; they were all P1SAT/self.
-				protocolID: parsed.protocolID ?? P1SAT_PROTOCOL,
+				// customInstructions; they used the previous plain-level-0 default.
+				protocolID: parsed.protocolID ?? ONESAT_V0_PROTOCOL,
 				counterparty: parsed.counterparty ?? 'self',
 			})
 		}

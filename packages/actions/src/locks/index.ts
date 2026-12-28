@@ -6,8 +6,9 @@
 
 import { Lock } from '@1sat/templates'
 import {
-	P1SAT_PROTOCOL,
 	buildInputAssetLabel,
+	ONESAT_V0_PROTOCOL,
+	P1SAT_PROTOCOL,
 	readAssetIdTag,
 } from '@1sat/types'
 import {
@@ -398,11 +399,11 @@ export const unlockBsv: Action<UnlockBsvInput, LockOperationResponse> = {
 
 				const until = Number.parseInt(untilTag.slice(6), 10)
 
-				let protocolID = LOCK_PROTOCOL
+				let protocolID = ONESAT_V0_PROTOCOL
 				let keyID = LOCK_KEY_ID
 				if (o.customInstructions) {
 					const instructions = JSON.parse(o.customInstructions)
-					protocolID = instructions.protocolID ?? LOCK_PROTOCOL
+					protocolID = instructions.protocolID ?? ONESAT_V0_PROTOCOL
 					keyID = instructions.keyID ?? LOCK_KEY_ID
 				}
 

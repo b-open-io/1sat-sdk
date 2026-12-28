@@ -38,9 +38,9 @@ export interface DeriveDepositAddressesInput {
 	count?: number
 	/**
 	 * BRC-42 derivation protocol. Defaults to {@link ONESAT_PROTOCOL}
-	 * (`[0, 'onesat']`). Pass {@link LEGACY_ONESAT_PROTOCOL} (`[0, 'p 1sat']`)
-	 * to recover the pre-rename address set, e.g. when scanning for funds
-	 * deposited before the protocol rename.
+	 * (`[1, 'onesat']`). Pass {@link ONESAT_V0_PROTOCOL} or
+	 * {@link LEGACY_ONESAT_PROTOCOL} to recover older address sets when
+	 * scanning for existing funds.
 	 */
 	protocolID?: WalletProtocol
 }

@@ -452,7 +452,7 @@ const namesOf = (r: { minted: Array<{ name: string }> }) =>
 	r.minted.map((m) => m.name)
 
 describe('mineOpns', () => {
-	test('three characters: one spend prompt, three mints, three rows', async () => {
+	test('three characters: spend and protocol prompts, three mints, three rows', async () => {
 		const t = await setUp()
 		const folder = process.env.OPNS_FIXTURES
 		const rival = folder && (await rivalMint(t.chain, t.overlay, 's', 'q'))
@@ -466,9 +466,10 @@ describe('mineOpns', () => {
 		expect(result.tx).toEqual(last.tx)
 		expect(result.overlay?.admitted).toEqual([0, 1, 2])
 
-		// The preparation asks once for the whole cost; no mint asks.
+		// The preparation asks once for the whole cost and once for level-1
+		// protocol permission; no mint asks again.
 		expect(t.spends).toEqual([5705])
-		expect(t.otherPrompts).toEqual([])
+		expect(t.otherPrompts).toEqual(['onProtocolPermissionRequested 1,onesat'])
 		expect(progress.map((p) => `${p.mined} ${p.doing}`)).toEqual([
 			'0 asking',
 			'1 funding',
