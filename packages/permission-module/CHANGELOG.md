@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+
+### Changed
+- Picks up `@1sat/actions@0.6.0` and `@1sat/wallet@0.1.7`.
+
 ## 0.2.2
 
 ### Changed

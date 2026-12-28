@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.3
+
+### Added
+- `NameOverlayClient.mineOf(name)` and `NameMine`: the current mine for a name, its prefix context, or its origin when already mined. Lookup outputs now carry optional `context`.
+
+### Fixed
+- `BaseClient` reads an overlay error's `description`, so an `InputSpent` refusal reaches name actions.
+
 ## 0.2.2
 
 ### Changed

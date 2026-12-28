@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0
+
+### Added
+- `mineOpns`: mines every missing character with the user's wallet, parking one fee output per step, and returns progress and every broadcast mint. Intermediate names belong to the user. Supports abort and retry after a lost mining race.
+- `@1sat/actions/opns-miner`: Zig/Wasm proof-of-work through `createMiner().work(pow, char, signal)), one character per call, with no wallet or transaction logic.
+- `submitName` for submitting an already broadcast name transaction again.
+
+### Fixed
+- Purchases spend only purchase-tagged held funding, never coins parked for mining.
+- Mining fee coins are sized for a fully claimed mine, so a retry after a rival mint can reuse them.
+
+### Changed
+- Picks up `@1sat/client@0.2.3` and `@1sat/wallet@0.1.7`.
+
 ## 0.5.1
 
 ### Fixed

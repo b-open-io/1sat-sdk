@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.7
+
+### Changed
+- Picks up `@1sat/client@0.2.3`.
+
 ## 0.1.6
 
 ### Fixed

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+### Added
+- `1sat opns mine --name <name> --opns-overlay <root>`: mines in one Node thread with progress on stderr. `--json` keeps stdout to the result document, and a partial run prints every mint before failing.
+
+### Changed
+- Picks up `@1sat/actions@0.6.0`, `@1sat/client@0.2.3`, `@1sat/wallet@0.1.7`, `@1sat/wallet-node@0.1.7` and `@1sat/wallet-server@0.2.2`.
+
 ## 0.3.1
 
 ### Added
