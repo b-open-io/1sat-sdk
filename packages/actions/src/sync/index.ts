@@ -10,6 +10,7 @@ import {
 	type AddressDerivation,
 	LEGACY_ONESAT_PROTOCOL,
 	ONESAT_PROTOCOL,
+	ONESAT_V0_PROTOCOL,
 } from '@1sat/types'
 import type { SyncOutput, SyncProgress } from '@1sat/types'
 import { PublicKey, type WalletProtocol } from '@bsv/sdk'
@@ -30,8 +31,9 @@ const REORG_SAFE_DEPTH = 6
 
 type SyncedDerivation = AddressDerivation & { protocolID: WalletProtocol }
 
-const SYNC_PROTOCOLS: WalletProtocol[] = [
+export const SYNC_PROTOCOLS: WalletProtocol[] = [
 	ONESAT_PROTOCOL,
+	ONESAT_V0_PROTOCOL,
 	LEGACY_ONESAT_PROTOCOL,
 ]
 
